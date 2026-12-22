@@ -71,10 +71,26 @@
     setupBrandForm()
   }
   function updateTexts(page,form){
-    const search=find('#textSearch').value,category=find('#categoryFilter').value
+    const search=find('#textSearch').value
+    let category=find('#categoryFilter').value
+    const action=form.elements.categoryAction?.value
+    const source=action && form.elements.source.value
+    if(action){
+      const target=new FormData(form).get('target')||''
+      if(category===source)category=target
+      const draft=find('#newText').elements.category
+      if(draft.value===source)draft.value=target
+      form.closest('dialog').close()
+    }
     for(const row of document.querySelectorAll('[data-template]')){
       if(row.contains(form))continue
       const next=find('[data-template][data-id="'+row.dataset.id+'"]',page)
+      if(action && row.dataset.category===source){
+        if(!next)continue
+        row.dataset.category=next.dataset.category
+        find('.tile-icon',row).className=find('.tile-icon',next).className
+        find('[name=version]',row).value=find('[name=version]',next).value
+      }
       if(next && (row.open || find('form[data-edited]',row)))next.replaceWith(row)
       if(!next && find('form[data-edited]',row))find('.text-groups',page).append(row)
     }

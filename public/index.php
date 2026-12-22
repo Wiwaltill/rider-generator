@@ -68,8 +68,12 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
             exit;
         }
         try{
-            $count=changeTemplate($db,$user,$library);
-            $_SESSION['feedback']=['success',isset($_POST['delete'])?'Baustein gelöscht.':($count>1?$count.' Bausteine gespeichert.':'Baustein gespeichert.')];
+            if(isset($_POST['categoryAction'])){
+                $_SESSION['feedback']=['success',changeTextCategory($db,$user)];
+            }else{
+                $count=changeTemplate($db,$user,$library);
+                $_SESSION['feedback']=['success',isset($_POST['delete'])?'Baustein gelöscht.':($count>1?$count.' Bausteine gespeichert.':'Baustein gespeichert.')];
+            }
         }catch(DomainException $e){
             $_SESSION['feedback']=['danger',$e->getMessage()];
         }

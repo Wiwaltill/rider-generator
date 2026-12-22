@@ -142,3 +142,54 @@ function sortTemplates(PDO $db,array $user,array $library): void {
     foreach($ids as $position=>$id) $save->execute([$user['id'],$id,$position]);
     $db->commit();
 }
+
+function changeTextCategory(PDO $db,array $user): string {
+    $source=(string)($_POST['source']??'');
+    $operation=$_POST['categoryAction']??'';
+    $delete=$operation==='delete';
+    $target=trim((string)($_POST['target']??''));
+    $snapshot=json_decode((string)($_POST['snapshot']??''),true);
+    if(!in_array($operation,['rename','move','delete'],true) || $source===''
+        || (!$delete && ($target==='' || $target===$source || strlen($target)>480 || preg_match('/[\x00-\x1f]/',$target))))
+        throw new DomainException('Bitte einen anderen Kategorienamen angeben.');
+
+    $db->exec('BEGIN IMMEDIATE');
+    try{
+        $library=textLibrary($db,$user);
+        $items=[];
+        foreach($library as $row){
+            if($row['category']!==$source) continue;
+            if(!$row['editable']) throw new DomainException('Für diese Kategorie fehlen Bearbeitungsrechte.');
+            $items[$row['id']]=$row['version'];
+        }
+        ksort($items);
+        if(!$items || $items!==$snapshot)
+            throw new DomainException('Die Kategorie wurde inzwischen geändert. Bitte neu laden.');
+        $exists=in_array($target,array_column($library,'category'),true);
+        if($operation==='rename' && $exists) throw new DomainException('Dieser Kategoriename ist bereits vergeben.');
+        if($operation==='move' && !$exists && $target!=='Allgemein')
+            throw new DomainException('Die Zielkategorie ist nicht mehr verfügbar.');
+
+        $change=$db->prepare($delete?'DELETE FROM templates WHERE id=?':
+            'UPDATE templates SET title=CASE WHEN title=category THEN ? ELSE title END,category=?,version=version+1 WHERE id=?');
+        foreach($items as $id=>$version){
+            $change->execute($delete?[$id]:[$target,$target,$id]);
+            if($operation==='move') sql($db,'DELETE FROM template_positions WHERE template=?',[$id]);
+        }
+        if(!$delete && !$exists){
+            sql($db,'UPDATE OR REPLACE template_category_positions SET category=? WHERE uid=? AND category=?',
+                [$target,$user['id'],$source]);
+        }else{
+            sql($db,'DELETE FROM template_category_positions WHERE uid=? AND category=?',[$user['id'],$source]);
+        }
+        $db->exec('COMMIT');
+    }catch(Throwable $error){
+        $db->exec('ROLLBACK');
+        throw $error;
+    }
+    return match($operation){
+        'rename'=>'Kategorie umbenannt.',
+        'move'=>'Kategorie gelöscht und Bausteine verschoben.',
+        'delete'=>'Kategorie und Bausteine gelöscht.'
+    };
+}

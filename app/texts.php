@@ -1,5 +1,5 @@
 <?php
-$categories=array_unique(array_merge(array_keys(defaultTexts()),array_column($library,'category')));
+$categories=array_unique(array_column($library,'category'));
 natcasesort($categories);
 $groups=[];
 foreach($library as $entry) $groups[$entry['category']][]=$entry;
@@ -41,10 +41,14 @@ $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','An
         <button type="button" class="btn text-body-secondary tile-grip" data-category-grip title="Kategorie verschieben" aria-label="Kategorie <?= h((string)$category) ?> verschieben"><i class="bi bi-grip-vertical"></i></button>
         <h2 class="h6 mb-0 text-break"><?= h((string)$category) ?></h2>
         <span class="small text-body-secondary" data-count><?= count($items) ?></span>
-        <button class="btn btn-sm btn-outline-secondary ms-auto" data-new-in-group aria-label="Baustein hinzufügen – <?= h((string)$category) ?>" title="Baustein hinzufügen"><i class="bi bi-plus-lg"></i></button>
+        <div class="btn-group ms-auto flex-shrink-0">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-rename-group aria-label="Kategorie umbenennen" title="Kategorie umbenennen"><i class="bi bi-pencil"></i></button>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-delete-group aria-label="Kategorie löschen" title="Kategorie löschen"><i class="bi bi-trash"></i></button>
+        <button class="btn btn-sm btn-outline-secondary" data-new-in-group aria-label="Baustein hinzufügen – <?= h((string)$category) ?>" title="Baustein hinzufügen"><i class="bi bi-plus-lg"></i></button>
+        </div>
     </div>
     <?php foreach($items as $index=>$entry): ?>
-    <details class="text-tile" data-template data-id="<?= $entry['id'] ?>" data-category="<?= h($entry['category']) ?>">
+    <details class="text-tile" data-template data-team="<?= (int)$entry['shared'] ?>" data-id="<?= $entry['id'] ?>" data-category="<?= h($entry['category']) ?>">
         <summary class="d-flex align-items-center gap-2" aria-label="Baustein bearbeiten oder anzeigen">
             <i aria-hidden="true" class="tile-icon bi bi-<?= $icons[$category]??'file-text-fill' ?>"></i>
             <span class="template-content text-break me-auto py-3" data-text><?= h($entry['content']) ?></span>
@@ -70,4 +74,30 @@ $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','An
 <?php endforeach ?>
 </div>
 <?php require __DIR__.'/confirmation.php'; ?>
+<dialog id="categoryDialog" class="border-0 rounded-3 bg-body text-body shadow p-0" aria-labelledby="categoryTitle">
+    <form method="post" action="?action=template" id="categoryForm">
+        <?php accountToken() ?>
+        <input type="hidden" name="source">
+        <input type="hidden" name="snapshot">
+        <input type="hidden" name="categoryAction">
+        <h2 class="h5 m-0 p-3 border-bottom" id="categoryTitle"></h2>
+        <div class="p-3">
+            <p class="text-break" id="categoryInfo"></p>
+            <label id="renameGroup" class="w-100">Neuer Kategoriename
+                <input class="form-control mt-1" name="target" maxlength="120" required>
+            </label>
+            <div id="deleteGroup">
+                <label class="w-100">Bausteine verschieben nach
+                    <select class="form-select mt-1" name="target" required></select>
+                </label>
+                <label class="mt-3"><input type="checkbox" class="form-check-input" id="deleteContents"> Alle Bausteine dieser Kategorie endgültig mitlöschen</label>
+            </div>
+            <div class="form-text">Bereits erstellte Rider bleiben unverändert.</div>
+        </div>
+        <div class="p-3 border-top d-flex flex-wrap gap-2 justify-content-end">
+            <button type="button" class="btn btn-outline-secondary" data-cancel>Abbrechen</button>
+            <button type="submit" class="btn btn-primary"></button>
+        </div>
+    </form>
+</dialog>
 <script src="texts.js?v=<?= filemtime(__DIR__.'/../public/texts.js') ?>" defer></script>

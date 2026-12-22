@@ -31,13 +31,51 @@ extra.onclick=event=>{
     countTexts()
   }
 }
-const dialog=document.querySelector('dialog')
+const dialog=document.querySelector('#confirm')
 const search=document.querySelector('#textSearch')
 const entries=document.querySelectorAll('[data-template]')
 const filter=document.querySelector('#categoryFilter')
 const groups=document.querySelectorAll('[data-group]')
 const creator=document.querySelector('#createTexts')
+const categoryDialog=document.querySelector('#categoryDialog')
+const categoryForm=document.querySelector('#categoryForm')
+function openCategory(group,rename){
+  const source=group.dataset.group
+  const rows=[...group.querySelectorAll('[data-template]')]
+  const fields=categoryForm.elements
+  fields.source.value=source
+  fields.snapshot.value=JSON.stringify(Object.fromEntries(rows.map(row=>[row.dataset.id,Number(row.querySelector('[name=version]').value)])))
+  const input=categoryForm.querySelector('input[name=target]')
+  const select=categoryForm.querySelector('select')
+  const remove=document.querySelector('#deleteContents')
+  const submit=categoryForm.querySelector('[type=submit]')
+  document.querySelector('#categoryTitle').textContent=rename?'Kategorie umbenennen':'Kategorie löschen?'
+  const team=rows.filter(row=>row.dataset.team==='1').length
+  document.querySelector('#categoryInfo').textContent='„'+source+'“ · '+rows.length+(rows.length===1?' Baustein':' Bausteine')+
+    (team?' · '+team+' davon für das ganze Team. Änderungen betreffen alle Teammitglieder.':'')
+  document.querySelector('#renameGroup').hidden=!rename
+  document.querySelector('#deleteGroup').hidden=rename
+  input.disabled=!rename
+  input.value=source
+  const targets=[...new Set(['Allgemein',...[...groups].map(g=>g.dataset.group)])].filter(name=>name!==source)
+  select.replaceChildren(...targets.map(name=>new Option(name,name)))
+  remove.checked=false
+  remove.onchange=()=>{
+    fields.categoryAction.value=rename?'rename':remove.checked?'delete':'move'
+    select.disabled=rename || remove.checked
+    submit.className='btn '+(rename?'btn-primary':'btn-danger')
+    submit.textContent=rename?'Umbenennen':remove.checked?'Kategorie und Texte löschen':'Kategorie löschen'
+    submit.disabled=!rename && !remove.checked && !targets.length
+  }
+  remove.onchange()
+  categoryForm.querySelector('[data-cancel]').onclick=()=>categoryDialog.close()
+  categoryDialog.showModal()
+  if(rename){input.focus();input.select()}
+  else categoryForm.querySelector('[data-cancel]').focus()
+}
 for(const group of groups){
+  group.querySelector('[data-rename-group]').onclick=()=>openCategory(group,true)
+  group.querySelector('[data-delete-group]').onclick=()=>openCategory(group,false)
   group.querySelector('[data-new-in-group]').onclick=()=>{
     creator.open=true
     const category=creation.elements.category
@@ -59,6 +97,8 @@ filter.onchange=search.oninput=()=>{
   }
   for(const group of groups){
     const count=group.querySelectorAll('[data-template]:not([hidden])').length
+    const editable=count>0 && !group.querySelector('[data-template]:not(:has(form))')
+    for(const button of group.querySelectorAll('[data-rename-group],[data-delete-group]'))button.hidden=!editable
     group.querySelector('[data-category-grip]').hidden=!!term || !!filter.value || groups.length<2 || !count
     group.hidden=count===0 && (!!term || !!filter.value && filter.value!==group.dataset.group)
     group.querySelector('[data-count]').textContent=count
