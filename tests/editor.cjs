@@ -192,10 +192,30 @@ const assert=require('node:assert/strict')
  assert.equal(await p.inputValue('#titleFont'),uploadedBold)
  await p.waitForFunction(id=>getComputedStyle(document.querySelector('article')).fontFamily.includes(id),uploadedFont)
  await p.waitForFunction(id=>getComputedStyle(document.querySelector('article h3')).fontFamily.includes(id),uploadedBold)
+ const typeValues={titleSize:'28',headingSize:'13.5',bodySize:'10'}
+ for(const [key,value] of Object.entries(typeValues))await p.locator('#'+key).fill(value)
+ await saved()
+ await p.reload()
+ await p.waitForSelector('#titleSize')
+ for(const [key,value] of Object.entries(typeValues))assert.equal(await p.inputValue('#'+key),value)
  await p.fill('#layoutName','Nordlicht')
  await p.click('#saveLayout')
  await p.getByText('Vorlage gespeichert.').waitFor()
  await capture('customer')
+ if(process.env.PREVIEW){
+   for(const edition of ['long','compact']){
+     const output=await p.evaluate(async edition=>{
+       const sample=structuredClone(active())
+       sample[0][6]=edition
+       Object.assign(sample[5],{titleSize:44,headingSize:24,bodySize:16})
+       return (await riderDocument(sample)).output('datauristring').split(',')[1]
+     },edition)
+     await require('node:fs/promises').writeFile(process.env.PREVIEW+'-large-'+edition+'.pdf',Buffer.from(output,'base64'))
+   }
+ }
+ await p.click('#resetSizes')
+ assert.equal(await p.inputValue('#titleSize'),'26')
+ await saved()
  for(const variant of ['lime','ocean']){
    if(variant==='ocean'){
      await p.click('[data-style=ocean]')
@@ -649,6 +669,7 @@ const assert=require('node:assert/strict')
  assert.equal(await p.inputValue('#titleFont'),uploadedBold)
  await saved()
  await p.selectOption('#layoutChoices',{label:'Nordlicht'})
+ for(const [key,value] of Object.entries(typeValues))assert.equal(await p.inputValue('#'+key),value)
  await p.click('#removeLayout')
  await p.click('dialog .btn-danger')
  await p.getByText('Vorlage gelöscht.').waitFor()

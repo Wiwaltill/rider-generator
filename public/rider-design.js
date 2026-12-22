@@ -18,6 +18,28 @@ function legibleText(color){
   })
   return .2126*r+.7152*g+.0722*b>.18?'#152b44':'#ffffff'
 }
+const sizeControls={
+  titleSize:['Titel',12,44],
+  headingSize:['Überschriften',9,24],
+  bodySize:['Fließtext',8,16]
+}
+function typeSizes(project){
+  const style=riderDesign(project),long=longEdition(project)
+  return {
+    titleSize:style.titleSize??(long?34:style.header==='classic'?16:26),
+    headingSize:style.headingSize??11,
+    bodySize:style.bodySize??(long?10:9.5)
+  }
+}
+function sizePanel(){
+  return `<fieldset class="border rounded p-3 mb-3">
+    <legend class="float-none w-auto h6 px-1">Schriftgrößen</legend>
+    ${Object.entries(sizeControls).map(([key,[label,min,max]])=>`
+      <label class="d-flex justify-content-between" for="${key}">${label}<output id="${key}Value" for="${key}"></output></label>
+      <input class="form-range" type="range" id="${key}" min="${min}" max="${max}" step="0.5">`).join('')}
+    <button id="resetSizes" class="btn btn-sm btn-outline-secondary">Schriftgrößen zurücksetzen</button>
+  </fieldset>`
+}
 function designEditor(style){
   const presets=Object.entries(riderStyles).map(([key,item])=>
     `<button class="btn btn-outline-secondary" data-style="${key}"><span class="style-dot"></span>${item.name}</button>`).join('')
@@ -41,6 +63,7 @@ function designEditor(style){
     <div class="small mt-1" id="layoutStatus" role="status"></div>
     </section>
     ${fontPanel()}
+    ${sizePanel()}
     <h3 class="h6">Grunddesigns</h3>
     <div class="d-flex flex-wrap gap-2 mb-3">${presets}</div>
     <label class="w-100">Kundenlogo<input class="form-control" id="customerLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
@@ -130,10 +153,30 @@ function bindDesign(style){
     delete style.titleFont
     delete style.titleWeight
     delete style.bodyWeight
+    for(const key of Object.keys(sizeControls))delete style[key]
     Object.assign(style,result)
     refresh()
   })
   const changed=()=>{preview();save()}
+  function syncSizes(){
+    for(const [key,value] of Object.entries(typeSizes(active()))){
+      $('#'+key).value=value
+      $('#'+key+'Value').value=value.toLocaleString('de-DE')+' pt'
+    }
+  }
+  syncSizes()
+  for(const key of Object.keys(sizeControls)){
+    $('#'+key).oninput=e=>{
+      style[key]=Number(e.target.value)
+      syncSizes()
+      changed()
+    }
+  }
+  $('#resetSizes').onclick=()=>{
+    for(const key of Object.keys(sizeControls))delete style[key]
+    syncSizes()
+    changed()
+  }
   for(const button of document.querySelectorAll('[data-style]')){
     button.querySelector('.style-dot').style.backgroundColor=riderStyles[button.dataset.style].accent
     button.onclick=()=>{
@@ -160,7 +203,7 @@ function bindDesign(style){
     }
     code.onblur=()=>{code.value=style[key].toUpperCase();code.classList.remove('is-invalid')}
   }
-  $('#headerStyle').onchange=e=>{style.header=e.target.value;changed()}
+  $('#headerStyle').onchange=e=>{style.header=e.target.value;syncSizes();changed()}
   $('#paired').onchange=e=>{style.columns=e.target.checked;changed()}
   if(style.logo){
     $('#clearLogo').onclick=()=>{style.logo='';style.showName=true;refresh()}
@@ -220,7 +263,7 @@ function paperHeader(style,name,version){
   const logo=style.logo?`<img alt="Kundenlogo" src="${escapeText(style.logo)}">`:''
   const title='<h1>'+escapeText(name||'Neue Produktion')+'</h1>'
   const annotation=version?'Version '+escapeText(version):''
-  if(style.header==='classic')return `<div class="kicker">Technical Rider <span>${annotation}</span></div>${logo}${!logo||style.showName?title:''}`
+  if(style.header==='classic')return `<div class="kicker"><strong>Technical Rider</strong> <span>${annotation}</span></div>${logo}${!logo||style.showName?title:''}`
   return `<div class="customer-heading ${style.header}">${logo}<strong>Technical Rider</strong></div>
     ${!logo||style.showName?title:''}<div class="version">${annotation}</div>`
 }

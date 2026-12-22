@@ -13,6 +13,12 @@ function validFields(mixed $row,int $count): bool {
 function validRiderLayout(mixed $layout): bool {
     global $db,$user;
     if(!is_array($layout)) return false;
+    foreach(['titleSize'=>[12,44],'headingSize'=>[9,24],'bodySize'=>[8,16]] as $key=>[$min,$max]){
+        if(!array_key_exists($key,$layout)) continue;
+        $value=$layout[$key];
+        if(!(is_int($value) || is_float($value)) || $value<$min || $value>$max || floor(2*$value)!=2*$value) return false;
+        unset($layout[$key]);
+    }
     foreach(['bodyWeight','titleWeight'] as $key){
         if(!array_key_exists($key,$layout)) continue;
         if(!is_int($layout[$key]) || $layout[$key]<1 || $layout[$key]>1000) return false;

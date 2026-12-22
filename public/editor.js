@@ -60,6 +60,11 @@ function preview(){
   const long=longEdition(active())
   paper.className='border rounded rider-paper'+(long?' extended':' compact')
   paper.style.setProperty('--logo-height',style.size/1.78+'cqw')
+  // Preview width corresponds to the 178 mm printable area.
+  for(const [key,pt] of Object.entries(typeSizes(active()))){
+    paper.style.setProperty('--'+key,(pt*25.4/72/1.78)+'cqw')
+  }
+  paper.classList.toggle('classic-title',!long && style.header==='classic')
   paper.style.setProperty('--ink',style.ink)
   paper.style.setProperty('--accent',style.accent)
   paper.style.setProperty('--wash',style.header==='classic' && style.paper==='#f7fafc'?'#e8eff7':style.paper)

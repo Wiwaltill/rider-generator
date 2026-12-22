@@ -21,6 +21,10 @@ async function riderDocument(project){
   registerPdfFont(doc,title,true)
   const left=16,width=178,right=194,bottom=274
   const compact=!longEdition(project)
+  const {titleSize,headingSize,bodySize}=typeSizes(project)
+  const leading=bodySize*(compact?4.25/9.5:0.48)
+  const headingStep=headingSize*5/11
+  const titleStep=titleSize*0.45
   const {ink:navy,accent:blue,logo}=style
   const muted=compact?navy:'#4a6078',line='#ccd8e5'
   const wash=!compact && style.paper==='#f7fafc'?'#e8eff7':style.paper
@@ -58,30 +62,33 @@ async function riderDocument(project){
     }
     if(style.header==='classic'){
       doc.setFillColor(navy).rect(left,12,width,1.3,'F')
-      font(9,true,blue)
-      doc.text('TECHNICAL RIDER',left,20)
-      if(version)doc.text(fit('Version '+version,90),right,20,{align:'right'})
-      y=33
+      font(titleSize,true,blue)
+      y=16+titleSize*.32
+      write('TECHNICAL RIDER',titleSize,true,blue,titleStep)
+      if(version)write('Version '+version,9,true,blue,5)
       if(logo){
         const w=Math.min(110,picture.width*style.size/picture.height)
-        y=25+placeLogo(left+w/2,25,w,style.size)+(style.showName?11:6)
+        y+=placeLogo(left+w/2,y,w,style.size)+5
       }
+      if(!logo || style.showName)y+=titleSize*.28
     }else{
-      const inline=style.header==='inline' && logo
-      font(26,true)
+      font(titleSize,true)
       const title='Technical Rider'
-      if(inline){
-        const labelWidth=doc.getTextWidth(title)
+      const labelWidth=doc.getTextWidth(title)
+      if(style.header==='inline' && logo && labelWidth<width-32){
         const w=Math.min(width-labelWidth-6,picture.width*style.size/picture.height)
         const h=picture.height*w/picture.width
         const x=(210-labelWidth-w-6)/2
-        placeLogo(x+w/2,14,w,style.size)
-        doc.text(title,x+w+6,14+h/2+3.1)
-        y=14+Math.max(10,h)+6
+        const rowHeight=Math.max(titleStep,h)
+        placeLogo(x+w/2,14+(rowHeight-h)/2,w,style.size)
+        doc.text(title,x+w+6,14+rowHeight/2+titleSize*.12)
+        y=14+rowHeight+6
       }else{
-        y=logo?13+placeLogo(105,13,116,style.size)+10:22
-        doc.text(title,105,y,{align:'center'})
-        y+=8
+        y=14+(logo?placeLogo(105,14,116,style.size)+4:0)+titleSize*.32
+        for(const row of doc.splitTextToSize(title,width)){
+          doc.text(row,105,y,{align:'center'})
+          y+=titleStep
+        }
       }
       if(version){
         font(8.5,true,blue)
@@ -91,7 +98,7 @@ async function riderDocument(project){
     }
   }
   function room(height){if(y+height>bottom)startPage(true)}
-  function write(text,size=10,bold=false,color=navy,spacing=4.8){
+  function write(text,size=bodySize,bold=false,color=navy,spacing=leading){
     if(!text)return
     font(size,bold,color)
     const lines=doc.splitTextToSize(text.replace(/\r\n?/g,'\n').replaceAll('\t','    '),width-1)
@@ -103,55 +110,63 @@ async function riderDocument(project){
     }
   }
   function heading(label,minimum){
-    font(11,true,blue)
+    font(headingSize,true,blue)
     const title=compact?label:label.toUpperCase()
     const lines=doc.splitTextToSize(title,width)
-    room(11+Math.min(4,lines.length)*5+minimum)
+    room(4+(lines.length+1)*headingStep+leading+minimum)
     if(compact)doc.setDrawColor(line).setLineWidth(.25).line(left,y,right,y)
-    y+=5
-    write(title,11,true,blue,5)
-    y+=1
+    y+=headingStep
+    write(title,headingSize,true,blue,headingStep)
+    y+=Math.max(1,leading-headingStep+1)
   }
   function pair(group){
     const columnWidth=(width-9)/2
     const prepared=group.map(([,label,text])=>{
-      font(10.5,true)
+      font(headingSize,true)
       const titles=doc.splitTextToSize(compact?label:label.toUpperCase(),columnWidth)
-      font(9.5)
+      font(bodySize)
       const lines=doc.splitTextToSize(text,columnWidth)
-      return {titles,lines,height:titles.length*5+lines.length*4.25+8}
+      return {titles,lines,height:(titles.length+1)*headingStep+(lines.length+1)*leading+2}
     })
     const height=Math.max(...prepared.map(col=>col.height))
+    if(height>bottom-31)return false
     room(height)
     doc.setDrawColor(line).setLineWidth(.25).line(left,y,right,y)
     prepared.forEach(({titles,lines},index)=>{
       const x=left+(columnWidth+9)*index
-      font(10.5,true,blue)
-      titles.forEach((value,i)=>doc.text(value,x,y+5+i*5))
-      font(9.5)
-      lines.forEach((value,i)=>doc.text(value,x,y+6+titles.length*5+i*4.25))
+      font(headingSize,true,blue)
+      titles.forEach((value,i)=>doc.text(value,x,y+headingStep*(i+1)))
+      font(bodySize)
+      lines.forEach((value,i)=>doc.text(value,x,y+1+titles.length*headingStep+(i+1)*leading))
     })
     y+=height
+    return true
   }
   // PDF links use physical pages. Printed page numbers exclude the cover.
   const coverPages=compact?0:1
   if(compact){
     startPage()
-    if(!logo || style.showName)write(production,16,true,navy,7)
+    const nameSize=style.header==='classic'?titleSize:16
+    if(!logo || style.showName)write(production,nameSize,true,navy,nameSize*.45)
   }else{
     const logoHeight=picture?Math.min(style.size*3,140*picture.height/picture.width):0
     const showName=!logo || style.showName
     font(22,true)
     const names=showName?doc.splitTextToSize(production,width):[]
-    const top=144-(logoHeight+(logo?18:0)+22+Math.min(names.length,6)*10)/2
+    font(titleSize,true)
+    const coverTitle=doc.splitTextToSize('Technical Rider',width)
+    const top=144-(logoHeight+(logo?18:0)+coverTitle.length*titleStep+6+Math.min(names.length,6)*10)/2
     y=top
     if(logo)y+=placeLogo(105,top,140,logoHeight)+18
     doc.setDrawColor(blue).setLineWidth(1).line(90,y,120,y)
-    font(34,true)
-    doc.text('Technical Rider',105,y+18,{align:'center'})
+    y+=5
+    for(const row of coverTitle){
+      y+=titleStep
+      doc.text(row,105,y,{align:'center'})
+    }
     font(22,true,blue)
     if(names.length>6)names.splice(5,Infinity,fit(names.slice(5).join(' '),width))
-    names.forEach((value,i)=>doc.text(value,105,y+32+i*10,{align:'center'}))
+    names.forEach((value,i)=>doc.text(value,105,y+14+i*10,{align:'center'}))
     startPage(true)
     if(version)write('Version '+version,10,true,blue)
   }
@@ -161,30 +176,30 @@ async function riderDocument(project){
   const contents=[]
   if(!compact && intro){y+=4;write(intro);y+=3}
   if(!compact && contact && other){
-    font(10)
+    font(bodySize)
     const contacts=[contact,other].map(value=>doc.splitTextToSize(value,84))
     for(let i=0;i<Math.max(...contacts.map(rows=>rows.length));i++){
-      room(5)
-      font(10,false,muted)
+      room(leading)
+      font(bodySize,false,muted)
       contacts.forEach((rows,j)=>{if(rows[i])doc.text(rows[i],left+j*92,y)})
-      y+=5
+      y+=leading
     }
-  }else write(contact||(!compact && other),10,false,muted)
+  }else write(contact||(!compact && other),bodySize,false,muted)
   if(!compact && groups.length){
     heading('Inhalt',8)
     for(const [[,label]] of groups){
-      room(7)
-      font(10)
+      room(leading+2)
+      font(bodySize)
       doc.text(fit(label,width-18),left,y)
       doc.setDrawColor(line).setLineWidth(.2).line(left,y+1.6,right,y+1.6)
       contents.push({page:doc.getNumberOfPages(),y})
-      y+=7
+      y+=leading+2
     }
   }
   for(const [index,group] of groups.entries()){
     const [kind,label,text,page]=group[0]
     if(page)startPage(true)
-    if(group.length===2){pair(group);continue}
+    if(group.length===2 && pair(group))continue
     if(kind==='1'){
       const height=width*.54
       heading(label,height+8)
@@ -196,18 +211,20 @@ async function riderDocument(project){
       y+=3
       for(const position of stageLegend(stage))write('#'+position.number+'  '+position.label)
     }else{
-      font(10)
-      const lines=doc.splitTextToSize(text,width-1).length
-      heading(label,lines<12?lines*4.8:10)
-      if(!compact)contents[index].target=doc.getNumberOfPages()
-      write(text,compact?9.5:10,false,navy,compact?4.25:4.8)
+      for(const [,headingText,paragraph] of group){
+        font(bodySize)
+        const lines=doc.splitTextToSize(paragraph,width-1).length
+        heading(headingText,lines<12?lines*leading:2*leading)
+        if(!compact)contents[index].target=doc.getNumberOfPages()
+        write(paragraph)
+      }
     }
   }
   for(const entry of contents){
     doc.setPage(entry.page)
-    font(10,true,blue)
+    font(bodySize,true,blue)
     doc.text(String(entry.target-coverPages),right,entry.y,{align:'right'})
-    doc.link(left,entry.y-4,width,6,{pageNumber:entry.target})
+    doc.link(left,entry.y-leading+1,width,leading+2,{pageNumber:entry.target})
   }
   const pages=doc.getNumberOfPages()
   for(let page=1+coverPages;page<=pages;page++){
