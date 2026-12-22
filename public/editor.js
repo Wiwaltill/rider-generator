@@ -83,7 +83,8 @@ function preview(){
     }).join('')}`
 
 }
-function render(){
+function render(pasted){
+  stageKeys?.abort()
   updateHeading()
   preview()
   const url=new URL(location.href)
@@ -116,7 +117,7 @@ function render(){
   $('#editor').innerHTML = '<h2 class="h5 mb-3">'+['Projektdaten','Bühnenplan','Inputliste','Monitorwege','Bausteine & Reihenfolge','PDF-Layout'][tab]+'</h2>'+html
   $('aside').className=(tab===1?'col-lg-8':'col-lg-6')+' d-print-none'
   $('#preview').className=tab===1?'col-lg-4':'col-lg-6'
-  if(tab===1)setupStage(data)
+  if(tab===1)setupStage(data,pasted)
   if(tab===5)bindDesign(data)
   if(tab===4){
     if(!$('#preset').options.length){
@@ -128,7 +129,7 @@ function render(){
     $('#preset').onchange()
   }
 }
-function refresh(){save(); render()}
+function refresh(pasted){save(); render(pasted)}
 $('#editor').oninput = ({target:t})=>{
   const {index,row} = t.dataset
   if(index===undefined)return

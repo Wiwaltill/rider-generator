@@ -72,10 +72,47 @@ function stagePreview(items,style){
   return stageSvg(items,false,style)+'<div class="audience">PUBLIKUM</div>'+stageLegend(items).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
 }
 let selected=-1
+// Private to this open editor. Never read or replace the system clipboard.
+let stageClipboard=[]
+let stageKeys
+function stageLimits(group){
+  let minX=-Infinity,minY=-Infinity,maxX=Infinity,maxY=Infinity
+  for(const item of group){
+    const side=Math.max(95,Math.ceil(frameX*symbolSize(item))+10)
+    const height=Math.ceil(frameY*symbolSize(item))
+    minX=Math.max(minX,side-item.x)
+    maxX=Math.min(maxX,1000-side-item.x)
+    minY=Math.max(minY,Math.max(50,height+10)-item.y)
+    maxY=Math.min(maxY,540-Math.max(71,height+29)-item.y)
+  }
+  return {minX,maxX,minY,maxY}
+}
+function pasteOffset(group,items){
+  const {minX,maxX,minY,maxY}=stageLimits(group)
+  // Prefer a free space. On crowded stages keep the group intact and offset it.
+  const occupied=new Set(items.map(item=>item.x+','+item.y))
+  let fallback
+  for(const step of [160,48,20]){
+    for(let radius=step;radius<=900;radius+=step){
+      for(const [x,y] of [[radius,0],[0,radius],[-radius,0],[0,-radius],[radius,radius],[-radius,radius],[radius,-radius],[-radius,-radius]]){
+        if(x<minX || x>maxX || y<minY || y>maxY)continue
+        if(group.some(item=>occupied.has((item.x+x)+','+(item.y+y))))continue
+        if(step<160)return {x,y}
+        fallback??={x,y}
+        const clear=group.every(a=>items.every(b=>{
+          const scale=symbolSize(a)+symbolSize(b)
+          return Math.abs(a.x+x-b.x)>frameX*scale+8 || Math.abs(a.y+y-b.y)>frameY*scale+30
+        }))
+        if(clear)return {x,y}
+      }
+    }
+  }
+  return fallback??{x:0,y:0}
+}
 function stageEditor(items){
   const tools=Object.entries(instruments).map(([type,[name,shape]])=>
     `<button class="stage-tool" draggable="true" data-instrument="${type}"><svg viewBox="-55 -40 110 80" aria-hidden="true" fill="white" stroke="#20354b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${name}</button>`).join('')
-  return `<p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein.</p>
+  return `<p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein. Kopieren und einfügen mit ⌘C / ⌘V oder Strg+C / Strg+V.</p>
     <div class="instrument-bar mb-3">${tools}</div>
     <div id="board">${stageSvg(items,true)}</div><div class="audience mb-3">PUBLIKUM</div>
     <div class="row g-2 align-items-end">
@@ -88,7 +125,7 @@ function stageEditor(items){
       <button class="btn btn-sm btn-outline-secondary" id="selectAll">Alle auswählen</button>
     </div>`
 }
-function setupStage(items){
+function setupStage(items,pasted){
   const board=$('#board svg'), selector=$('#position'), field=$('#instrumentLabel')
   const nodes=[...board.querySelectorAll('[data-item]')]
   const selection=new Set()
@@ -167,7 +204,27 @@ function setupStage(items){
   function toggle(i){
     choose(selection.has(i)?[...selection].filter(j=>j!==i):[...selection,i])
   }
-  choose(items.length?[items[selected]?selected:items.length-1]:[])
+  choose(pasted??(items.length?[items[selected]?selected:items.length-1]:[]))
+  if(pasted)focusSelection()
+  stageKeys=new AbortController()
+  document.addEventListener('keydown',e=>{
+    if(drag || e.defaultPrevented || e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey)return
+    if(board.closest('[hidden],[inert]') || document.querySelector('dialog[open]'))return
+    if(e.target.isContentEditable || e.target.closest('input,textarea,[role=textbox]'))return
+    const key=e.key.toLowerCase()
+    if(key==='c' && selection.size && window.getSelection().isCollapsed){
+      e.preventDefault()
+      if(e.repeat)return
+      stageClipboard=items.filter((_,i)=>selection.has(i)).map(item=>({...item}))
+      PortalToast(selection.size===1?'Bühnenelement kopiert.':selection.size+' Bühnenelemente kopiert.')
+    }else if(key==='v' && stageClipboard.length){
+      e.preventDefault()
+      if(e.repeat)return
+      const {x,y}=pasteOffset(stageClipboard,items)
+      const indices=stageClipboard.map(item=>items.push({...item,x:item.x+x,y:item.y+y})-1)
+      refresh(indices)
+    }
+  },{signal:stageKeys.signal})
   $('#selectAll').disabled=!items.length
   $('#selectAll').onclick=()=>{
     choose(items.map((_,i)=>i))
@@ -202,7 +259,6 @@ function setupStage(items){
   // group with one translation so individual members never pile up at an edge.
   function transform({box,original},dx,dy,degrees=0,scale=1,pointer){
     const rad=degrees*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad)
-    let minX=-Infinity,minY=-Infinity,maxX=Infinity,maxY=Infinity
     const result=original.map(item=>{
       const x=(item.x-box.x)*scale,y=(item.y-box.y)*scale
       const next={
@@ -210,14 +266,9 @@ function setupStage(items){
         angle:((item.angle??0)+degrees+720)%360,
         sizePercent:Math.round((item.sizePercent??100)*scale)
       }
-      const side=Math.max(95,Math.ceil(frameX*symbolSize(next))+10)
-      const height=Math.ceil(frameY*symbolSize(next))
-      minX=Math.max(minX,side-next.x)
-      maxX=Math.min(maxX,1000-side-next.x)
-      minY=Math.max(minY,Math.max(50,height+10)-next.y)
-      maxY=Math.min(maxY,540-Math.max(71,height+29)-next.y)
       return next
     })
+    const {minX,maxX,minY,maxY}=stageLimits(result)
     if(minX>maxX || minY>maxY)return
     const shiftX=clamp(Math.round(dx),minX,maxX),shiftY=clamp(Math.round(dy),minY,maxY)
     const previewNodes=$('article svg.plot')?.querySelectorAll(':scope > g')
