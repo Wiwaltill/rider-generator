@@ -9,9 +9,11 @@ $updateState=PortalSuiteUpdater\run([
     'protected'=>['storage/','private/','public/uploads/'],
     'required'=>[
         'portal-version.json','app/layout.php','app/accounts.php','app/riders.php','app/profile.php','app/team.php','app/shares.php','app/example.json','app/overview.php','public/editor.js','public/overview.js','app/editor.php','app/login.php','app/system.php',
-        'app/save.php','app/brand.php','app/design.php','app/sso.php','app/Portal.php','app/updater.php',
+        'app/fonts.php','public/fonts.js','app/save.php','app/brand.php','app/design.php','app/sso.php','app/Portal.php','app/updater.php',
         'public/index.php','public/.htaccess','public/portal-login.php','public/app.js','public/theme.js',
         'app/texts.php','app/templates.php','public/texts.js','public/stage.js','public/rider-design.js','public/pdf.js',
+        'public/jspdf/LiberationSerif-Regular.ttf','public/jspdf/LiberationSerif-Bold.ttf',
+        'public/jspdf/LiberationMono-Regular.ttf','public/jspdf/LiberationMono-Bold.ttf',
         'public/jspdf/jspdf.umd.min.js','public/jspdf/LiberationSans-Regular.ttf','public/jspdf/LiberationSans-Bold.ttf',
         'app/confirmation.php','public/toast.js','public/management.js','public/icon.svg','public/password-visibility.js','public/password-visibility.css',
         'public/bootstrap-icons/bootstrap-icons.css','public/bootstrap-icons/fonts/bootstrap-icons.woff2','public/bootstrap-icons/fonts/bootstrap-icons.woff',

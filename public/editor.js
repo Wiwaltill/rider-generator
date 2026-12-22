@@ -56,6 +56,7 @@ function selectedBlock(){
 function preview(){
   const style=riderDesign(active())
   const paper=$('article')
+  previewFonts(paper,style)
   const long=longEdition(active())
   paper.className='border rounded rider-paper'+(long?' extended':' compact')
   paper.style.setProperty('--logo-height',style.size/1.78+'cqw')

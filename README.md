@@ -9,6 +9,10 @@ Unter **Projekt → Rider-Fassung** wählst du den Aufbau für den aktuellen Rid
 
 Beim Wechsel bleiben Einleitung, zweite Kontaktperson, Layout und Bausteine gespeichert. Einleitung und zweite Kontaktperson erscheinen nur in der Langfassung. Bestehende Rider ohne Auswahl öffnen sich in der Kompaktfassung.
 
+Unter **PDF-Layout → Schriften** wählst du Titel und Überschriften unabhängig vom Fließtext. Liberation Sans, Serif und Mono sind lokal enthalten. Die Auswahl wird im Rider und in der Layoutvorlage gespeichert. Logos und Beschriftungen in der Bühnenplangrafik bleiben unverändert.
+
+Über **Eigene Schrift hochladen** kannst du statische TrueType-Dateien (.ttf, maximal 2 MB pro Datei) unter einem eigenen Namen speichern. Lade jeden Schriftschnitt einzeln hoch und wähle ihn nach dem Upload aus. Prüfe, dass die Schrift die benötigten Zeichen enthält und du sie im Browser nutzen, an berechtigte Nutzer weitergeben und als Teilmenge in PDFs einbetten darfst. Die Dateien liegen in der SQLite-Datenbank. Die Bibliothek ist je Konto getrennt. Wer einen Rider sehen darf, kann die vollständigen darin verwendeten Schriftdateien laden.
+
 **PDF herunterladen** erstellt direkt im Browser eine A4-Datei. jsPDF und die Schriften liegen lokal unter public/jspdf. Der Export benötigt keinen externen Dienst. Texte sind auswählbar. Der Bühnenplan wird als hochauflösende Grafik eingebettet. Die HTML-Vorschau zeigt den Inhalt und markiert manuelle Seitenumbrüche. Automatische Umbrüche und Seitenzahlen erscheinen im PDF.
 
 ## Installation

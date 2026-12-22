@@ -40,6 +40,7 @@ function designEditor(style){
     <button class="btn btn-outline-primary mt-2" id="saveLayout">Vorlage speichern</button>
     <div class="small mt-1" id="layoutStatus" role="status"></div>
     </section>
+    ${fontPanel()}
     <h3 class="h6">Grunddesigns</h3>
     <div class="d-flex flex-wrap gap-2 mb-3">${presets}</div>
     <label class="w-100">Kundenlogo<input class="form-control" id="customerLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
@@ -123,7 +124,13 @@ function bindTemplates(kind,content,onLoad){
   request('list')
 }
 function bindDesign(style){
-  bindTemplates('layout',style,result=>{Object.assign(style,result);refresh()})
+  bindFonts(style)
+  bindTemplates('layout',style,result=>{
+    delete style.bodyFont
+    delete style.titleFont
+    Object.assign(style,result)
+    refresh()
+  })
   const changed=()=>{preview();save()}
   for(const button of document.querySelectorAll('[data-style]')){
     button.querySelector('.style-dot').style.backgroundColor=riderStyles[button.dataset.style].accent

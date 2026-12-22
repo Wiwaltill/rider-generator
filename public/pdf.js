@@ -1,16 +1,4 @@
 'use strict'
-const fontFiles=new Map()
-async function fontData(style){
-  if(!fontFiles.has(style)){
-    const response=await fetch('jspdf/LiberationSans-'+style+'.ttf')
-    if(!response.ok)throw Error('Schriftdatei fehlt')
-    const bytes=new Uint8Array(await response.arrayBuffer())
-    let binary=''
-    for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384))
-    fontFiles.set(style,btoa(binary))
-  }
-  return fontFiles.get(style)
-}
 async function stageImage(items,style){
   const image=new Image()
   image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(stageSvg(items,false,style))
@@ -27,13 +15,11 @@ async function stageImage(items,style){
 async function riderDocument(project){
   const [[name,event,venue,date,version,contact],stage]=project
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true})
-  for(const style of ['Regular','Bold']){
-    const file=style+'.ttf'
-    doc.addFileToVFS(file,await fontData(style))
-    doc.addFont(file,'Rider',style==='Bold'?'bold':'normal')
-  }
-  const left=16,width=178,right=194,bottom=274
   const style=riderDesign(project)
+  const [body,title]=await Promise.all([riderFont(style.bodyFont),riderFont(style.titleFont,true)])
+  registerPdfFont(doc,body.content,false)
+  registerPdfFont(doc,title.content,true)
+  const left=16,width=178,right=194,bottom=274
   const compact=!longEdition(project)
   const {ink:navy,accent:blue,logo}=style
   const muted=compact?navy:'#4a6078',line='#ccd8e5'

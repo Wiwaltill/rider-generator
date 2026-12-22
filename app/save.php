@@ -1,12 +1,24 @@
 <?php
+require_once __DIR__.'/fonts.php';
 $raw=file_get_contents('php://input',false,null,0,4000001);
 if(strlen($raw)>4000000) stopRequest(413,'Speicherlimit erreicht');
 $data=json_decode($raw,true,12);
+if($action==='riderFonts'){
+    handleFonts($db,$user,is_array($data)?$data:[]);
+    return;
+}
 function validFields(mixed $row,int $count): bool {
     return is_array($row) && array_is_list($row) && count($row)===$count && count(array_filter($row,'is_string'))===$count;
 }
 function validRiderLayout(mixed $layout): bool {
-    if(!is_array($layout) || count($layout)!==8
+    global $db,$user;
+    if(!is_array($layout)) return false;
+    foreach(['bodyFont','titleFont'] as $key){
+        if(!array_key_exists($key,$layout)) continue;
+        if(!is_string($layout[$key]) || !availableFont($db,$user,$layout[$key])) return false;
+        unset($layout[$key]);
+    }
+    if(count($layout)!==8
         || !in_array($layout['header']??null,['classic','inline','center'],true)
         || !is_bool($layout['columns']??null) || !is_bool($layout['showName']??null)
         || !is_int($layout['size']??null) || $layout['size']<10 || $layout['size']>36) return false;
