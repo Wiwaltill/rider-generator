@@ -52,36 +52,88 @@ function frequencyReport(text){
   throw Error('Keine Frequenzspalte mit Werten gefunden. Bitte den Inventarbericht als CSV exportieren.')
 }
 
+function frequencyShow(text){
+  if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error('Showdateien mit XML-Deklarationen für Dokumenttypen oder Entitäten werden nicht unterstützt.')
+  const xml=new DOMParser().parseFromString(text,'application/xml')
+  if(xml.querySelector('parsererror') || xml.documentElement.localName!=='show')
+    throw Error('Keine lesbare Wireless-Workbench-Showdatei. Bitte eine .shw-Datei auswählen.')
+
+  // WWB stores inventory tuning and coordination values in kHz. Never scan
+  // arbitrary frequency tags: they also occur in exclusions and scan ranges.
+  function mhz(node){
+    const value=node.textContent.trim()
+    if(!/^\d{1,10}(?:[.,]\d+)?$/.test(value))return null
+    const unit=(node.getAttribute('units')||node.getAttribute('unit')||'kHz').toLowerCase()
+    const factor=new Map([['hz',.000001],['khz',.001],['mhz',1],['ghz',1000]]).get(unit)
+    const frequency=Number(value.replace(',','.'))*factor
+    if(!Number.isFinite(frequency) || frequency<.000001)return null
+    return frequency.toLocaleString('de-DE',{minimumFractionDigits:3,maximumFractionDigits:6,useGrouping:false})+' MHz'
+  }
+  const lines=[],seen=new Set(),extra=[]
+  let skipped=0,duplicates=0
+  for(const node of xml.querySelectorAll('show > inventory > device > channel > frequency')){
+    const value=mhz(node)
+    if(!value){skipped++;continue}
+    const name=node.parentElement.querySelector(':scope > channel_name')?.textContent.trim().replace(/\s+/g,' ')
+    if(seen.has(value))duplicates++
+    seen.add(value)
+    lines.push((name||'Kanal '+(lines.length+1))+' · '+value)
+  }
+  for(const node of xml.querySelectorAll('show > coordinated_data_root > mic_channels > freq_entry > value')){
+    const value=mhz(node)
+    if(!value){skipped++;continue}
+    if(seen.has(value))continue
+    seen.add(value)
+    extra.push('Koordination · '+value)
+  }
+  if(!lines.length && !extra.length)throw Error('Keine unterstützten Funkfrequenzen in der Show gefunden.')
+  return {lines,skipped,extra,duplicates}
+}
+
 function frequencyImport(){
   return `<details class="mt-2" data-frequency-import>
-    <summary class="small fw-semibold">Shure Wireless Workbench · CSV importieren</summary>
-    <p class="form-text">In Wireless Workbench unter Reports → Inventory report als CSV exportieren. Ohne Einheit gilt MHz. Die Datei wird nur im Browser gelesen.</p>
-    <input class="form-control" type="file" accept=".csv,text/csv" aria-label="Inventarbericht als CSV">
+    <summary class="small fw-semibold">Shure Wireless Workbench · Show oder CSV importieren</summary>
+    <p class="form-text">Showdatei (.shw, bis 20 MB) oder Inventarbericht (.csv, bis 2 MB) auswählen. Die Datei wird nur im Browser gelesen. CSV ohne Einheit wird als MHz gelesen.</p>
+    <input class="form-control" type="file" accept=".shw,.csv,text/csv" aria-label="Showdatei oder CSV-Inventarbericht">
     <div class="small mt-2" role="status"></div>
     <div hidden>
+      <button type="button" class="btn btn-sm btn-outline-secondary my-2" data-coordination hidden></button>
       <textarea class="form-control my-2" rows="5" aria-label="Importvorschau"></textarea>
-      <button type="button" class="btn btn-sm btn-outline-primary">An Freitext anhängen</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-append-report>An Freitext anhängen</button>
     </div>
   </details>`
 }
 
 function bindFrequencyImport(panel){
   const file=panel.querySelector('input'),status=panel.querySelector('[role=status]')
-  const draft=panel.querySelector('textarea'),apply=panel.querySelector('button')
+  const draft=panel.querySelector('textarea'),apply=panel.querySelector('[data-append-report]')
+  const coordination=panel.querySelector('[data-coordination]')
   file.onchange=async()=>{
     const source=file.files[0]
     draft.parentElement.hidden=true
     status.textContent=''
     if(!source)return
     try{
-      if(!/\.csv$/i.test(source.name) || source.size>2*1024*1024)
-        throw Error('Bitte einen CSV-Inventarbericht bis 2 MB auswählen.')
+      const show=/\.shw$/i.test(source.name)
+      if(!show && !/\.csv$/i.test(source.name))throw Error('Bitte eine .shw- oder .csv-Datei auswählen.')
+      const limit=show?20:2
+      if(source.size>limit*1024*1024)throw Error('Die Datei darf maximal '+limit+' MB groß sein.')
       const bytes=new Uint8Array(await source.arrayBuffer())
       if(!panel.isConnected || source!==file.files[0])return
       const encoding=bytes[0]===255 && bytes[1]===254?'utf-16le':bytes[0]===254 && bytes[1]===255?'utf-16be':'utf-8'
-      const {lines,skipped}=frequencyReport(new TextDecoder(encoding).decode(bytes))
+      const text=new TextDecoder(encoding).decode(bytes)
+      const {lines,skipped,extra=[],duplicates=0}=show?frequencyShow(text):frequencyReport(text)
+      coordination.hidden=!extra.length
+      coordination.textContent=extra.length+' zusätzliche Koordinationswerte in Vorschau aufnehmen'
+      coordination.onclick=()=>{
+        draft.value=[draft.value.trim(),...extra].filter(Boolean).join('\n')
+        coordination.hidden=true
+      }
       draft.value=lines.join('\n')
-      status.textContent=lines.length+' erkannt · '+skipped+' Zeilen übersprungen. Bitte Frequenzen und Einheiten vor der Übernahme prüfen.'
+      status.textContent=lines.length+' erkannt · '+skipped+' übersprungen. '+
+        (duplicates?'Mehrere Kanäle haben dieselbe Frequenz. ':'')+
+        (extra.length?'Koordinationswerte sind nicht unbedingt in Betrieb. ':'')+
+        'Bitte Frequenzen und Einheiten vor der Übernahme prüfen.'
       draft.parentElement.hidden=false
     }catch(error){status.textContent=error.message}
   }

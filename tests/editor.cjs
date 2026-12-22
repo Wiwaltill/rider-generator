@@ -210,6 +210,23 @@ const assert=require('node:assert/strict')
  const radioField=p.locator('[data-section]').filter({has:radioPanel}).locator('[data-part] textarea')
  await radioField.fill('Funk nach Absprache')
  await radioPanel.locator('summary').click()
+ const showFile=content=>radioPanel.locator('input').setInputFiles({name:'Test.shw',mimeType:'application/octet-stream',buffer:Buffer.from(content)})
+ await showFile('<show><inventory>')
+ await radioPanel.getByText(/Keine lesbare/).waitFor()
+ await showFile('<!DOCTYPE show><show/>')
+ await radioPanel.getByText(/Dokumenttypen/).waitFor()
+ await showFile(`<show version="1.0"><inventory><device>
+   <channel><channel_name>Gesang &amp; Gäste</channel_name><frequency type="int">512125</frequency></channel>
+   <channel><frequency>0</frequency></channel><channel><frequency>512125</frequency></channel>
+ </device></inventory><coordination_info><frequency>123456</frequency></coordination_info>
+ <coordinated_data_root><mic_channels><freq_entry><value>512125</value></freq_entry>
+ <freq_entry><value>622000</value></freq_entry></mic_channels></coordinated_data_root></show>`)
+ await radioPanel.getByText(/dieselbe Frequenz/).waitFor()
+ const showLines='Gesang & Gäste · 512,125 MHz\nKanal 2 · 512,125 MHz'
+ assert.equal(await radioPanel.locator('textarea').inputValue(),showLines)
+ await radioPanel.locator('[data-coordination]').click()
+ assert.equal(await radioPanel.locator('textarea').inputValue(),showLines+'\nKoordination · 622,000 MHz')
+ assert.equal(await radioField.inputValue(),'Funk nach Absprache')
  const csv=content=>radioPanel.locator('input').setInputFiles({name:'inventory.csv',mimeType:'text/csv',buffer:Buffer.from(content)})
  await csv('Name,Adresse\nTest,127.0.0.1')
  await radioPanel.getByText(/Keine Frequenzspalte/).waitFor()
@@ -218,7 +235,7 @@ const assert=require('node:assert/strict')
  await radioPanel.locator('textarea').waitFor()
  assert.equal(await radioPanel.locator('textarea').inputValue(),radioLines)
  assert.equal(await radioField.inputValue(),'Funk nach Absprache')
- await radioPanel.locator('button').click()
+ await radioPanel.locator('[data-append-report]').click()
  const radioText='Funk nach Absprache\n'+radioLines
  assert.equal(await radioField.inputValue(),radioText)
  assert.deepEqual(await p.evaluate(()=>frequencyReport('Kanalname;Frequenz (kHz)\nTest;500000').lines),['Test · 500000 kHz'])
