@@ -49,6 +49,7 @@ function sizePanel(){
     <button id="resetSizes" class="btn btn-sm btn-outline-secondary">Schriftgrößen zurücksetzen</button>
   </fieldset>`
 }
+const layoutColors={accent:'Akzentfarbe',paper:'Bühnenhintergrund'}
 const textColors={titleColor:'Titel',headingColor:'Überschriften',bodyColor:'Fließtext'}
 function typeColors(project){
   const style=riderDesign(project)
@@ -106,7 +107,7 @@ function designEditor(style){
     <label class="w-100 mt-3">Kopfzeile<select class="form-select" id="headerStyle">
        ${[['classic','Klassisch mit Linie'],['inline','Logo neben dem Titel'],['center','Logo über dem Titel']].map(([key,name])=>`<option value="${key}" ${style.header===key?'selected':''}>${name}</option>`).join('')}
     </select></label>
-    <div class="row g-3 my-1">${colorFields({accent:'Akzentfarbe',paper:'Bühnenhintergrund'},style)}</div>
+    <div class="row g-3 my-1">${colorFields(layoutColors,style)}</div>
     <label class="mt-3"><input type="checkbox" class="form-check-input" id="paired" ${longEdition(active())?'disabled':''} ${style.columns?'checked':''}> Kompakt · Kurze Textbausteine paarweise nebeneinander</label>
     <p class="form-text">Lange Texte und Bausteine mit Unterschriftszeile bleiben über die volle Breite.</p>`
 }
@@ -236,7 +237,7 @@ async function showLogoSwatches(logo){
   if(!hint.isConnected)return
   if(!palette){hint.textContent='Keine geeigneten Logofarben erkannt.';return}
   hint.textContent='Klicke unter dem jeweiligen Feld auf eine Farbe aus dem Kundenlogo.'
-  for(const [key,label] of Object.entries(textColors)){
+  for(const [key,label] of Object.entries({...textColors,...layoutColors})){
     const input=$('[data-swatch="'+key+'"]')
     const group=document.createElement('div')
     group.className='d-flex flex-wrap gap-2 mt-2'
@@ -261,7 +262,7 @@ async function showLogoSwatches(logo){
     input.closest('.input-group').after(group,warning)
     function sync(){
       for(const button of group.children)button.setAttribute('aria-pressed',String(button.dataset.tone===input.value))
-      warning.textContent=luminance(input.value)>.18?'Geringer Kontrast auf Weiß.':''
+      warning.textContent=key!=='paper' && luminance(input.value)>.18?'Geringer Kontrast auf Weiß.':''
     }
     input.addEventListener('change',sync)
     sync()
