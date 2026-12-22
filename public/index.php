@@ -97,7 +97,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
         header('Location: ./?page='.$target,true,303);
         exit;
     }
-    if(in_array($action,['save','layoutTemplate'],true)){
+    if(in_array($action,['save','layoutTemplate','stageClipboard'],true)){
         if(!$logged) stopRequest(401,'Anmeldung erforderlich');
         require dirname(__DIR__).'/app/save.php';
         exit;

@@ -72,8 +72,8 @@ function stagePreview(items,style){
   return stageSvg(items,false,style)+'<div class="audience">PUBLIKUM</div>'+stageLegend(items).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
 }
 let selected=-1
-// Private to this open editor. Never read or replace the system clipboard.
-let stageClipboard=[]
+// The clipboard belongs to the authenticated session, including other open tabs.
+let clipboardBusy=false
 let stageKeys
 // Keep history across editor renders without storing it in the rider or PDF.
 const stageHistories=new WeakMap()
@@ -260,8 +260,8 @@ function setupStage(items,pasted){
   if(pasted)focusSelection()
   $('#groupStage').onclick=()=>changeGroup(false)
   $('#ungroupStage').onclick=()=>changeGroup(true)
-  function duplicate(source){
-    const {x,y}=pasteOffset(source,items)
+  function duplicate(source,keepPosition=false){
+    const {x,y}=keepPosition?{x:0,y:0}:pasteOffset(source,items)
     remember()
     const copies=new Map()
     const indices=source.map(item=>{
@@ -273,6 +273,47 @@ function setupStage(items,pasted){
       return items.push(copy)-1
     })
     refresh(indices)
+  }
+  let pasteAfterCopy=false
+  async function clipboard(key){
+    if(clipboardBusy)return
+    clipboardBusy=true
+    const id=ids[current]
+    const paste=key==='v'
+    const source=paste?undefined:items.filter((_,i)=>selection.has(i))
+    const body=JSON.stringify({id,operation:paste?'paste':'copy',items:source})
+    const editor=$('#editor')
+    if(key!=='c')editor.inert=true
+    try{
+      const response=await fetch('?action=stageClipboard',{
+        method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':$('[name=csrf]').value},
+        body,keepalive:new Blob([body]).size<60000
+      })
+      if(response.status===401)return riderLoginRequired()
+      if(!response.ok)throw Error()
+      if(paste){
+        const data=await response.json()
+        if(!board.isConnected)return
+        if(!data)return PortalToast('Keine Bühnenelemente kopiert.','info')
+        duplicate(data.items,data.source!==id && !items.length)
+      }else{
+        if(response.status!==204 || !board.isConnected)return
+        const label=source.length===1?'Bühnenelement':source.length+' Bühnenelemente'
+        if(key==='x')removeSelection()
+        PortalToast(label+(key==='x'?' ausgeschnitten.':' kopiert.'))
+      }
+    }catch{
+      pasteAfterCopy=false
+      PortalToast('Zwischenablage nicht verfügbar. Bitte erneut versuchen.','danger')
+    }finally{
+      clipboardBusy=false
+      if(key!=='c')editor.inert=false
+      if(paste || key==='x')$('#board .chosen')?.focus({preventScroll:true})
+    }
+    if(pasteAfterCopy && board.isConnected){
+      pasteAfterCopy=false
+      await clipboard('v')
+    }
   }
   stageKeys=new AbortController()
   document.addEventListener('keydown',e=>{
@@ -301,17 +342,11 @@ function setupStage(items,pasted){
       else if(selection.size)duplicate(items.filter((_,i)=>selection.has(i)))
       return
     }
-    if((key==='c' || key==='x') && selection.size && window.getSelection().isCollapsed){
+    if(key==='v' || ((key==='c' || key==='x') && selection.size && window.getSelection().isCollapsed)){
       e.preventDefault()
       if(e.repeat)return
-      stageClipboard=items.filter((_,i)=>selection.has(i)).map(item=>({...item}))
-      const label=selection.size===1?'Bühnenelement':selection.size+' Bühnenelemente'
-      if(key==='x')removeSelection()
-      PortalToast(label+(key==='x'?' ausgeschnitten.':' kopiert.'))
-    }else if(key==='v' && stageClipboard.length){
-      e.preventDefault()
-      if(e.repeat)return
-      duplicate(stageClipboard)
+      if(clipboardBusy && key==='v')pasteAfterCopy=true
+      else clipboard(key)
     }
   },{signal:stageKeys.signal})
   $('#selectAll').disabled=!items.length

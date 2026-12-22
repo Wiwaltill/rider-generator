@@ -47,6 +47,21 @@ function validBlocks(mixed $rows): bool {
     }
     return !$required;
 }
+if($action==='stageClipboard'){
+    $row=sql($db,'SELECT r.owner,s.access FROM riders r LEFT JOIN shares s ON s.rider=r.id AND s.uid=? WHERE r.id=?',
+        [$user['id'],$data['id']??''])->fetch();
+    if(!$row || !in_array(riderAccess($user,$row),['edit','manage'],true)) stopRequest(403,'Keine Bearbeitungsrechte.');
+    if(($data['operation']??'')==='copy'){
+        $items=$data['items']??null;
+        if(!validStage($items) || !$items || validFields($items,9)) stopRequest(422,'Ungültige Bühnenelemente.');
+        $_SESSION['stageClipboard']=['source'=>$data['id'],'items'=>$items];
+        http_response_code(204);
+    }elseif(($data['operation']??'')==='paste'){
+        header('Content-Type: application/json');
+        echo json_encode($_SESSION['stageClipboard']??null,JSON_THROW_ON_ERROR);
+    }else stopRequest(422,'Ungültige Aktion.');
+    return;
+}
 if($action==='layoutTemplate'){
     $db->exec('CREATE TABLE IF NOT EXISTS layout_templates(
         id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users(id),
