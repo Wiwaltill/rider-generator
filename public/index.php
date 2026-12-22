@@ -22,8 +22,11 @@ $dir=dirname(__DIR__).'/storage';
 if(!is_dir($dir) && !@mkdir($dir,0700) && !is_dir($dir) || !is_writable($dir))
     stopRequest(503,'Bitte Schreibrechte für storage prüfen.');
 require_once dirname(__DIR__).'/app/portal-updater/maintenance.php';
-$systemPage=($_GET['page']??'')==='system';
-PortalSuiteUpdater\maintenance($dir.'/.portal-updater',$systemPage || isset($_GET['local']) || ($_GET['action']??'')==='login','?page=system');
+$page=$_GET['page']??'overview';
+if(!in_array($page,['overview','editor','system','updates'],true)) stopRequest(404,'Seite nicht gefunden.');
+$systemPage=$page==='system';
+$updatesPage=$page==='updates';
+PortalSuiteUpdater\maintenance($dir.'/.portal-updater',$updatesPage || isset($_GET['local']) || ($_GET['action']??'')==='login','?page=updates');
 set_exception_handler(static function(Throwable $e){
     stopRequest(500,'Serverfehler. Bitte SQLite und Schreibrechte in storage prüfen.');
 });
@@ -40,9 +43,9 @@ $user=$db->query('SELECT * FROM users WHERE id=1')->fetch(PDO::FETCH_ASSOC);
 $install=!$user;
 require dirname(__DIR__).'/app/sso.php';
 require dirname(__DIR__).'/app/design.php';
-if($systemPage && $logged && !$local) stopRequest(403,'Nur für lokale Administratoren.');
-if($systemPage && $local) require dirname(__DIR__).'/app/updater.php';
-if($_SERVER['REQUEST_METHOD']==='POST' && !($systemPage && $local)){
+if(($systemPage || $updatesPage) && $logged && !$local) stopRequest(403,'Nur für lokale Administratoren.');
+if($updatesPage && $local) require dirname(__DIR__).'/app/updater.php';
+if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $local)){
     if(($_GET['action']??'')==='design' && empty($_POST)) stopRequest(413,'Uploadlimit überschritten. Bitte ein kleineres Logo wählen.');
     if(!hash_equals($_SESSION['csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??$_POST['csrf']??'')))
         stopRequest(403,'Sitzung abgelaufen. Bitte erneut anmelden.');
@@ -89,7 +92,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($systemPage && $local)){
         session_regenerate_id(true);
         $_SESSION=['uid'=>1,'seen'=>time()];
         if(is_file($dir.'/.portal-updater/update-in-progress.json')){
-            header('Location: ./?page=system',true,303);
+            header('Location: ./?page=updates',true,303);
             exit;
         }
         redirectHome();

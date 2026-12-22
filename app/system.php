@@ -1,6 +1,6 @@
 <main id="system" class="container-xxl flex-grow-1 py-4 narrow">
     <div class="d-flex justify-content-end mb-3">
-        <a class="btn btn-outline-primary" href="#updates"><i class="bi bi-arrow-repeat"></i> Updates öffnen</a>
+        <a class="btn btn-outline-primary" href="?page=updates"><i class="bi bi-arrow-repeat"></i> Updates öffnen</a>
     </div>
     <h1 class="h3 mb-4">System</h1>
     <?php if(isset($_SESSION['notice'])): ?>
@@ -79,6 +79,5 @@
                 </div>
             </form>
         </section>
-        <div id="updates"><?php PortalSuiteUpdater\render($updateState); ?></div>
     </div>
 </main>

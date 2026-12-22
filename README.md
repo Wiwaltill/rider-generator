@@ -11,6 +11,10 @@ Technical Rider mit Projektdaten, technischem Kontakt, Bühnenraster, Inputliste
 
 Lokal im Projektordner mit `php -S 127.0.0.1:8080 -t public` starten und [im Browser öffnen](http://127.0.0.1:8080/). HTTP ist nur am lokalen PHP-Entwicklungsserver vorgesehen.
 
+## Übersicht und Editor
+
+Unter „Meine Rider“ nach Künstler, Kunde oder Spielstätte suchen und die Liste nach Name, Datum oder Reihenfolge der Erstellung sortieren. „Neuer Rider“ öffnet ein leeres Projekt. Bestehende Rider über ihren Namen öffnen, duplizieren oder nach Bestätigung löschen. Der Editor hat pro Rider eine eigene Adresse. Alte Daten erhalten beim ersten Speichern eine Kennung. Vor dem Update offene Editorfenster speichern und danach neu laden.
+
 ## Bausteine
 
 Unter „Bausteine“ Abschnitte anlegen, umbenennen und verschieben. Auch Bühnenplan, Inputliste und Monitorwege lassen sich verschieben. Leere Bereiche werden ausgelassen. Für einen Einseiter z. B. Zufahrt, Anschlüsse und Bestätigung einfügen. Für ausführliche Rider bei Bedarf „Auf neuer Seite beginnen“ setzen. Im Auswahlmenü unter den Vorlagen stehen ausgefüllte Textbausteine aller eigenen Projekte zum Kopieren. Spätere Änderungen betreffen nur die Kopie.
@@ -19,7 +23,7 @@ Unter „Bausteine“ Abschnitte anlegen, umbenennen und verschieben. Auch Bühn
 
 1. Für SSO zusätzlich PHP-cURL, dns_get_record und ausgehendes HTTPS zu einem öffentlichen Portal auf Port 443 bereitstellen. Auf Apache mod_rewrite aktivieren und public/.htaccess mit übertragen. Bei Nginx den Pfad /portal-login intern auf portal-login.php umschreiben und Queryparameter erhalten. Unterpfade entsprechend ergänzen. Callback-Parameter von Zugriffslogs ausschließen.
 2. Als lokaler Admin **System** öffnen. Startadresse im Produktionsportal unter **System → Dienste koppeln** eintragen und die angezeigte Rücksprungadresse exakt vergleichen. Unter **Team → Freigegebene Konten** die gewünschten Konten einzeln freigeben.
-3. Im Rider Generator Portal-Adresse inklusive ggf. index.php, Dienst-ID und Kopplungsschlüssel eintragen. „Prüfen und aktivieren“ wählen. Vorhandene Schlüssel lassen sich ersetzen. Die SQLite-Datei enthält den Schlüssel und muss privat bleiben.
+3. Im Rider Generator Portal-Adresse inklusive ggf. index.php, Dienst-ID und Kopplungsschlüssel eintragen. „Verbindung prüfen und speichern“ wählen. Vorhandene Schlüssel lassen sich ersetzen. Die SQLite-Datei enthält den Schlüssel und muss privat bleiben.
 4. Zum Test in einem zweiten Browser die Dienstekachel öffnen. Zum lokalen Wartungszugang nach Abmeldung die Startadresse mit ?local=1 öffnen. Dort kann der lokale Admin die Kopplung deaktivieren. Die App-Abmeldung beendet die Portalsitzung nicht.
 
 ## Firmenauftritt
@@ -28,9 +32,9 @@ Unter **System → Corporate Design** Firmenname, Logo (PNG, JPEG oder WebP bis 
 
 ## GitHub-Updates
 
-Als lokaler Administrator unter **System → Updates** die Prüfung manuell starten. Der Updater verwendet ausschließlich stabile Releases von Wiwaltill/rider-generator. Der Tag (z. B. v1.0.0) muss zur Version in portal-version.json passen. Ein Push allein löst keine Installation aus.
+Als lokaler Administrator unter **System → Updates öffnen** auf der eigenen Seite `?page=updates` die Prüfung manuell starten. Der Updater verwendet ausschließlich stabile Releases von Wiwaltill/rider-generator. Der Tag (z. B. v1.0.0) muss zur Version in portal-version.json passen. Ein Push allein löst keine Installation aus.
 
-PHP 8.2+, ZipArchive, ausgehendes HTTPS zu api.github.com und codeload.github.com sowie Schreibrechte auf die Programmdateien sind erforderlich. Vor der bestätigten Installation sichert der Updater den Programmcode unter storage/.portal-updater außerhalb des Webroots. Diese Sicherung enthält keine Kundendaten. Die SQLite-Datenbank separat sichern. Über den Updatebereich lässt sich die letzte Codeversion wiederherstellen. Datenbankänderungen bleiben bestehen. Bei unterbrochenen Installationen den lokalen Zugang über ?local=1 nutzen und ?page=system öffnen.
+PHP 8.2+, ZipArchive, ausgehendes HTTPS zu api.github.com und codeload.github.com sowie Schreibrechte auf die Programmdateien sind erforderlich. Vor der bestätigten Installation sichert der Updater den Programmcode unter storage/.portal-updater außerhalb des Webroots. Diese Sicherung enthält keine Kundendaten. Die SQLite-Datenbank separat sichern. Über den Updatebereich lässt sich die letzte Codeversion wiederherstellen. Datenbankänderungen bleiben bestehen. Bei unterbrochenen Installationen den lokalen Zugang über ?local=1 nutzen und ?page=updates öffnen.
 
 ## Stand
 

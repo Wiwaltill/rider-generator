@@ -1,6 +1,5 @@
 @import "paper.css";
 
-#projects{max-width:min(100%,17rem)}
 #editor{scroll-margin-top:6rem}
 #tabs button{padding:.5rem .7rem}
 dialog::backdrop{background:#0007}
@@ -13,7 +12,7 @@ article td{white-space:pre-wrap}
 .stage div:not(:empty){border:1px solid #bccde2;background:white;border-radius:4px}
 .audience{text-align:center;font-size:10px;letter-spacing:2px;margin-top:5px}
 @page{size:A4;margin:16mm}
-@media print{body,main.container-xxl,main>.row,#preview,article.shadow-sm{display:block!important;background:white!important;margin:0!important;padding:0!important;width:100%;max-width:none;box-shadow:none!important}article{font-size:10pt}article h1{font-size:28pt}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media print{body,main.container-xxl,main>.row,#preview,#preview .card,#preview article.border{display:block!important;background:white!important;margin:0!important;padding:0!important;width:100%;max-width:none;box-shadow:none!important}article{font-size:10pt}article h1{font-size:28pt}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
 
 #system{overflow-wrap:anywhere}
@@ -130,3 +129,21 @@ label > .form-control, label > .form-select { margin-top: .3rem; }
 #sampleHeader strong{min-width:0}
 .navbar-toggler{color:var(--header-ink)}
 .account-name{max-width:12rem}
+.rider-search{flex:1 1 20rem;width:auto;min-width:0}
+.open-rider{flex:1 1 18rem;min-width:0}
+.rider-row:hover{background-color:rgba(var(--brand-rgb),.05)}
+.rider-row .badge{white-space:normal;overflow-wrap:anywhere}
+#preview,#tabs{scroll-margin-top:5rem}
+#preview article{width:100%}
+#tabs .nav-link:not(.active){color:var(--bs-secondary-color)}
+#tabs .active{border-color:var(--brand)}
+@media screen and (min-width:992px){
+  #preview{position:sticky;top:5rem;max-height:calc(100dvh - 6rem);overflow:auto}
+}
+@media print{#preview article.border{border:0!important}}
+@media(max-width:575.98px){
+  #status{flex-basis:100%}
+  #tabs{gap:.4rem!important}
+  #tabs button{padding:.45rem .25rem;font-size:.875rem}
+  #sort{flex:1}
+}

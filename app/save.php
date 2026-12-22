@@ -7,7 +7,7 @@ function validFields(mixed $row,int $count): bool {
 }
 $projects=$data['projects']??null;
 if(!is_array($projects) || !array_is_list($projects) || !is_int($data['current']??null)
-    || !isset($projects[$data['current']]) || !is_int($data['revision']??null)) stopRequest(422,'Ungültige Projektdaten');
+    || ($projects ? !isset($projects[$data['current']]) : $data['current']!==0) || !is_int($data['revision']??null)) stopRequest(422,'Ungültige Projektdaten');
 function validBlocks(mixed $rows): bool {
     if(validFields($rows,5)) return true;
     if(!is_array($rows) || !array_is_list($rows)) return false;
@@ -21,6 +21,10 @@ function validBlocks(mixed $rows): bool {
     }
     return !$required;
 }
+$ids=$data['ids']??null;
+if(!is_array($ids) || !array_is_list($ids) || count($ids)!==count($projects) || count(array_filter($ids,'is_string'))!==count($ids)
+    || count(array_unique($ids))!==count($ids)) stopRequest(422,'Ungültige Rider-Kennungen');
+foreach($ids as $id) if(!preg_match('/^[a-z0-9-]{1,48}$/D',$id)) stopRequest(422,'Ungültige Rider-Kennung');
 foreach($projects as $p){
     if(!is_array($p) || !array_is_list($p) || count($p)!==5 || !validFields($p[0],6)
         || !validFields($p[1],9) || !validBlocks($p[4])) stopRequest(422,'Projekt ungültig');
