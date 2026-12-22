@@ -7,7 +7,7 @@ if($enabled){
 $members=sql($db,"SELECT u.id,u.name,u.username,u.portal_name,u.email,u.role,u.active,i.subject,g.subject AS granted
     FROM users u LEFT JOIN identities i ON i.uid=u.id
     LEFT JOIN grants g ON g.subject=i.subject AND g.generation=? AND i.issuer=?
-    ORDER BY u.email IS NULL,u.name COLLATE NOCASE",[$config['generation']??'',$config['issuer']??''])->fetchAll(PDO::FETCH_ASSOC);
+    ORDER BY u.name COLLATE NOCASE,u.id",[$config['generation']??'',$config['issuer']??''])->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <h1 class="h3 mb-4">Team</h1>
 <div class="vstack gap-3">
@@ -16,11 +16,16 @@ $members=sql($db,"SELECT u.id,u.name,u.username,u.portal_name,u.email,u.role,u.a
         <p class="mb-1"><strong>Admin</strong> verwaltet alle Rider, Freigaben, Konten und das System.</p>
         <p class="mb-1"><strong>Nutzer</strong> bearbeiten alle Rider und verwalten ihre eigenen.</p>
         <p class="mb-0"><strong>Freelancer</strong> arbeiten mit eigenen und ausdrücklich freigegebenen Ridern.</p>
-        <?php if($enabled): ?>
+        <?php if($config): ?>
             <hr>
-            <p>Die Anmeldung gibst du im Produktionsportal frei. Neue SSO-Konten starten als Freelancer. Die Liste aktualisiert sich automatisch, solange du keine Konten bearbeitest.</p>
-            <a class="btn btn-outline-secondary align-self-start" href="?page=team"><i class="bi bi-arrow-repeat"></i> Freigaben abgleichen</a>
-        <?php else: ?><a class="mt-3" href="?page=system#portal">Single Sign-on einrichten</a><?php endif ?>
+            <p>Die Freigabe zur Anmeldung erteilst du im Produktionsportal. Neue Portal-Konten starten als Freelancer.</p>
+            <?php if($enabled): ?>
+                <p class="small text-body-secondary">Die Liste aktualisiert sich automatisch. Während du Konten bearbeitest, bleiben deine Eingaben erhalten.</p>
+                <a class="btn btn-outline-secondary align-self-start" href="?page=team"><i class="bi bi-arrow-repeat"></i> Freigaben abgleichen</a>
+            <?php else: ?>
+                <a class="btn btn-outline-secondary align-self-start" href="?page=system#portal">Single Sign-on einrichten</a>
+            <?php endif ?>
+        <?php endif ?>
     </section>
     <details class="card card-body">
         <summary class="h5 mb-0">Lokales Konto anlegen</summary>
@@ -30,11 +35,11 @@ $members=sql($db,"SELECT u.id,u.name,u.username,u.portal_name,u.email,u.role,u.a
             <label class="col-sm-6">E-Mail<input required type="email" name="email" class="form-control" maxlength="190"></label>
             <label class="col-sm-6">Passwort (mind. 12 Zeichen)<input required type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" class="form-control"></label>
             <label class="col-sm-6">Rolle<select class="form-select" name="role"><?php roleChoices('freelancer') ?></select></label>
-            <div><button class="btn btn-primary"><i class="bi bi-person-plus-fill"></i> Konto anlegen</button></div>
+            <div><button class="btn btn-primary"><i class="bi bi-person-plus"></i> Konto anlegen</button></div>
         </form>
     </details>
     <section class="card card-body" id="portal-directory">
-            <?php if($syncFailed): ?><div class="alert alert-warning">Portalfreigaben konnten nicht geprüft werden. Angezeigt werden die zuletzt bekannten Konten.</div><?php endif ?>
+        <?php if($syncFailed): ?><div class="alert alert-warning">Portalfreigaben konnten nicht geprüft werden. Angezeigt werden die zuletzt bekannten Konten.</div><?php endif ?>
         <h2 class="h5">Konten (<?= count($members) ?>)</h2>
         <?php foreach($members as $member):
             $self=$member['id']===$user['id'];
@@ -47,13 +52,19 @@ $members=sql($db,"SELECT u.id,u.name,u.username,u.portal_name,u.email,u.role,u.a
                     <div class="me-auto text-break">
                         <strong><?= h($member['name']) ?></strong><?= $self?' (Du)':'' ?>
                         <div class="small text-body-secondary"><?= $sso?'SSO · ':'' ?><?= h($member['email']??$member['portal_name']??'') ?>
-                            <?php if($sso): ?><span class="badge text-bg-<?= $granted?'success':'secondary' ?>"><?= $granted?'Freigegeben':($syncFailed?'Ungeprüft':($enabled?'Ohne Portalfreigabe':'SSO deaktiviert')) ?></span><?php endif ?>
+                            <?php if($sso && !$granted): ?><span class="badge text-bg-secondary"><?= $syncFailed?'Ungeprüft':($enabled?'Ohne Portalfreigabe':'SSO deaktiviert') ?></span><?php endif ?>
                         </div>
                     </div>
-                    <?php if($self): ?><span><?= ROLES[$member['role']] ?></span><a href="?page=profile">Mein Profil</a>
+                    <label>
+                        <span class="visually-hidden">Rolle für <?= h($member['name']) ?></span>
+                        <select name="role" class="form-select" <?= $self?'disabled':'' ?>><?php roleChoices($member['role']) ?></select>
+                    </label>
+                    <label class="form-check mb-0">
+                        <input type="checkbox" class="form-check-input" name="active" <?= $member['active']?'checked':'' ?> <?= $self?'disabled':'' ?>> Aktiv
+                    </label>
+                    <?php if($self): ?>
+                        <a class="btn btn-outline-secondary" href="?page=profile"><i class="bi bi-person"></i> Mein Profil</a>
                     <?php else: ?>
-                        <select name="role" class="form-select w-auto" aria-label="Rolle für <?= h($member['name']) ?>"><?php roleChoices($member['role']) ?></select>
-                        <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="active" <?= $member['active']?'checked':'' ?>> Aktiv</label>
                         <button class="btn btn-outline-secondary"><i class="bi bi-check-lg"></i> Speichern</button>
                     <?php endif ?>
                 </div>

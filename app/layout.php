@@ -20,10 +20,12 @@
         <div class="collapse navbar-collapse" id="menu">
             <div class="navbar-nav me-auto">
                 <a class="nav-link <?= in_array($page,['overview','editor','shares'],true)?'active':'' ?>" href="./"><i class="bi bi-file-earmark-music"></i> Meine Rider</a>
+                <?php if($isAdmin): ?>
+                    <a class="nav-link <?= $page==='team'?'active':'' ?>" href="?page=team" id="team" <?= $page==='team'?'aria-current="page"':'' ?>><i class="bi bi-person-gear"></i> Team</a>
+                <?php endif ?>
             </div>
             <div class="navbar-nav ms-auto align-items-xl-center gap-xl-2">
                 <?php if($isAdmin): ?>
-                    <a class="nav-link <?= $page==='team'?'active':'' ?>" href="?page=team" id="team"><i class="bi bi-people"></i> Team</a>
                     <a class="nav-link <?= ($systemPage || $updatesPage)?'active':'' ?>" id="settings" href="?page=system" <?= $systemPage?'aria-current="page"':'' ?>><i class="bi bi-gear"></i> System</a>
                 <?php endif ?>
                 <?php if(!$local): ?>
