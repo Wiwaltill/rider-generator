@@ -98,7 +98,7 @@ function bindBlockOrder(list){
     const item=e.target.closest(itemSelector)
     drag={item,id:e.pointerId,from:[...list.children].indexOf(item)}
     list.setPointerCapture(e.pointerId)
-    item.classList.add('sorting')
+    startDragLift(item,e)
   }
   function position(y){
     const item=drag.item
@@ -152,7 +152,6 @@ function bindBlockOrder(list){
     const {item,from,destination,marker,to:dropIndex}=drag
     marker?.classList.remove('insert-before','insert-after')
     drag=null
-    item.classList.remove('sorting')
     if(!sections){
       if(e.type==='pointerup' && destination)move(from,dropIndex,destination)
       return

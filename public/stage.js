@@ -467,7 +467,9 @@ function setupStage(items,pasted){
   const transferKey='application/x-rider-instrument'
   for(const tool of document.querySelectorAll('[data-instrument]')){
     tool.onclick=()=>insert(tool.dataset.instrument)
+    tool.ondragend=()=>tool.classList.remove('lifting')
     tool.ondragstart=e=>{
+      tool.classList.add('lifting')
       e.dataTransfer.effectAllowed='copy'
       e.dataTransfer.setData(transferKey,tool.dataset.instrument)
     }
@@ -545,7 +547,10 @@ function setupStage(items,pasted){
       const ratio=1+(dx*sx*box.w+dy*sy*box.h)/(box.w**2+box.h**2)
       const scales=drag.original.map(symbolSize)
       transform(drag,0,0,0,clamp(ratio,.5/Math.min(...scales),2.5/Math.max(...scales)))
-    }else transform(drag,dx,dy)
+    }else{
+      board.classList.add('lifting')
+      transform(drag,dx,dy)
+    }
   }
   board.onlostpointercapture=e=>{
     if(drag?.pointer!==e.pointerId)return
@@ -553,7 +558,7 @@ function setupStage(items,pasted){
     else if(stageChanged(drag.before))remember(drag.before)
     drag=null
     marquee.setAttribute('visibility','hidden')
-    board.classList.remove('turning')
+    board.classList.remove('turning','lifting')
     drawSelection()
   }
   board.onkeydown=e=>{

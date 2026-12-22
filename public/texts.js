@@ -223,7 +223,7 @@ function setupTextOrder(board,csrf,update){
       e.preventDefault()
       drag={item,categoryMove,id:e.pointerId,source:item.closest('[data-group]'),editable:!!item.querySelector('form')}
       board.setPointerCapture(e.pointerId)
-      item.classList.add('sorting')
+      startDragLift(item,e)
     }
   }
   function clearMarker(){
@@ -280,7 +280,6 @@ function setupTextOrder(board,csrf,update){
     clearMarker()
     const {item,group,before}=drag
     drag=null
-    item.classList.remove('sorting')
     if(e.type==='pointerup' && group)move(item,group,before)
   }
 }
