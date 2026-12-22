@@ -34,6 +34,8 @@ Unter „Meine Rider“ nach Künstler, Kunde oder Spielstätte suchen und die L
 
 ## PDF-Layout je Rider
 
+Beim Hochladen eines Kundenlogos ermittelt der Browser lokal eine passende Akzentfarbe, eine dunkle Grundschrift und einen hellen Bühnenhintergrund. Eigene Schriftfarben bleiben erhalten. Die automatische Übernahme lässt sich vor dem Upload abwählen. Für bereits gespeicherte Logos steht **Logofarben übernehmen** bereit.
+
 Im Editor **PDF-Layout** öffnen. „Klassisch“ verwendet eine Linie über der Kopfzeile. „Limette“ stellt das Logo neben den Titel, „Ozean“ darüber. Die Vorlagen wählen Farben und Spaltenaufteilung vor. Alle Werte lassen sich danach einzeln anpassen. Das Kundenlogo bleibt beim Wechsel des Grunddesigns erhalten.
 
 Unter **PDF-Layout → Schriftfarben** lassen sich Titel, Überschriften und Fließtext getrennt über Farbwähler oder Hex-Werte wie `#23583A` einstellen. Die Schriftfarben werden mit dem Rider und den Layoutvorlagen gespeichert. **Schriftfarben zurücksetzen** stellt die Farben des aktuellen Designs wieder her. Auch die Auswahl eines neuen Grunddesigns setzt die individuellen Schriftfarben zurück.

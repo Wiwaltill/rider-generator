@@ -17,12 +17,15 @@ function riderDesign(project){
   }
   return style
 }
-function legibleText(color){
+function luminance(color){
   const [r,g,b]=color.slice(1).match(/../g).map(channel=>{
     const value=parseInt(channel,16)/255
     return value<=.04045?value/12.92:((value+.055)/1.055)**2.4
   })
-  return .2126*r+.7152*g+.0722*b>.18?'#152b44':'#ffffff'
+  return .2126*r+.7152*g+.0722*b
+}
+function legibleText(color){
+  return luminance(color)>.18?'#152b44':'#ffffff'
 }
 const sizeControls={
   titleSize:['Titel',12,44],
@@ -90,8 +93,11 @@ function designEditor(style){
     <div class="d-flex flex-wrap gap-2 mb-3">${presets}</div>
     <label class="w-100">Kundenlogo<input class="form-control" id="customerLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
     <div class="form-text">PNG, JPEG oder WebP bis 5 MB. Transparente Logos am besten als PNG hochladen.</div>
+    <label class="mt-2"><input class="form-check-input" id="autoLogoColors" type="checkbox" checked> Farben beim Hochladen aus dem Logo übernehmen</label>
+    <div class="form-text">Passt Akzent, Grundschrift und Bühnenhintergrund an. Eigene Schriftfarben bleiben erhalten.</div>
     <div id="logoMessage" role="status" class="small mt-1"></div>
-    ${style.logo?`<div class="d-flex align-items-center gap-3 my-2"><img class="logo-preview bg-white rounded border p-1" src="${escapeText(style.logo)}" alt="Kundenlogo">
+    ${style.logo?`<div class="d-flex flex-wrap align-items-center gap-2 my-2"><img class="logo-preview bg-white rounded border p-1" src="${escapeText(style.logo)}" alt="Kundenlogo">
+       <button class="btn btn-sm btn-outline-primary" id="logoColors">Logofarben übernehmen</button>
        <button class="btn btn-sm btn-outline-danger" id="clearLogo">Entfernen</button></div>
        <label class="w-100">Maximale Logohöhe <output id="heightLabel">${style.size} mm</output>
        <input type="range" class="form-range" min="10" max="36" id="logoHeight" value="${style.size}"></label>
@@ -102,6 +108,52 @@ function designEditor(style){
     <div class="row g-3 my-1">${colorFields({accent:'Akzentfarbe',paper:'Bühnenhintergrund'},style)}</div>
     <label class="mt-3"><input type="checkbox" class="form-check-input" id="paired" ${longEdition(active())?'disabled':''} ${style.columns?'checked':''}> Kompakt · Kurze Textbausteine paarweise nebeneinander</label>
     <p class="form-text">Lange Texte und Bausteine mit Unterschriftszeile bleiben über die volle Breite.</p>`
+}
+// Group similar shades so anti-aliasing and JPEG noise do not split a brand color.
+function logoPalette(image){
+  const canvas=document.createElement('canvas')
+  const scale=Math.min(1,256/Math.max(image.width,image.height))
+  canvas.width=Math.max(1,Math.round(image.width*scale))
+  canvas.height=Math.max(1,Math.round(image.height*scale))
+  const ctx=canvas.getContext('2d')
+  ctx.drawImage(image,0,0,canvas.width,canvas.height)
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data
+  const bins=new Map()
+  for(let i=0;i<pixels.length;i+=4){
+    const alpha=pixels[i+3]/255
+    if(alpha<.25)continue
+    const r=pixels[i],g=pixels[i+1],b=pixels[i+2]
+    if(Math.min(r,g,b)>240)continue
+    const key=(r>>5)*64+(g>>5)*8+(b>>5)
+    if(!bins.has(key))bins.set(key,{weight:0,sum:[0,0,0]})
+    const bin=bins.get(key)
+    bin.weight+=alpha
+    for(let n=0;n<3;n++)bin.sum[n]+=pixels[i+n]*alpha
+  }
+  if(!bins.size)return null
+  const colors=[...bins.values()].map(({weight,sum})=>{
+    const rgb=sum.map(channel=>Math.round(channel/weight))
+    const chroma=Math.max(...rgb)-Math.min(...rgb)
+    return {rgb,score:weight*(1+chroma/24)}
+  }).sort((a,b)=>b.score-a.score)
+  const hex=rgb=>'#'+rgb.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')
+  function darken(rgb,limit){
+    while(luminance(hex(rgb))>limit)rgb=rgb.map(v=>v*.96)
+    return hex(rgb)
+  }
+  const main=colors[0].rgb
+  const dark=colors.find(c=>c.score>=colors[0].score*.05 && luminance(hex(c.rgb))<.08)
+  return {
+    accent:darken(main,.18),
+    ink:darken(dark?.rgb??main,.055),
+    paper:hex(main.map(v=>255-(255-v)*.11))
+  }
+}
+async function colorsFromLogo(url){
+  const image=new Image()
+  image.src=url
+  await image.decode()
+  return logoPalette(image)
 }
 async function resizeLogo(file){
   if(file.size>5*1024*1024 || !['image/png','image/jpeg','image/webp'].includes(file.type))
@@ -253,22 +305,31 @@ function bindDesign(style){
       changed()
     }
   }
-  $('#customerLogo').onchange=async e=>{
+  if(style.logo)$('#logoColors').onclick=()=>applyLogo()
+  $('#customerLogo').onchange=e=>{
     const file=e.target.files[0]
-    if(!file)return
+    if(file)applyLogo(file)
+  }
+  async function applyLogo(file){
     const message=$('#logoMessage')
     message.textContent='Logo wird vorbereitet …'
     $('#pdf').disabled=true
     $('#copy').disabled=true
     $('aside').inert=true
     try{
-      style.logo=await resizeLogo(file)
-      if(style.header!=='classic')style.showName=false
+      const logo=file?await resizeLogo(file):style.logo
+      const automatic=!file || $('#autoLogoColors').checked
+      const palette=automatic?await colorsFromLogo(logo):null
+      style.logo=logo
+      if(palette)Object.assign(style,palette)
+      if(file && style.header!=='classic')style.showName=false
       refresh()
+      $('#autoLogoColors').checked=automatic
+      if(automatic)$('#logoMessage').textContent=palette?'Logofarben übernommen.':'Keine geeignete Logofarbe erkannt. Die Farben bleiben unverändert.'
     }catch(error){
       message.classList.add('text-danger')
       message.textContent=error instanceof DOMException?'Das Bild konnte nicht gelesen werden.':error.message
-      e.target.value=''
+      $('#customerLogo').value=''
     }finally{
       $('aside').inert=false
       $('#pdf').disabled=false

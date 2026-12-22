@@ -253,6 +253,22 @@ const assert=require('node:assert/strict')
  })
  await p.setInputFiles('#customerLogo',{name:'Kunde.png',mimeType:'image/png',buffer:Buffer.from(logo,'base64')})
  await p.waitForSelector('article .inline img')
+ assert.equal(await p.inputValue('#hex-accent'),'#15364A')
+ assert.equal(await p.inputValue('#hex-headingColor'),'#15364A')
+ assert.equal(await p.inputValue('#hex-paper'),'#E5E9EB')
+ await p.fill('#hex-accent','#AB2233')
+ await p.click('#logoColors')
+ await p.waitForFunction(()=>document.querySelector('#hex-accent').value==='#15364A')
+ assert(await p.evaluate(()=>{
+   const c=document.createElement('canvas'),ctx=c.getContext('2d')
+   ctx.fillStyle='white'
+   ctx.fillRect(0,0,c.width,c.height)
+   if(logoPalette(c)!==null)return false
+   ctx.fillStyle='#ffcc00'
+   ctx.fillRect(0,0,100,100)
+   const colors=logoPalette(c)
+   return luminance(colors.accent)<=.18 && luminance(colors.ink)<=.055 && colors.paper.startsWith('#ff')
+ }))
  if(process.env.PREVIEW){
    const cover=await p.evaluate(async()=>{
      const sample=structuredClone(active())
