@@ -62,6 +62,11 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
     $action=$_GET['action']??'';
     if($action==='template'){
         if(!$logged) stopRequest(403,'Bitte anmelden.');
+        if(isset($_POST['order'])){
+            sortTemplates($db,$user,$library);
+            http_response_code(204);
+            exit;
+        }
         try{
             $count=changeTemplate($db,$user,$library);
             $_SESSION['feedback']=['success',isset($_POST['delete'])?'Baustein gelöscht.':($count>1?$count.' Bausteine gespeichert.':'Baustein gespeichert.')];

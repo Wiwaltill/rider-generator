@@ -76,9 +76,9 @@
       if(row.contains(form))continue
       const next=find('[data-template][data-id="'+row.dataset.id+'"]',page)
       if(next && (row.open || find('form[data-edited]',row)))next.replaceWith(row)
-      if(!next && find('form[data-edited]',row))find('#textSearch',page).parentElement.append(row)
+      if(!next && find('form[data-edited]',row))find('.text-groups',page).append(row)
     }
-    if(form.id!=='newText')find('#newText',page).replaceWith(find('#newText'))
+    if(form.id!=='newText')find('#createTexts',page).replaceWith(find('#createTexts'))
     else find('#newText',page).elements.category.value=form.elements.category.value.trim()||'Allgemein'
     find('main').replaceWith(find('main',page))
     find('#textSearch').value=search

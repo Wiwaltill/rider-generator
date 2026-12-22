@@ -1,15 +1,20 @@
 <?php
 $categories=array_unique(array_merge(array_keys(defaultTexts()),array_column($library,'category')));
 natcasesort($categories);
+$groups=[];
+foreach($library as $entry) $groups[$entry['category']][]=$entry;
+$icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','Anschlüsse'=>'plug-fill',
+    'PA & FOH'=>'speaker-fill','Monitoring'=>'headphones','Licht'=>'lamp-fill','Strom'=>'lightning-charge-fill',
+    'Personal'=>'people-fill','Auf- und Abbau'=>'tools','Sicherheit'=>'shield-check','Spezialeffekte'=>'stars',
+    'Kontakt Management'=>'telephone-fill','Ablauf & Hinweise'=>'clock-fill','Bestätigung'=>'check-circle-fill'];
 ?>
 <datalist id="categories">
     <?php foreach($categories as $category): ?><option value="<?= h($category) ?>"></option><?php endforeach ?>
 </datalist>
-<h1 class="h3 mb-2">Textbausteine</h1>
-<p class="text-body-secondary">Im Editor unter „Bausteine“ einfügen. Änderungen an Vorlagen lassen bereits erstellte Rider unverändert.</p>
-<section class="card card-body mb-4">
-    <h2 class="h5">Textbausteine anlegen</h2>
-    <form method="post" action="?action=template" class="vstack gap-3" id="newText">
+<h1 class="h3 mb-3">Textbausteine</h1>
+<details class="card card-body mb-3" id="createTexts">
+    <summary class="fw-semibold text-primary"><i class="bi bi-plus-circle me-2"></i>Textbausteine anlegen</summary>
+    <form method="post" action="?action=template" class="vstack gap-3 mt-3" id="newText">
         <?php accountToken() ?>
         <label>Kategorie<input class="form-control" list="categories" name="category" maxlength="120" placeholder="Kategorie wählen oder neu eingeben"></label>
         <label>Überschrift<input class="form-control" name="title" required maxlength="120"></label>
@@ -21,17 +26,31 @@ natcasesort($categories);
             <button type="button" class="btn btn-outline-primary" id="addText"><i class="bi bi-plus-lg"></i> Weiteren Baustein hinzufügen</button>
         </div>
     </form>
-</section>
-<section class="card card-body">
-    <h2 class="h5 mb-3">Bibliothek</h2>
-    <select id="categoryFilter" class="form-select mb-2" aria-label="Nach Kategorie filtern">
+</details>
+<div class="row g-2 mb-4">
+    <div class="col-sm-8"><input type="search" class="form-control" id="textSearch" placeholder="Überschrift oder Inhalt suchen" aria-label="Bausteine suchen"></div>
+    <div class="col-sm-4"><select id="categoryFilter" class="form-select" aria-label="Nach Kategorie filtern">
         <option value="">Alle Kategorien</option>
-        <?php foreach(array_unique(array_column($library,'category')) as $category): ?><option><?= h($category) ?></option><?php endforeach ?>
-    </select>
-    <input type="search" class="form-control mb-3" id="textSearch" placeholder="Überschrift oder Inhalt suchen" aria-label="Bausteine suchen">
-    <?php foreach($library as $entry): ?>
-    <details class="py-3 border-top" data-template data-id="<?= $entry['id'] ?>" data-category="<?= h($entry['category']) ?>">
-        <summary class="fw-semibold text-break"><?= h($entry['title']) ?> <span class="badge text-bg-secondary"><?= h($entry['category']) ?></span> <small class="fw-normal text-body-secondary"><?= $entry['shared']?'Team':'Privat' ?></small></summary>
+        <?php foreach(array_keys($groups) as $category): ?><option><?= h((string)$category) ?></option><?php endforeach ?>
+    </select></div>
+</div>
+<p class="text-body-secondary" id="noTexts" hidden>Keine passenden Textbausteine gefunden.</p>
+<div class="text-groups">
+<?php foreach($groups as $category=>$items): ?>
+<section class="text-group" data-group="<?= h((string)$category) ?>">
+    <div class="d-flex align-items-center gap-2 mb-2">
+        <h2 class="h6 mb-0 text-break"><?= h((string)$category) ?></h2>
+        <span class="small text-body-secondary" data-count><?= count($items) ?></span>
+        <button class="btn btn-sm btn-outline-secondary ms-auto" data-new-in-group aria-label="Baustein hinzufügen – <?= h((string)$category) ?>" title="Baustein hinzufügen"><i class="bi bi-plus-lg"></i></button>
+    </div>
+    <?php foreach($items as $entry): ?>
+    <details class="text-tile" data-template data-id="<?= $entry['id'] ?>" data-category="<?= h($entry['category']) ?>">
+        <summary class="d-flex align-items-center gap-2">
+            <i aria-hidden="true" class="tile-icon bi bi-<?= $icons[$category]??'file-text-fill' ?>"></i>
+            <span class="fw-semibold text-break me-auto" data-title><?= h($entry['title']) ?></span>
+            <small class="text-body-secondary"><?= $entry['shared']?'Team':'Privat' ?></small>
+            <button type="button" class="btn text-body-secondary tile-grip" title="Ziehen oder mit Pfeiltasten sortieren" aria-label="<?= h($entry['title']) ?> verschieben" data-grip><i class="bi bi-grip-vertical"></i></button>
+        </summary>
         <?php if($entry['editable']): ?>
         <form class="vstack gap-3 mt-3" method="post" action="?action=template">
             <?php accountToken() ?>
@@ -49,5 +68,7 @@ natcasesort($categories);
     </details>
     <?php endforeach ?>
 </section>
+<?php endforeach ?>
+</div>
 <?php require __DIR__.'/confirmation.php'; ?>
 <script src="texts.js?v=<?= filemtime(__DIR__.'/../public/texts.js') ?>" defer></script>

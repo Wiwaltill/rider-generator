@@ -33,7 +33,13 @@ function defaultTexts(): array {
 }
 function textLibrary(PDO $db,array $user): array {
     installTemplates($db);
-    $rows=sql($db,'SELECT * FROM templates WHERE owner=? OR shared=1 ORDER BY category COLLATE NOCASE,title COLLATE NOCASE',[$user['id']])->fetchAll(PDO::FETCH_ASSOC);
+    $db->exec('CREATE TABLE IF NOT EXISTS template_positions(
+        uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        template INTEGER NOT NULL REFERENCES templates(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL, PRIMARY KEY(uid,template))');
+    $rows=sql($db,'SELECT t.* FROM templates t LEFT JOIN template_positions p ON p.template=t.id AND p.uid=?
+        WHERE t.owner=? OR t.shared=1 ORDER BY t.category COLLATE NOCASE,t.category,p.position IS NULL,p.position,t.title COLLATE NOCASE,t.id',
+        [$user['id'],$user['id']])->fetchAll(PDO::FETCH_ASSOC);
     foreach($rows as &$row){
         $row['editable']=$row['shared']?$user['role']==='admin':$row['owner']===$user['id'];
     }
@@ -84,4 +90,19 @@ function changeTemplate(PDO $db,array $user,array $library): int {
     }
     if(!$result->rowCount()) throw new DomainException('Dieser Baustein wurde zwischenzeitlich geändert. Bitte neu laden.');
     return 1;
+}
+
+function sortTemplates(PDO $db,array $user,array $library): void {
+    $category=$_POST['category']??null;
+    $ids=json_decode((string)$_POST['order'],true);
+    $expected=array_column(array_filter($library,fn($row)=>$row['category']===$category),'id');
+    if(!$expected || !is_array($ids) || !array_is_list($ids)) stopRequest(422,'Ungültige Reihenfolge.');
+    $check=$ids;
+    sort($check);
+    sort($expected);
+    if($check!==$expected) stopRequest(409,'Die Kategorie wurde inzwischen geändert.');
+    $db->beginTransaction();
+    $save=$db->prepare('INSERT OR REPLACE INTO template_positions(uid,template,position) VALUES(?,?,?)');
+    foreach($ids as $position=>$id) $save->execute([$user['id'],$id,$position]);
+    $db->commit();
 }
