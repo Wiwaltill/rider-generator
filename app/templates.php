@@ -40,6 +40,9 @@ function textLibrary(PDO $db,array $user): array {
     $db->exec('CREATE TABLE IF NOT EXISTS template_category_positions(
         uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         category TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(uid,category))');
+    $db->exec('CREATE TABLE IF NOT EXISTS template_categories(
+        uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category TEXT NOT NULL, PRIMARY KEY(uid,category))');
     $rows=sql($db,'SELECT t.* FROM templates t LEFT JOIN template_positions p ON p.template=t.id AND p.uid=?
         LEFT JOIN template_category_positions c ON c.category=t.category AND c.uid=?
         WHERE t.owner=? OR t.shared=1 ORDER BY c.position IS NULL,c.position,t.category COLLATE NOCASE,t.category,p.position IS NULL,p.position,t.id',
@@ -90,9 +93,18 @@ function changeTemplate(PDO $db,array $user,array $library): int {
     return 1;
 }
 
-function sortTemplateCategories(PDO $db,array $user,array $library): void {
+function textCategories(PDO $db,array $user): array {
+    return sql($db,'SELECT n.category FROM (
+        SELECT category FROM templates WHERE owner=? OR shared=1
+        UNION SELECT category FROM template_categories WHERE uid=?
+    ) n LEFT JOIN template_category_positions p ON p.uid=? AND p.category=n.category
+    ORDER BY p.position IS NULL,p.position,n.category COLLATE NOCASE,n.category',
+        [$user['id'],$user['id'],$user['id']])->fetchAll(PDO::FETCH_COLUMN);
+}
+
+function sortTemplateCategories(PDO $db,array $user): void {
     $order=json_decode((string)$_POST['order'],true);
-    $expected=array_values(array_unique(array_column($library,'category')));
+    $expected=textCategories($db,$user);
     if(!is_array($order) || !array_is_list($order) || count(array_filter($order,'is_string'))!==count($order))
         stopRequest(422,'Ungültige Reihenfolge.');
     $check=$order;
@@ -107,7 +119,7 @@ function sortTemplateCategories(PDO $db,array $user,array $library): void {
 }
 function sortTemplates(PDO $db,array $user,array $library): void {
     if(($_POST['scope']??'')==='categories'){
-        sortTemplateCategories($db,$user,$library);
+        sortTemplateCategories($db,$user);
         return;
     }
     $category=$_POST['category']??null;
@@ -136,6 +148,7 @@ function sortTemplates(PDO $db,array $user,array $library): void {
             $db->rollBack();
             stopRequest(409,'Der Baustein wurde inzwischen geändert.');
         }
+        sql($db,'INSERT OR IGNORE INTO template_categories(uid,category) VALUES(?,?)',[$user['id'],$item['category']]);
         sql($db,'DELETE FROM template_positions WHERE template=?',[$move]);
     }
     $save=$db->prepare('INSERT OR REPLACE INTO template_positions(uid,template,position) VALUES(?,?,?)');
@@ -149,13 +162,21 @@ function changeTextCategory(PDO $db,array $user): string {
     $delete=$operation==='delete';
     $target=trim((string)($_POST['target']??''));
     $snapshot=json_decode((string)($_POST['snapshot']??''),true);
-    if(!in_array($operation,['rename','move','delete'],true) || $source===''
+    if(!in_array($operation,['create','rename','move','delete'],true) || ($operation!=='create' && $source==='')
         || (!$delete && ($target==='' || $target===$source || strlen($target)>480 || preg_match('/[\x00-\x1f]/',$target))))
         throw new DomainException('Bitte einen anderen Kategorienamen angeben.');
 
     $db->exec('BEGIN IMMEDIATE');
     try{
         $library=textLibrary($db,$user);
+        $categories=textCategories($db,$user);
+        $exists=in_array($target,$categories,true);
+        if($operation==='create'){
+            if($exists) throw new DomainException('Dieser Kategoriename ist bereits vergeben.');
+            sql($db,'INSERT INTO template_categories(uid,category) VALUES(?,?)',[$user['id'],$target]);
+            $db->exec('COMMIT');
+            return 'Kategorie angelegt.';
+        }
         $items=[];
         foreach($library as $row){
             if($row['category']!==$source) continue;
@@ -163,9 +184,8 @@ function changeTextCategory(PDO $db,array $user): string {
             $items[$row['id']]=$row['version'];
         }
         ksort($items);
-        if(!$items || $items!==$snapshot)
+        if(!in_array($source,$categories,true) || $items!==$snapshot)
             throw new DomainException('Die Kategorie wurde inzwischen geändert. Bitte neu laden.');
-        $exists=in_array($target,array_column($library,'category'),true);
         if($operation==='rename' && $exists) throw new DomainException('Dieser Kategoriename ist bereits vergeben.');
         if($operation==='move' && !$exists && $target!=='Allgemein')
             throw new DomainException('Die Zielkategorie ist nicht mehr verfügbar.');
@@ -175,6 +195,11 @@ function changeTextCategory(PDO $db,array $user): string {
         foreach($items as $id=>$version){
             $change->execute($delete?[$id]:[$target,$target,$id]);
             if($operation==='move') sql($db,'DELETE FROM template_positions WHERE template=?',[$id]);
+        }
+        if($operation==='rename'){
+            sql($db,'UPDATE template_categories SET category=? WHERE uid=? AND category=?',[$target,$user['id'],$source]);
+        }else{
+            sql($db,'DELETE FROM template_categories WHERE uid=? AND category=?',[$user['id'],$source]);
         }
         if(!$delete && !$exists){
             sql($db,'UPDATE OR REPLACE template_category_positions SET category=? WHERE uid=? AND category=?',
@@ -190,6 +215,6 @@ function changeTextCategory(PDO $db,array $user): string {
     return match($operation){
         'rename'=>'Kategorie umbenannt.',
         'move'=>'Kategorie gelöscht und Bausteine verschoben.',
-        'delete'=>'Kategorie und Bausteine gelöscht.'
+        'delete'=>$items?'Kategorie und Bausteine gelöscht.':'Kategorie gelöscht.'
     };
 }

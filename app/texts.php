@@ -1,7 +1,7 @@
 <?php
-$categories=array_unique(array_column($library,'category'));
+$categories=textCategories($db,$user);
+$groups=array_fill_keys($categories,[]);
 natcasesort($categories);
-$groups=[];
 foreach($library as $entry) $groups[$entry['category']][]=$entry;
 $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','Anschlüsse'=>'plug-fill',
     'PA & FOH'=>'speaker-fill','Monitoring'=>'headphones','Licht'=>'lamp-fill','Strom'=>'lightning-charge-fill',
@@ -11,7 +11,10 @@ $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','An
 <datalist id="categories">
     <?php foreach($categories as $category): ?><option value="<?= h($category) ?>"></option><?php endforeach ?>
 </datalist>
-<h1 class="h3 mb-3">Textbausteine</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Textbausteine</h1>
+    <button type="button" class="btn btn-primary" id="newCategory"><i class="bi bi-plus-lg"></i> Neue Kategorie</button>
+</div>
 <details class="card card-body mb-3" id="createTexts">
     <summary class="fw-semibold text-primary"><i class="bi bi-plus-circle me-2"></i>Textbausteine anlegen</summary>
     <form method="post" action="?action=template" class="vstack gap-3 mt-3" id="newText">
@@ -47,6 +50,7 @@ $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','An
         <button class="btn btn-sm btn-outline-secondary" data-new-in-group aria-label="Baustein hinzufügen – <?= h((string)$category) ?>" title="Baustein hinzufügen"><i class="bi bi-plus-lg"></i></button>
         </div>
     </div>
+    <p class="small text-body-secondary border rounded p-3 mb-0" data-empty-group>Baustein hierher ziehen oder über das Plus hinzufügen.</p>
     <?php foreach($items as $index=>$entry): ?>
     <details class="text-tile" data-template data-team="<?= (int)$entry['shared'] ?>" data-id="<?= $entry['id'] ?>" data-category="<?= h($entry['category']) ?>">
         <summary class="d-flex align-items-center gap-2" aria-label="Baustein bearbeiten oder anzeigen">

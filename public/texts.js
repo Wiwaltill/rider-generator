@@ -39,9 +39,11 @@ const groups=document.querySelectorAll('[data-group]')
 const creator=document.querySelector('#createTexts')
 const categoryDialog=document.querySelector('#categoryDialog')
 const categoryForm=document.querySelector('#categoryForm')
+document.querySelector('#newCategory').onclick=()=>openCategory(null,true)
 function openCategory(group,rename){
-  const source=group.dataset.group
-  const rows=[...group.querySelectorAll('[data-template]')]
+  const create=!group
+  const source=group?.dataset.group??''
+  const rows=group?[...group.querySelectorAll('[data-template]')]:[]
   const fields=categoryForm.elements
   fields.source.value=source
   fields.snapshot.value=JSON.stringify(Object.fromEntries(rows.map(row=>[row.dataset.id,Number(row.querySelector('[name=version]').value)])))
@@ -49,23 +51,23 @@ function openCategory(group,rename){
   const select=categoryForm.querySelector('select')
   const remove=document.querySelector('#deleteContents')
   const submit=categoryForm.querySelector('[type=submit]')
-  document.querySelector('#categoryTitle').textContent=rename?'Kategorie umbenennen':'Kategorie löschen?'
+  document.querySelector('#categoryTitle').textContent=create?'Neue Kategorie':rename?'Kategorie umbenennen':'Kategorie löschen?'
   const team=rows.filter(row=>row.dataset.team==='1').length
-  document.querySelector('#categoryInfo').textContent='„'+source+'“ · '+rows.length+(rows.length===1?' Baustein':' Bausteine')+
+  document.querySelector('#categoryInfo').textContent=create?'Leere Kategorien sind nur für dich sichtbar.':'„'+source+'“ · '+rows.length+(rows.length===1?' Baustein':' Bausteine')+
     (team?' · '+team+' davon für das ganze Team. Änderungen betreffen alle Teammitglieder.':'')
   document.querySelector('#renameGroup').hidden=!rename
-  document.querySelector('#deleteGroup').hidden=rename
+  document.querySelector('#deleteGroup').hidden=rename || !rows.length
   input.disabled=!rename
   input.value=source
   const targets=[...new Set(['Allgemein',...[...groups].map(g=>g.dataset.group)])].filter(name=>name!==source)
   select.replaceChildren(...targets.map(name=>new Option(name,name)))
   remove.checked=false
   remove.onchange=()=>{
-    fields.categoryAction.value=rename?'rename':remove.checked?'delete':'move'
-    select.disabled=rename || remove.checked
+    fields.categoryAction.value=create?'create':rename?'rename':remove.checked || !rows.length?'delete':'move'
+    select.disabled=fields.categoryAction.value!=='move'
     submit.className='btn '+(rename?'btn-primary':'btn-danger')
-    submit.textContent=rename?'Umbenennen':remove.checked?'Kategorie und Texte löschen':'Kategorie löschen'
-    submit.disabled=!rename && !remove.checked && !targets.length
+    submit.textContent=create?'Kategorie anlegen':rename?'Umbenennen':remove.checked?'Kategorie und Texte löschen':'Kategorie löschen'
+    submit.disabled=!select.disabled && !targets.length
   }
   remove.onchange()
   categoryForm.querySelector('[data-cancel]').onclick=()=>categoryDialog.close()
@@ -97,10 +99,10 @@ filter.onchange=search.oninput=()=>{
   }
   for(const group of groups){
     const count=group.querySelectorAll('[data-template]:not([hidden])').length
-    const editable=count>0 && !group.querySelector('[data-template]:not(:has(form))')
+    const editable=!group.querySelector('[data-template]:not(:has(form))')
     for(const button of group.querySelectorAll('[data-rename-group],[data-delete-group]'))button.hidden=!editable
-    group.querySelector('[data-category-grip]').hidden=!!term || !!filter.value || groups.length<2 || !count
-    group.hidden=count===0 && (!!term || !!filter.value && filter.value!==group.dataset.group)
+    group.querySelector('[data-category-grip]').hidden=!!term || !!filter.value || groups.length<2
+    group.hidden=!!filter.value && filter.value!==group.dataset.group || (!count && !group.dataset.group.toLocaleLowerCase('de').includes(term))
     group.querySelector('[data-count]').textContent=count
     group.querySelectorAll('[data-grip]').forEach((grip,index)=>{
       const editable=!!grip.closest('[data-template]').querySelector('form')
@@ -108,7 +110,7 @@ filter.onchange=search.oninput=()=>{
       grip.setAttribute('aria-label','Baustein '+(index+1)+' verschieben')
     })
   }
-  document.querySelector('#noTexts').hidden=[...entries].some(entry=>!entry.hidden)
+  document.querySelector('#noTexts').hidden=[...groups].some(group=>!group.hidden)
 }
 for(const entry of entries){
   const form=entry.querySelector('form')
@@ -160,7 +162,7 @@ function setupTextOrder(board,csrf,update){
     const body=new URLSearchParams({csrf})
     if(categoryMove){
       body.set('scope','categories')
-      body.set('order',JSON.stringify(order.filter(section=>section.querySelector('[data-template]')).map(section=>section.dataset.group)))
+      body.set('order',JSON.stringify(order.map(section=>section.dataset.group)))
     }else{
       body.set('category',group.dataset.group)
       body.set('order',JSON.stringify(order.map(row=>Number(row.dataset.id))))

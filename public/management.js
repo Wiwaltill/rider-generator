@@ -71,15 +71,16 @@
     setupBrandForm()
   }
   function updateTexts(page,form){
-    const search=find('#textSearch').value
+    let search=find('#textSearch').value
     let category=find('#categoryFilter').value
     const action=form.elements.categoryAction?.value
     const source=action && form.elements.source.value
     if(action){
-      const target=new FormData(form).get('target')||''
-      if(category===source)category=target
+      const target=(new FormData(form).get('target')||'').trim()
+      if(action==='create'){category='';search=''}
+      else if(category===source)category=target
       const draft=find('#newText').elements.category
-      if(draft.value===source)draft.value=target
+      if(source && draft.value===source)draft.value=target
       form.closest('dialog').close()
     }
     for(const row of document.querySelectorAll('[data-template]')){
@@ -102,6 +103,11 @@
     filter.value=category
     if(filter.selectedIndex<0)filter.selectedIndex=0
     setupTexts()
+    if(action==='create'){
+      const name=form.querySelector('input[name=target]').value.trim()
+      const group=[...document.querySelectorAll('[data-group]')].find(row=>row.dataset.group===name)
+      group?.querySelector('[data-new-in-group]').focus()
+    }
   }
   function updateTeam(page,form){
     const current=find('#portal-directory'),next=find('#portal-directory',page)
