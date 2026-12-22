@@ -299,7 +299,15 @@ function setupStage(items,pasted){
       }else{
         if(response.status!==204 || !board.isConnected)return
         const label=source.length===1?'Bühnenelement':source.length+' Bühnenelemente'
-        if(key==='x')removeSelection()
+        if(key==='x'){
+          removeSelection()
+          // Start saving before the user switches to the destination rider.
+          // An in-flight save already flushes pending edits on completion.
+          if(!sending){
+            clearTimeout(timer)
+            if(!await flush())return
+          }
+        }
         PortalToast(label+(key==='x'?' ausgeschnitten.':' kopiert.'))
       }
     }catch{

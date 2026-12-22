@@ -418,6 +418,31 @@ const assert=require('node:assert/strict')
    await target.waitForFunction(()=>document.querySelector('#status').textContent==='Gespeichert')
  }
  await undoTarget()
+ for(const indices of [[1],[0,2]]){
+   await p.selectOption('#position',String(indices[0]))
+   await stageKey('Meta+x')
+   await saved()
+   const remaining=grouped.filter((_,i)=>!indices.includes(i))
+   assert.deepEqual(await stageState(),remaining)
+   await stageKey('Meta+v',target)
+   const result=await targetState()
+   assert.deepEqual(result.slice(0,beforePaste.length),beforePaste)
+   const transferred=result.slice(beforePaste.length)
+   assert.equal(transferred.length,indices.length)
+   const offsetX=transferred[0].x-grouped[indices[0]].x
+   const offsetY=transferred[0].y-grouped[indices[0]].y
+   if(indices.length>1)assert(transferred[0].groupId && transferred[0].groupId!==grouped[0].groupId)
+   indices.forEach((index,i)=>{
+     const source=grouped[index]
+     const expected={...source,x:source.x+offsetX,y:source.y+offsetY}
+     if(source.groupId)expected.groupId=transferred[0].groupId
+     assert.deepEqual(transferred[i],expected)
+   })
+   await undoTarget()
+   assert.deepEqual(await stageState(),remaining)
+   await undoStage()
+   assert.deepEqual(await stageState(),grouped)
+ }
  await p.keyboard.press('Meta+a')
  assert.equal(await p.locator('#board .chosen').count(),grouped.length)
  await p.keyboard.press('Meta+d')
