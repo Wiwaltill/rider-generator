@@ -82,7 +82,7 @@ Unter **Shure Wireless Workbench · Show oder CSV importieren** kannst du eine X
 
 Alternativ in [Shure Wireless Workbench 7](https://content-files.shure.com/Pubs/wireless-workbench-7/en-US/en-US/reports.html) unter **Reports → Inventory report → Export** eine CSV-Datei erstellen. Im Abschnitt **Funkfrequenzen** den Import öffnen und den Bericht auswählen. Die Datei (bis 2 MB) wird lokal im Browser gelesen. Unterstützt werden Komma, Semikolon und Tabulator als Spaltentrenner. Die Tabelle braucht eine Spalte „Frequency“ oder „Frequenz“. Kanalnamen sind optional. Ohne angegebene Einheit gilt MHz.
 
-Die Vorschau lässt sich vor der Übernahme bearbeiten. Bitte Frequenzen, Einheiten, Reserven und Kanalnamen prüfen. **An Freitext anhängen** ergänzt den bestehenden Text. Nur der übernommene Text wird im Rider gespeichert und in beiden PDF-Fassungen ausgegeben. Der Import führt keine Frequenzkoordination durch.
+In der Vorschau kannst du jede Funkstrecke einzeln an- oder abwählen und ihren Text bearbeiten. Inventar- und CSV-Einträge sind vorausgewählt, zusätzliche Koordinationswerte aus Showdateien zunächst abgewählt. „Alle auswählen“ gilt jeweils für die zugehörige Gruppe. Bitte Frequenzen, Einheiten, Reserven und Kanalnamen prüfen. **Auswahl an Freitext anhängen** ergänzt den bestehenden Text nur um die markierten Einträge. Nur der übernommene Text wird im Rider gespeichert und in beiden PDF-Fassungen ausgegeben. Der Import führt keine Frequenzkoordination durch.
 
 ## Produktionsportal
 

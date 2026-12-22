@@ -96,21 +96,83 @@ function frequencyImport(){
     <p class="form-text">Showdatei (.shw, bis 20 MB) oder Inventarbericht (.csv, bis 2 MB) auswählen. Die Datei wird nur im Browser gelesen. CSV ohne Einheit wird als MHz gelesen.</p>
     <input class="form-control" type="file" accept=".shw,.csv,text/csv" aria-label="Showdatei oder CSV-Inventarbericht">
     <div class="small mt-2" role="status"></div>
-    <div hidden>
-      <button type="button" class="btn btn-sm btn-outline-secondary my-2" data-coordination hidden></button>
-      <textarea class="form-control my-2" rows="5" aria-label="Importvorschau"></textarea>
-      <button type="button" class="btn btn-sm btn-outline-primary" data-append-report>An Freitext anhängen</button>
+    <div data-radio-selection hidden>
+      <div data-radio-groups></div>
+      <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
+        <button type="button" class="btn btn-sm btn-outline-primary" data-append-report disabled>Auswahl an Freitext anhängen</button>
+        <output class="small text-body-secondary"></output>
+      </div>
     </div>
   </details>`
 }
 
 function bindFrequencyImport(panel){
-  const file=panel.querySelector('input'),status=panel.querySelector('[role=status]')
-  const draft=panel.querySelector('textarea'),apply=panel.querySelector('[data-append-report]')
-  const coordination=panel.querySelector('[data-coordination]')
+  const file=panel.querySelector('[type=file]'),status=panel.querySelector('[role=status]')
+  const selection=panel.querySelector('[data-radio-selection]'),groups=panel.querySelector('[data-radio-groups]')
+  const apply=panel.querySelector('[data-append-report]'),count=panel.querySelector('output')
+  const rows=[]
+  function selectedLines(){
+    return rows.filter(row=>row.check.checked).map(row=>row.input.value.trim()).filter(Boolean)
+  }
+  function update(){
+    const total=selectedLines().length
+    count.textContent=total+' von '+rows.length+' ausgewählt'
+    apply.disabled=!total
+  }
+  function addGroup(title,lines,checked){
+    if(!lines.length)return
+    const group=document.createElement('fieldset')
+    group.className='mt-3'
+    group.innerHTML=`<legend class="fs-6 fw-semibold mb-1"></legend>
+      <label class="form-check small"><input type="checkbox" class="form-check-input" data-select-all> Alle auswählen</label>
+      <div class="frequency-list overflow-auto border rounded"></div>`
+    group.querySelector('legend').textContent=title
+    const all=group.querySelector('[data-select-all]'),list=group.querySelector('.frequency-list')
+    const members=lines.map((line,i)=>{
+      const row=document.createElement('div')
+      row.className='d-flex align-items-center gap-2 p-2'
+      row.innerHTML=`<input type="checkbox" class="form-check-input mt-0 flex-shrink-0" data-radio-channel>
+        <input type="text" class="form-control form-control-sm">`
+      const check=row.querySelector('[type=checkbox]'),input=row.querySelector('[type=text]')
+      input.value=line
+      input.setAttribute('aria-label',title+' · Eintrag '+(i+1))
+      check.checked=checked
+      check.setAttribute('aria-label',line)
+      input.oninput=()=>{
+        check.setAttribute('aria-label',input.value.trim()||'Leerer Eintrag')
+        check.disabled=!input.value.trim()
+        if(check.disabled)check.checked=false
+        sync()
+      }
+      list.append(row)
+      return {check,input}
+    })
+    rows.push(...members)
+    function sync(){
+      const available=members.filter(row=>!row.check.disabled)
+      const n=available.filter(row=>row.check.checked).length
+      all.disabled=!available.length
+      all.checked=n>0 && n===available.length
+      all.indeterminate=n>0 && n<available.length
+      update()
+    }
+    all.onchange=()=>{
+      for(const {check} of members)check.checked=!check.disabled && all.checked
+      sync()
+    }
+    list.onchange=sync
+    groups.append(group)
+    sync()
+  }
+  function reset(){
+    selection.hidden=true
+    groups.replaceChildren()
+    rows.length=0
+    update()
+  }
   file.onchange=async()=>{
     const source=file.files[0]
-    draft.parentElement.hidden=true
+    reset()
     status.textContent=''
     if(!source)return
     try{
@@ -123,30 +185,26 @@ function bindFrequencyImport(panel){
       const encoding=bytes[0]===255 && bytes[1]===254?'utf-16le':bytes[0]===254 && bytes[1]===255?'utf-16be':'utf-8'
       const text=new TextDecoder(encoding).decode(bytes)
       const {lines,skipped,extra=[],duplicates=0}=show?frequencyShow(text):frequencyReport(text)
-      coordination.hidden=!extra.length
-      coordination.textContent=extra.length+' zusätzliche Koordinationswerte in Vorschau aufnehmen'
-      coordination.onclick=()=>{
-        draft.value=[draft.value.trim(),...extra].filter(Boolean).join('\n')
-        coordination.hidden=true
-      }
-      draft.value=lines.join('\n')
-      status.textContent=lines.length+' erkannt · '+skipped+' übersprungen. '+
+      addGroup('Funkstrecken',lines,true)
+      addGroup('Zusätzliche Koordinationswerte',extra,false)
+      status.textContent=(lines.length+extra.length)+' erkannt · '+skipped+' übersprungen. '+
         (duplicates?'Mehrere Kanäle haben dieselbe Frequenz. ':'')+
         (extra.length?'Koordinationswerte sind nicht unbedingt in Betrieb. ':'')+
         'Bitte Frequenzen und Einheiten vor der Übernahme prüfen.'
-      draft.parentElement.hidden=false
+      selection.hidden=false
     }catch(error){status.textContent=error.message}
   }
   apply.onclick=()=>{
-    if(!draft.value.trim())return
+    const chosen=selectedLines()
+    if(!chosen.length)return
     const input=panel.closest('[data-section]').querySelector('[data-part] textarea')
     if(!input){status.textContent='Bitte zuerst einen Textbaustein hinzufügen.';return}
     if(input.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').click()
-    input.value+=(input.value && !input.value.endsWith('\n')?'\n':'')+draft.value.trim()
+    input.value+=(input.value && !input.value.endsWith('\n')?'\n':'')+chosen.join('\n')
     input.dispatchEvent(new Event('input',{bubbles:true}))
     input.focus()
-    file.value=draft.value=''
-    draft.parentElement.hidden=true
+    file.value=''
+    reset()
     status.textContent='Frequenzen übernommen.'
   }
 }
