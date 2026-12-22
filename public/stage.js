@@ -34,8 +34,11 @@ const longLabel=label=>label.length>18 || label.includes('\n') || /[MWÄÖÜ]{10
 const stageLegend=items=>items.flatMap(({label},i)=>longLabel(label)?[{number:i+1,label}]:[])
 const symbolSize=item=>(item?.sizePercent??100)/100
 const frameX=60,frameY=45
-function resizeFrame(item){
+function hitArea(item){
   const x=frameX*symbolSize(item),y=frameY*symbolSize(item)
+  return `<rect class="handle" x="-${x}" y="-${y}" width="${2*x}" height="${2*y}" rx="7" fill="transparent"/>`
+}
+function resizeFrame(x,y){
   const corners=[[-1,-1],[1,-1],[-1,1],[1,1]]
   return `<rect class="handle" x="${-x}" y="${-y}" width="${2*x}" height="${2*y}" rx="7" fill="transparent"/>`+
     corners.map(([dx,dy])=>`<circle data-resize="${dx},${dy}" class="${dx===dy?'nwse':'nesw'}" cx="${dx*x}" cy="${dy*y}" r="8"/>`).join('')
@@ -61,7 +64,7 @@ function stageSvg(items,editable=false,style=null){
     <rect x="2" y="2" width="996" height="536" rx="9" fill="${background}" stroke="${grid?'#96adbf':background}" stroke-width="3"/>
     <rect width="1000" height="540" opacity="${grid?1:0}" fill="url(#${editable?'gridEdit':'gridPrint'})"/>
     ${items.map((item,i)=>`<g transform="translate(${item.x} ${item.y})" ${editable?`data-item="${i}" tabindex="0" role="button" aria-label="${escapeText(item.label)}"`:''}>
-      ${editable?resizeFrame(item):''}
+      ${editable?hitArea(item):''}
       ${stageSymbol(item,i,legibleText(background))}</g>`).join('')}
   </svg>`
 }
@@ -72,7 +75,7 @@ let selected=-1
 function stageEditor(items){
   const tools=Object.entries(instruments).map(([type,[name,shape]])=>
     `<button class="stage-tool" draggable="true" data-instrument="${type}"><svg viewBox="-55 -40 110 80" aria-hidden="true" fill="white" stroke="#20354b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${name}</button>`).join('')
-  return `<p class="small text-body-secondary">Instrument antippen oder auf die Bühne ziehen. Zum Verschieben das Symbol ziehen, zum Vergrößern oder Verkleinern einen Eckpunkt ziehen. Zum Drehen den runden Pfeil um das Symbol ziehen. Umschalt rastet in 15°-Schritten ein. Mit den Pfeiltasten kannst du die Position fein einstellen. Backspace oder Entf löscht die markierte Position nach Bestätigung.</p>
+  return `<p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein.</p>
     <div class="instrument-bar mb-3">${tools}</div>
     <div id="board">${stageSvg(items,true)}</div><div class="audience mb-3">PUBLIKUM</div>
     <div class="row g-2 align-items-end">
@@ -80,46 +83,59 @@ function stageEditor(items){
       <label class="col">Beschriftung<input class="form-control" id="instrumentLabel" maxlength="160" placeholder="z. B. Bass · M2"></label>
       <div class="col-auto"><button class="btn btn-outline-danger" id="removeItem" aria-label="Position entfernen"><i class="bi bi-trash"></i></button></div>
     </div>
-    <fieldset id="sizing" class="d-flex align-items-center gap-2 mt-3">
-      <label class="text-nowrap" for="sizePercent">Größe <output id="sizeLabel"></output></label>
-      <input id="sizePercent" type="range" min="50" max="250" class="form-range">
-      <button id="resetSize" class="btn btn-outline-secondary text-nowrap" aria-label="Größe zurücksetzen">100 %</button>
-    </fieldset>
-    <fieldset id="rotation" class="d-flex align-items-center gap-2 mt-3">
-      <label for="angle" class="text-nowrap">Drehung <output id="degrees"></output></label>
-      <button class="btn btn-outline-secondary" data-rotate="-15" aria-label="15 Grad nach links"><i class="bi bi-arrow-counterclockwise"></i></button>
-      <input id="angle" type="range" min="0" max="359" step="1" class="form-range flex-fill">
-      <button class="btn btn-outline-secondary" data-rotate="15" aria-label="15 Grad nach rechts"><i class="bi bi-arrow-clockwise"></i></button>
-      <button class="btn btn-outline-secondary" data-rotate="0" aria-label="Drehung zurücksetzen">0°</button>
-    </fieldset>`
+    <div class="d-flex align-items-center gap-2 mt-2">
+      <output class="small text-body-secondary me-auto" id="selectionInfo"></output>
+      <button class="btn btn-sm btn-outline-secondary" id="selectAll">Alle auswählen</button>
+    </div>`
 }
 function setupStage(items){
   const board=$('#board svg'), selector=$('#position'), field=$('#instrumentLabel')
   const nodes=[...board.querySelectorAll('[data-item]')]
-  const angle=$('#angle'),size=$('#sizePercent')
-  // Keep the grip above overlapping items and outside the printable stage.
-  board.insertAdjacentHTML('beforeend',`<g class="turn-tool">
+  const selection=new Set()
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
+  const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse())
+  board.insertAdjacentHTML('beforeend',`<rect class="marquee" visibility="hidden"/>
+    <g class="selection-frame"></g><g class="turn-tool">
     <line stroke-width="3" pointer-events="none"/>
     <g data-turn><title>Drehen · Umschalt für 15°-Schritte</title>
       <circle r="16" stroke="white" stroke-width="2"/>
       <path d="M7 -2A7.5 7.5 0 1 0 7 3M7 -8V-2H1" stroke-width="2.5" stroke="white" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     </g></g>`)
-  const turn=board.querySelector('.turn-tool')
-  function placeTurnGrip(pointer){
-    const item=items[selected]
-    turn.style.display=item?'':'none'
-    if(!item)return
-    const top=frameY*symbolSize(item)
-    const side=frameX*symbolSize(item)
-    let x=0,y=-top-38
-    // At the upper edge use whichever side has more room.
-    if(item.y+y<18){
-      x=(item.x<500?1:-1)*(side+38)
-      y=0
+  const turn=board.querySelector('.turn-tool'),frame=board.querySelector('.selection-frame')
+  const marquee=board.querySelector('.marquee')
+  let drag
+  function bounds(){
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
+    for(const i of selection){
+      const item=items[i],s=symbolSize(item)
+      left=Math.min(left,item.x-frameX*s)
+      right=Math.max(right,item.x+frameX*s)
+      top=Math.min(top,item.y-frameY*s)
+      bottom=Math.max(bottom,item.y+frameY*s)
     }
-    if(pointer){x=pointer.x-item.x;y=pointer.y-item.y}
-    const edge=Math.max(1,Math.abs(x)/side,Math.abs(y)/top)
-    turn.setAttribute('transform',`translate(${item.x} ${item.y})`)
+    return {x:(left+right)/2,y:(top+bottom)/2,w:(right-left)/2,h:(bottom-top)/2}
+  }
+  function drawSelection(pointer){
+    frame.style.display=turn.style.display=selection.size?'':'none'
+    const item=items[selected]
+    $('#selectionInfo').textContent=selection.size>1?selection.size+' Elemente ausgewählt':
+      item?(item.sizePercent??100)+' % · '+(item.angle??0)+'°':'Keine Auswahl'
+    if(!selection.size)return
+    const box=bounds()
+    frame.setAttribute('transform',`translate(${box.x} ${box.y})`)
+    frame.innerHTML=resizeFrame(box.w,box.h)
+    let x=0,y=-box.h-38
+    if(box.y+y<18){
+      if(box.w+56>Math.max(box.x,1000-box.x) && box.y+box.h+64<=520)y=box.h+64
+      else{
+        x=(box.x<500?1:-1)*box.w
+        x=clamp(x+Math.sign(x)*38,19-box.x,981-box.x)
+        y=0
+      }
+    }
+    if(pointer){x=pointer.x-box.x;y=pointer.y-box.y}
+    const edge=Math.max(1,Math.abs(x)/box.w,Math.abs(y)/box.h)
+    turn.setAttribute('transform',frame.getAttribute('transform'))
     const line=turn.querySelector('line')
     line.setAttribute('x1',x/edge)
     line.setAttribute('y1',y/edge)
@@ -127,76 +143,93 @@ function setupStage(items){
     line.setAttribute('y2',y)
     turn.querySelector('[data-turn]').setAttribute('transform',`translate(${x} ${y})`)
   }
-  function displaySize(percent){
-    size.value=percent
-    $('#sizeLabel').value=percent+' %'
-    size.setAttribute('aria-valuetext',percent+' Prozent')
+  function choose(indices){
+    selection.clear()
+    for(const i of indices)selection.add(i)
+    selected=selection.size===1?[...selection][0]:-1
+    nodes.forEach((node,i)=>{
+      node.classList.toggle('chosen',selection.has(i))
+      node.setAttribute('aria-pressed',String(selection.has(i)))
+    })
+    selector.selectedIndex=selected
+    selector.disabled=!items.length
+    field.value=items[selected]?.label??''
+    field.disabled=selected<0
+    field.placeholder=selection.size>1?'Mehrfachauswahl':'z. B. Bass · M2'
+    $('#removeItem').disabled=!selection.size
+    drawSelection()
   }
-  function resize(value,origin=items[selected]){
-    const item=items[selected]
-    item.sizePercent=Math.max(50,Math.min(250,Math.round(value)))
-    displaySize(item.sizePercent)
-    const node=nodes[selected]
-    const symbol=stageSymbol(item,selected,legibleText(active()[5].paper))
-    node.innerHTML=resizeFrame(item)+symbol
-    move(selected,origin.x,origin.y)
-    const output=$('article svg.plot')
-    if(output)output.querySelectorAll(':scope > g')[selected].innerHTML=symbol
+  function focusSelection(){
+    if(selection.size)nodes[selection.values().next().value].focus({preventScroll:true})
+    else board.focus({preventScroll:true})
   }
-  size.oninput=()=>resize(Number(size.value))
-  $('#resetSize').onclick=()=>resize(100)
-  function displayAngle(value){
-    angle.value=value
-    $('#degrees').value=value+'°'
-    angle.setAttribute('aria-valuetext',value+' Grad')
+  board.setAttribute('tabindex','-1')
+  function toggle(i){
+    choose(selection.has(i)?[...selection].filter(j=>j!==i):[...selection,i])
   }
-  function rotate(value){
-    const item=items[selected]
-    item.angle=(Math.round(value)%360+360)%360
-    displayAngle(item.angle)
-    const transform=symbolTransform(item)
-    nodes[selected].querySelector('g').setAttribute('transform',transform)
-    const output=$('article svg.plot')
-    if(output)output.querySelectorAll(':scope > g')[selected].querySelector('g').setAttribute('transform',transform)
-    save()
+  choose(items.length?[items[selected]?selected:items.length-1]:[])
+  $('#selectAll').disabled=!items.length
+  $('#selectAll').onclick=()=>{
+    choose(items.map((_,i)=>i))
+    nodes[0].focus({preventScroll:true})
   }
-  angle.oninput=()=>rotate(Number(angle.value))
-  for(const button of document.querySelectorAll('[data-rotate]')){
-    const delta=Number(button.dataset.rotate)
-    button.onclick=()=>rotate(delta?(items[selected].angle??0)+delta:0)
-  }
-  function choose(i){
-    selected=i
-    placeTurnGrip()
-    $('#sizing').disabled=$('#rotation').disabled=!items[i]
-    displaySize(items[i]?.sizePercent??100)
-    displayAngle(items[i]?.angle??0)
-    nodes.forEach((node,j)=>node.classList.toggle('chosen',j===i))
-    selector.value=i
-    field.value=items[i]?.label??''
-    field.disabled=selector.disabled=$('#removeItem').disabled=!items[i]
-  }
-  choose(items[selected]?selected:items.length-1)
   selector.onchange=()=>{
-    choose(Number(selector.value))
-    board.insertBefore(nodes[selected],turn)
+    choose([Number(selector.value)])
+    board.insertBefore(nodes[selected],marquee)
   }
   field.oninput=()=>{
     items[selected].label=field.value
-    const node=nodes[selected]
-    node.setAttribute('aria-label',field.value)
-    node.querySelector('text').remove()
-    node.querySelector('g').remove()
-    node.insertAdjacentHTML('beforeend',stageSymbol(items[selected],selected,legibleText(active()[5].paper)))
+    nodes[selected].setAttribute('aria-label',field.value)
     selector.options[selected].textContent=(selected+1)+'. '+field.value
-    preview();save()
+    paint(selected)
+    save()
   }
-  const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse())
-  function bounded(x,y,scale=1){
-    const side=Math.max(95,Math.ceil(frameX*scale)+10)
-    const top=Math.max(50,Math.ceil(frameY*scale)+10)
-    const bottom=Math.max(71,Math.ceil(frameY*scale)+29)
-    return {x:Math.round(Math.max(side,Math.min(1000-side,x))),y:Math.round(Math.max(top,Math.min(540-bottom,y)))}
+  function paint(i,output=$('article svg.plot')?.querySelectorAll(':scope > g')[i]){
+    const item=items[i]
+    const transform=`translate(${item.x} ${item.y})`
+    const symbol=stageSymbol(item,i,legibleText(active()[5].paper))
+    nodes[i].setAttribute('transform',transform)
+    nodes[i].innerHTML=hitArea(item)+symbol
+    if(output){
+      output.setAttribute('transform',transform)
+      output.innerHTML=symbol
+    }
+  }
+  function snapshot(){
+    return {box:bounds(),original:[...selection].map(i=>({...items[i],i}))}
+  }
+  // Compute every frame from the initial positions, then constrain the whole
+  // group with one translation so individual members never pile up at an edge.
+  function transform({box,original},dx,dy,degrees=0,scale=1,pointer){
+    const rad=degrees*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad)
+    let minX=-Infinity,minY=-Infinity,maxX=Infinity,maxY=Infinity
+    const result=original.map(item=>{
+      const x=(item.x-box.x)*scale,y=(item.y-box.y)*scale
+      const next={
+        x:Math.round(box.x+x*c-y*s),y:Math.round(box.y+x*s+y*c),
+        angle:((item.angle??0)+degrees+720)%360,
+        sizePercent:Math.round((item.sizePercent??100)*scale)
+      }
+      const side=Math.max(95,Math.ceil(frameX*symbolSize(next))+10)
+      const height=Math.ceil(frameY*symbolSize(next))
+      minX=Math.max(minX,side-next.x)
+      maxX=Math.min(maxX,1000-side-next.x)
+      minY=Math.max(minY,Math.max(50,height+10)-next.y)
+      maxY=Math.min(maxY,540-Math.max(71,height+29)-next.y)
+      return next
+    })
+    if(minX>maxX || minY>maxY)return
+    const shiftX=clamp(Math.round(dx),minX,maxX),shiftY=clamp(Math.round(dy),minY,maxY)
+    const previewNodes=$('article svg.plot')?.querySelectorAll(':scope > g')
+    result.forEach((next,j)=>{
+      const i=original[j].i
+      next.x+=shiftX
+      next.y+=shiftY
+      Object.assign(items[i],next)
+      paint(i,previewNodes?.[i])
+    })
+    drawSelection(pointer)
+    save()
   }
   function insert(type,position){
     const slots=[250,100,400].flatMap(y=>[500,300,700,110,890].map(x=>({x,y})))
@@ -221,77 +254,103 @@ function setupStage(items){
     const type=e.dataTransfer.getData(transferKey)
     if(!Object.hasOwn(instruments,type))return
     const pos=point(e)
-    insert(type,bounded(pos.x,pos.y))
+    insert(type,{x:clamp(Math.round(pos.x),95,905),y:clamp(Math.round(pos.y),55,466)})
   }
-  $('#removeItem').onclick=()=>confirmDelete(items[selected].label,()=>{
-    items.splice(selected,1);selected=-1;refresh()
-  })
-  function move(i,x,y){
-    const item=items[i]
-    Object.assign(item,bounded(x,y,symbolSize(item)))
-    placeTurnGrip()
-    nodes[i].setAttribute('transform',`translate(${item.x} ${item.y})`)
-    const output=$('article svg.plot')
-    if(output)output.querySelectorAll(':scope > g')[i].setAttribute('transform',nodes[i].getAttribute('transform'))
-    save()
+  $('#removeItem').onclick=()=>{
+    const indices=[...selection].sort((a,b)=>b-a)
+    confirmDelete(indices.length===1?items[selected].label:indices.length+' Bühnenelemente',()=>{
+      for(const i of indices)items.splice(i,1)
+      selected=-1
+      refresh()
+    })
   }
-  let drag
   board.onpointerdown=e=>{
-    const turning=e.target.closest('[data-turn]')
-    const node=turning?nodes[selected]:e.target.closest('[data-item]')
-    if(!node || e.button!==0 || drag)return
+    if(e.button!==0 || drag)return
     e.preventDefault()
-    const i=Number(node.dataset.item),p=point(e)
-    choose(i)
-    node.focus({preventScroll:true})
+    const node=e.target.closest('[data-item]')
+    const turning=e.target.closest('[data-turn]')
+    const corner=e.target.dataset.resize
+    const additive=e.shiftKey||e.ctrlKey||e.metaKey
+    const start=point(e)
+    if(node){
+      const i=Number(node.dataset.item)
+      node.focus({preventScroll:true})
+      if(additive){toggle(i);focusSelection();return}
+      if(!selection.has(i))choose([i])
+    }
     board.setPointerCapture(e.pointerId)
-    drag={i,pointer:e.pointerId,x:p.x-items[i].x,y:p.y-items[i].y}
+    if(!node && !turning && !corner){
+      drag={pointer:e.pointerId,start,base:additive?[...selection]:[]}
+      choose(drag.base)
+      return
+    }
+    drag={pointer:e.pointerId,start,...snapshot()}
     if(turning){
-      drag.offset=(items[i].angle??0)-Math.atan2(drag.y,drag.x)*180/Math.PI
+      const {x,y}=drag.box
+      drag.initial=Math.atan2(start.y-y,start.x-x)
       board.classList.add('turning')
-    }else if(e.target.hasAttribute('data-resize')){
-      const [dx,dy]=e.target.dataset.resize.split(',').map(Number)
-      drag.corner={dx,dy,start:p,origin:{...items[i]}}
+    }else if(corner){
+      drag.corner=corner.split(',').map(Number)
     }
   }
   board.onpointermove=e=>{
     if(drag?.pointer!==e.pointerId)return
-    const p=point(e)
-    if(drag.offset!==undefined){
-      const item=items[drag.i]
-      const dx=p.x-item.x,dy=p.y-item.y
-      if(Math.hypot(dx,dy)<8)return
-      const value=drag.offset+Math.atan2(dy,dx)*180/Math.PI
-      rotate(e.shiftKey?Math.round(value/15)*15:value)
-      placeTurnGrip(p)
+    const p=point(e),{start,box}=drag
+    const dx=p.x-start.x,dy=p.y-start.y
+    if(drag.base){
+      const x=Math.min(start.x,p.x),y=Math.min(start.y,p.y)
+      const width=Math.abs(dx),height=Math.abs(dy)
+      for(const [key,value] of Object.entries({x,y,width,height}))marquee.setAttribute(key,value)
+      marquee.setAttribute('visibility','visible')
+      const indices=[...drag.base]
+      items.forEach((item,i)=>{
+        if(item.x>=x && item.x<=x+width && item.y>=y && item.y<=y+height)indices.push(i)
+      })
+      choose(indices)
+    }else if(drag.initial!==undefined){
+      if(Math.hypot(p.y-box.y,p.x-box.x)<8)return
+      const delta=(Math.atan2(p.y-box.y,p.x-box.x)-drag.initial)*180/Math.PI
+      const base=selection.size===1?(drag.original[0].angle??0):0
+      const degrees=e.shiftKey?Math.round((base+delta)/15)*15-base:Math.round(delta)
+      transform(drag,0,0,degrees,1,p)
     }else if(drag.corner){
-      const {dx,dy,start,origin}=drag.corner
-      // Project onto the corner diagonal in stage coordinates, independent of zoom.
-      const distance=(p.x-start.x)*dx*frameX+(p.y-start.y)*dy*frameY
-      resize((origin.sizePercent??100)+100*distance/(frameX**2+frameY**2),origin)
-    }else move(drag.i,p.x-drag.x,p.y-drag.y)
+      const [sx,sy]=drag.corner
+      const ratio=1+(dx*sx*box.w+dy*sy*box.h)/(box.w**2+box.h**2)
+      const scales=drag.original.map(symbolSize)
+      transform(drag,0,0,0,clamp(ratio,.5/Math.min(...scales),2.5/Math.max(...scales)))
+    }else transform(drag,dx,dy)
   }
   board.onlostpointercapture=e=>{
     if(drag?.pointer!==e.pointerId)return
+    if(drag.base)focusSelection()
     drag=null
+    marquee.setAttribute('visibility','hidden')
     board.classList.remove('turning')
-    placeTurnGrip()
+    drawSelection()
   }
   board.onkeydown=e=>{
-    if(e.key==='Backspace' || e.key==='Delete'){
+    if(drag)return
+    const node=e.target.closest('[data-item]')
+    if(e.key==='Escape'){choose([]);return}
+    if(!node)return
+    const i=Number(node.dataset.item)
+    if(e.key===' ' || e.key==='Enter'){
       e.preventDefault()
-      if(!e.repeat && !drag){
-        choose(Number(e.target.closest('[data-item]').dataset.item))
-        $('#removeItem').click()
-      }
+      if(!e.repeat)toggle(i)
       return
     }
     const direction={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
-    if(!direction || drag)return
+    if(!direction && e.key!=='Backspace' && e.key!=='Delete')return
     e.preventDefault()
-    const i=Number(e.target.closest('[data-item]').dataset.item)
-    choose(i)
+    if(!selection.has(i)){
+      if(!selection.size && (e.key==='Backspace' || e.key==='Delete'))return
+      choose([i])
+    }
+    if(!direction){
+      if(!e.repeat)$('#removeItem').click()
+      return
+    }
     const step=e.shiftKey?20:4
-    move(i,items[i].x+step*direction[0],items[i].y+step*direction[1])
+    transform(snapshot(),step*direction[0],step*direction[1])
   }
 }
