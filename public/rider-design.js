@@ -74,28 +74,28 @@ async function resizeLogo(file){
     throw Error('Das Logo ist zu groß. Bitte ein kleineres Bild auswählen.')
   }finally{bitmap.close()}
 }
-function bindLayoutTemplates(style){
-  const select=$('#layoutChoices'),name=$('#layoutName'),status=$('#layoutStatus')
-  const apply=$('#applyLayout'),remove=$('#removeLayout'),create=$('#saveLayout')
+function bindTemplates(kind,content,onLoad){
+  const suffix=kind==='stage'?'Stage':'Layout'
+  const select=$('#'+kind+'Choices'),name=$('#'+kind+'Name'),status=$('#'+kind+'Status')
+  const apply=$('#apply'+suffix),remove=$('#remove'+suffix),create=$('#save'+suffix)
   select.onchange=()=>{apply.disabled=remove.disabled=!select.value}
   async function request(operation){
-    const panel=$('#layoutPanel')
+    const panel=$('#'+kind+'Panel')
     create.disabled=true
     panel.inert=operation!=='list'
     if(operation==='load')$('aside').inert=true
     status.textContent='Bitte warten …'
     try{
-      const response=await fetch('?action=layoutTemplate',{
+      const response=await fetch('?action='+kind+'Template',{
         method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':$('[name=csrf]').value},
-        body:JSON.stringify(operation==='create'?{operation,name:name.value,layout:style}:{operation,id:Number(select.value)})
+        body:JSON.stringify(operation==='create'?{operation,name:name.value,[kind]:content}:{operation,id:Number(select.value)})
       })
       if(response.status===401){status.textContent='Anmeldung erforderlich.';riderLoginRequired();return}
       if(!response.ok)throw Error(response.status===409?'Name bereits vergeben.':'Vorlagen konnten nicht verarbeitet werden.')
       const result=await response.json()
       if(!panel.isConnected)return
       if(operation==='load'){
-        Object.assign(style,result)
-        refresh()
+        onLoad(result)
         return
       }
       select.replaceChildren(new Option(result.items.length?'Vorlage auswählen':'Noch keine eigenen Vorlagen',''))
@@ -107,18 +107,23 @@ function bindLayoutTemplates(style){
       status.textContent=({create:'Vorlage gespeichert.',delete:'Vorlage gelöscht.'})[operation]||''
       if(status.textContent){PortalToast(status.textContent);status.textContent=''}
     }catch(error){status.textContent=error.message;PortalToast(error.message,'danger')}
-    finally{create.disabled=false;panel.inert=false;if(operation==='load')$('aside').inert=false}
+    finally{create.disabled=kind==='stage' && !content.length;panel.inert=false;if(operation==='load')$('aside').inert=false}
   }
   create.onclick=()=>{
     if(!name.value.trim()){status.textContent='Bitte einen Namen eingeben.';name.focus();return}
     request('create')
   }
-  apply.onclick=()=>request('load')
+  apply.onclick=()=>{
+    if(kind==='stage' && content.length){
+      confirmDelete('„'+select.selectedOptions[0].textContent+'“ ersetzt alle Elemente auf der Bühne. Andere Rider-Inhalte bleiben erhalten.',
+        ()=>request('load'),'Bühnenplan ersetzen?','Ersetzen')
+    }else request('load')
+  }
   remove.onclick=()=>confirmDelete(select.selectedOptions[0].textContent,()=>request('delete'))
   request('list')
 }
 function bindDesign(style){
-  bindLayoutTemplates(style)
+  bindTemplates('layout',style,result=>{Object.assign(style,result);refresh()})
   const changed=()=>{preview();save()}
   for(const button of document.querySelectorAll('[data-style]')){
     button.querySelector('.style-dot').style.backgroundColor=riderStyles[button.dataset.style].accent

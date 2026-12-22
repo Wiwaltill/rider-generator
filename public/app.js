@@ -70,7 +70,9 @@ window.addEventListener('sessionrestored',()=>{
 window.addEventListener('beforeunload',event=>{
   if(dirty || sending){event.preventDefault();event.returnValue=true}
 })
-function confirmDelete(label, action){
+function confirmDelete(label, action, title='Wirklich löschen?', button='Löschen'){
+  $('#confirm-title').textContent=title
+  $('#confirm [value=yes]').textContent=button
   const dlg = $('#confirm')
   $('#item').textContent = label
   dlg.returnValue = ''

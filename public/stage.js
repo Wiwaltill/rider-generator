@@ -114,7 +114,20 @@ function pasteOffset(group,items){
 function stageEditor(items){
   const tools=Object.entries(instruments).map(([type,[name,shape]])=>
     `<button class="stage-tool" draggable="true" data-instrument="${type}"><svg viewBox="-55 -40 110 80" aria-hidden="true" fill="white" stroke="#20354b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${name}</button>`).join('')
-  return `<p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein. ⌘A wählt alle aus, ⌘D dupliziert die Auswahl. ⌘C kopiert, ⌘X schneidet aus, ⌘V fügt ein. Unter Windows und Linux Strg statt ⌘ verwenden.</p>
+  return `<details class="bg-body-tertiary rounded p-3 mb-3" id="stagePanel">
+    <summary class="fw-semibold">Meine Bühnenplanvorlagen</summary>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <select class="form-select" aria-label="Bühnenplanvorlage" id="stageChoices" disabled></select>
+      <button class="btn btn-primary" id="applyStage" disabled>Übernehmen</button>
+      <button class="btn btn-outline-danger" id="removeStage" disabled>Löschen</button>
+    </div>
+    <label class="mt-3 w-100">Gesamten Bühnenplan als Vorlage speichern
+      <input id="stageName" class="form-control mt-1" maxlength="80" placeholder="Band oder Vorlagenname"></label>
+    <button class="btn btn-outline-primary mt-2" id="saveStage" disabled>Vorlage speichern</button>
+    <div class="small mt-1" id="stageStatus" role="status"></div>
+    ${items.length?'':'<div class="form-text">Zum Speichern zuerst ein Element auf die Bühne ziehen.</div>'}
+    </details>
+    <p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein. ⌘A wählt alle aus, ⌘D dupliziert die Auswahl. ⌘C kopiert, ⌘X schneidet aus, ⌘V fügt ein. Unter Windows und Linux Strg statt ⌘ verwenden.</p>
     <div class="instrument-bar mb-3">${tools}</div>
     <div id="board">${stageSvg(items,true)}</div><div class="audience mb-3">PUBLIKUM</div>
     <div class="row g-2 align-items-end">
@@ -154,6 +167,17 @@ function setupStage(items,pasted){
     const state=from.pop()
     items.splice(0,items.length,...state.items)
     refresh(state.indices)
+  }
+  const panel=$('#stagePanel')
+  panel.ontoggle=()=>{
+    if(!panel.open)return
+    panel.ontoggle=null
+    bindTemplates('stage',items,plan=>{
+      remember()
+      items.splice(0,items.length,...plan)
+      refresh([])
+      PortalToast('Bühnenplan übernommen.')
+    })
   }
   $('#undoStage').onclick=()=>restore(undo,redo)
   $('#redoStage').onclick=()=>restore(redo,undo)

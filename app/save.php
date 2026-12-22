@@ -62,8 +62,10 @@ if($action==='stageClipboard'){
     }else stopRequest(422,'Ungültige Aktion.');
     return;
 }
-if($action==='layoutTemplate'){
-    $db->exec('CREATE TABLE IF NOT EXISTS layout_templates(
+if($action==='layoutTemplate' || $action==='stageTemplate'){
+    $stage=$action==='stageTemplate';
+    $table=$stage?'stage_templates':'layout_templates';
+    $db->exec('CREATE TABLE IF NOT EXISTS ' . $table . '(
         id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users(id),
         name TEXT NOT NULL COLLATE NOCASE, layout TEXT NOT NULL, UNIQUE(owner,name))');
     $owner=$user['id'];
@@ -71,24 +73,26 @@ if($action==='layoutTemplate'){
     $id=$data['id']??null;
     if($operation==='create'){
         $name=is_string($data['name']??null)?trim($data['name']):'';
-        if($name==='' || strlen($name)>320 || !validRiderLayout($data['layout']??null))
-            stopRequest(422,'Bitte Vorlagenname und Layout prüfen.');
-        $stmt=sql($db,'INSERT OR IGNORE INTO layout_templates(owner,name,layout) VALUES(?,?,?)',
-            [$owner,$name,json_encode($data['layout'],JSON_THROW_ON_ERROR)]);
+        $payload=$data[$stage?'stage':'layout']??null;
+        $valid=$stage ? (validStage($payload) && $payload && !validFields($payload,9)) : validRiderLayout($payload);
+        if($name==='' || strlen($name)>320 || !$valid)
+            stopRequest(422,'Bitte Vorlagenname und Inhalt prüfen.');
+        $stmt=sql($db,'INSERT OR IGNORE INTO ' . $table . '(owner,name,layout) VALUES(?,?,?)',
+            [$owner,$name,json_encode($payload,JSON_THROW_ON_ERROR)]);
         if(!$stmt->rowCount()) stopRequest(409,'Dieser Vorlagenname ist bereits vergeben.');
         $id=(int)$db->lastInsertId();
     }elseif($operation==='load' && is_int($id)){
-        $layout=sql($db,'SELECT layout FROM layout_templates WHERE owner=? AND id=?',[$owner,$id])->fetchColumn();
+        $layout=sql($db,'SELECT layout FROM ' . $table . ' WHERE owner=? AND id=?',[$owner,$id])->fetchColumn();
         if(!$layout) stopRequest(404,'Vorlage nicht gefunden.');
         header('Content-Type: application/json');
         echo $layout;
         return;
     }elseif($operation==='delete' && is_int($id)){
-        sql($db,'DELETE FROM layout_templates WHERE owner=? AND id=?',[$owner,$id]);
+        sql($db,'DELETE FROM ' . $table . ' WHERE owner=? AND id=?',[$owner,$id]);
     }elseif($operation!=='list') stopRequest(422,'Ungültige Aktion.');
     header('Content-Type: application/json');
     echo json_encode(['selected'=>$operation==='create'?$id:null,
-        'items'=>sql($db,'SELECT id,name FROM layout_templates WHERE owner=? ORDER BY name',[$owner])->fetchAll(PDO::FETCH_ASSOC)],JSON_THROW_ON_ERROR);
+        'items'=>sql($db,'SELECT id,name FROM ' . $table . ' WHERE owner=? ORDER BY name',[$owner])->fetchAll(PDO::FETCH_ASSOC)],JSON_THROW_ON_ERROR);
     return;
 }
 $id=$data['id']??null;
