@@ -1,7 +1,7 @@
 <h1 class="h3 mb-4">Mein Profil</h1>
 <section class="card card-body">
     <div class="d-flex align-items-center gap-3 mb-3">
-        <?php if($avatar): ?><img class="avatar flex-shrink-0" style="width:4rem;height:4rem" src="<?= h($avatar) ?>" alt=""><?php endif ?>
+        <?php if($avatar): ?><img class="avatar flex-shrink-0 profile-avatar" src="<?= h($avatar) ?>" alt=""><?php endif ?>
         <div class="text-break"><h2 class="h5"><?= h($accountName) ?></h2>
             <?= h($user['email']??$user['portal_name']) ?> · <?= ROLES[$user['role']] ?>
         </div>

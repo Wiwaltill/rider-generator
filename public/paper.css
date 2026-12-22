@@ -13,7 +13,7 @@ tr{break-inside:avoid}
 article.rider-paper{container-type:inline-size;color:var(--ink)}
 .rider-paper .kicker,.rider-paper h3{color:var(--accent);border-color:var(--ink)}
 .rider-paper th{background:var(--wash);color:var(--contrast)}
-.rider-paper img{display:block;max-width:65%;object-fit:contain;object-position:left;margin:.6rem 0}
+.rider-paper img{display:block;height:var(--logo-height);max-width:65%;object-fit:contain;object-position:left;margin:.6rem 0}
 .customer-heading{display:flex;align-items:center;justify-content:center;gap:3cqw;font-size:6cqw;line-height:1.05;margin-bottom:3cqw}
 .customer-heading strong{font-weight:800;letter-spacing:-.03em}
 .customer-heading.center{flex-direction:column;gap:1cqw}

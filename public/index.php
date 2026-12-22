@@ -4,7 +4,8 @@ ini_set('display_errors','0');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+$styleNonce = base64_encode(random_bytes(18));
+header("Content-Security-Policy: style-src 'self' 'nonce-$styleNonce'; img-src 'self' blob: data:; default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 function stopRequest(int $status,string $message): never {
     http_response_code($status);
     header('Content-Type: text/plain; charset=utf-8');

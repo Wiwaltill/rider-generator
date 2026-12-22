@@ -4,12 +4,32 @@ const assert=require('node:assert/strict')
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME})
  try {
- const p=await browser.newPage()
+ const violations=[]
+ async function monitoredPage(options){
+   const page=await browser.newPage(options)
+   await page.exposeFunction('recordPolicyViolation',(directive,source)=>violations.push([directive,source]))
+   await page.addInitScript(()=>{
+     document.addEventListener('securitypolicyviolation',event=>{
+       window.recordPolicyViolation(event.effectiveDirective,event.blockedURI)
+     })
+   })
+   return page
+ }
+ const p=await monitoredPage()
  p.setDefaultTimeout(3000)
  p.on('pageerror',err=>console.error(err.message))
  p.on('console',m=>{if(m.text().startsWith('PDF-Export'))console.error(m.text())})
  const password=require('node:crypto').randomUUID()
- await p.goto('http://127.0.0.1:18946/')
+ const start=await p.goto('http://127.0.0.1:18946/')
+ const nonce=async response=>{
+   const policy=response.headers()['content-security-policy']
+   const value=await p.locator('style[nonce]').evaluate(el=>el.nonce)
+   assert.match(value,/^[A-Za-z0-9+/]{24}$/)
+   assert.equal(policy,`style-src 'self' 'nonce-${value}'; img-src 'self' blob: data:; default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`)
+   return value
+ }
+ const firstNonce=await nonce(start)
+ assert.notEqual(await nonce(await p.reload()),firstNonce)
  await p.fill('[name=company]','Testfirma')
  await p.fill('[name=username]','admin')
  await p.fill('[name=email]','test@example.org')
@@ -21,6 +41,16 @@ const assert=require('node:assert/strict')
  }
  await p.waitForSelector('.open-rider')
  await capture('overview')
+ for(const width of [320,393,768,1440]){
+   await p.setViewportSize({width,height:800})
+   for(const colorScheme of ['dark','light']){
+     await p.emulateMedia({colorScheme})
+     await p.waitForFunction(mode=>document.documentElement.dataset.bsTheme===mode,colorScheme)
+     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+     assert.equal(await p.isVisible('.navbar-toggler'),width<1200)
+     assert(await p.locator('footer').evaluate(el=>el.scrollWidth<=el.clientWidth))
+   }
+ }
  await p.click('#texts')
  assert.equal(await p.locator('[data-template] form').count(),14)
  await p.fill('#newText [name=category]','Logistik')
@@ -70,6 +100,8 @@ const assert=require('node:assert/strict')
  assert.equal(await p.locator('article .inline img').evaluate(el=>el.naturalWidth),900)
  assert.equal(await p.locator('article h3').first().evaluate(el=>getComputedStyle(el).color),'rgb(119, 148, 18)')
  await p.click('[data-tab="5"]')
+ assert.equal(await p.locator('[data-style=lime] .style-dot').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(128, 150, 21)')
+ assert(await p.locator('article img').evaluate(el=>el.offsetHeight>0 && el.closest('article').style.getPropertyValue('--logo-height')===24/1.78+'cqw'))
  await p.fill('#layoutName','Nordlicht')
  await p.click('#saveLayout')
  await p.getByText('Vorlage gespeichert.').waitFor()
@@ -322,7 +354,7 @@ const assert=require('node:assert/strict')
  await add.locator('select').selectOption('user')
  await add.locator('button.btn-primary').click()
  await p.waitForSelector('.alert-success')
- const member=await browser.newPage()
+ const member=await monitoredPage()
  member.setDefaultTimeout(4000)
  const base='http://127.0.0.1:18946/'
  await member.goto(base+'?local=1')
@@ -415,7 +447,7 @@ const assert=require('node:assert/strict')
  await p.click('.open-rider')
  await p.waitForSelector('article h1')
  assert.equal(await p.textContent('article h1'),'Portalprojekt')
- const admin=await browser.newPage({viewport:{width:1400,height:900}})
+ const admin=await monitoredPage({viewport:{width:1400,height:900}})
  await admin.goto('http://127.0.0.1:18946/?local=1')
  await admin.fill('[name=login]','admin')
  await admin.fill('[name=password]',password)
@@ -481,6 +513,7 @@ const assert=require('node:assert/strict')
  await p.reload()
  await p.waitForSelector('[name=login]')
  assert.equal(await p.locator('#projects').count(),0)
+ assert.deepEqual(violations,[])
  console.log('OK')
  } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

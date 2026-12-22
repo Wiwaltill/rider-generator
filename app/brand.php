@@ -12,7 +12,7 @@ $header=$design['header_color'];
 $primary=$design['primary_color'];
 if(!preg_match('/^#[a-f0-9]{6}$/D',$header) || !preg_match('/^#[a-f0-9]{6}$/D',$primary)) return;
 ?>
-<style>
+<style nonce="<?= h($styleNonce) ?>">
 :root {
     --header:<?= $header ?>;
     --header-ink:<?= ink($header) ?>;

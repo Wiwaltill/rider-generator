@@ -20,7 +20,7 @@ function legibleText(color){
 }
 function designEditor(style){
   const presets=Object.entries(riderStyles).map(([key,item])=>
-    `<button class="btn btn-outline-secondary" data-style="${key}"><span class="style-dot" style="background:${item.accent}"></span>${item.name}</button>`).join('')
+    `<button class="btn btn-outline-secondary" data-style="${key}"><span class="style-dot"></span>${item.name}</button>`).join('')
   const colors=[['accent','Überschriften'],['ink','Text und Titel'],['paper','Bühne und Tabellen']].map(([key,label])=>
     `<div class="col-sm-6"><label for="hex-${key}">${label}</label>
     <div class="input-group mt-1">
@@ -119,6 +119,7 @@ function bindDesign(style){
   bindLayoutTemplates(style)
   const changed=()=>{preview();save()}
   for(const button of document.querySelectorAll('[data-style]')){
+    button.querySelector('.style-dot').style.backgroundColor=riderStyles[button.dataset.style].accent
     button.onclick=()=>{
       const {name,...preset}=riderStyles[button.dataset.style]
       if(style.logo && style.header==='classic' && preset.header!=='classic')style.showName=false
@@ -191,7 +192,7 @@ function sectionGroups(project){
   return groups
 }
 function paperHeader(style,name,version){
-  const logo=style.logo?`<img alt="Kundenlogo" src="${escapeText(style.logo)}" style="height:${style.size/1.78}cqw">`:''
+  const logo=style.logo?`<img alt="Kundenlogo" src="${escapeText(style.logo)}">`:''
   const title='<h1>'+escapeText(name||'Neue Produktion')+'</h1>'
   const annotation=version?'Version '+escapeText(version):''
   if(style.header==='classic')return `<div class="kicker">Technical Rider <span>${annotation}</span></div>${logo}${!logo||style.showName?title:''}`

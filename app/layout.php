@@ -6,6 +6,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="bootstrap-icons/bootstrap-icons.css">
+<?php if($page==='editor'): ?><link rel="stylesheet" href="paper.css?v=<?= filemtime(__DIR__.'/../public/paper.css') ?>"><?php endif ?>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/../public/style.css') ?>">
 <link rel="stylesheet" href="password-visibility.css">
 <?php require __DIR__.'/brand.php'; ?>

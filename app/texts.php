@@ -40,7 +40,7 @@ natcasesort($categories);
             <div class="d-flex gap-2"><button class="btn btn-primary">Speichern</button>
             <button type="button" class="btn btn-outline-danger" data-delete>Löschen</button></div>
         </form>
-        <?php else: ?><p class="mt-3 text-break" style="white-space:pre-wrap"><?= h($entry['content']) ?></p><?php endif ?>
+        <?php else: ?><p class="mt-3 text-break template-content"><?= h($entry['content']) ?></p><?php endif ?>
         <button type="button" class="btn btn-link px-0" data-clone>Als neue Vorlage übernehmen</button>
     </details>
     <?php endforeach ?>

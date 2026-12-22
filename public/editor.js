@@ -54,6 +54,7 @@ function preview(){
   const style=riderDesign(active())
   const paper=$('article')
   paper.className='border rounded rider-paper'+(style.header==='classic'?'':' compact')
+  paper.style.setProperty('--logo-height',style.size/1.78+'cqw')
   paper.style.setProperty('--ink',style.ink)
   paper.style.setProperty('--accent',style.accent)
   paper.style.setProperty('--wash',style.header==='classic' && style.paper==='#f7fafc'?'#e8eff7':style.paper)
