@@ -23,7 +23,7 @@ if(!is_dir($dir) && !@mkdir($dir,0700) && !is_dir($dir) || !is_writable($dir))
     stopRequest(503,'Bitte Schreibrechte für storage prüfen.');
 require_once dirname(__DIR__).'/app/portal-updater/maintenance.php';
 $page=$_GET['page']??'overview';
-if(!in_array($page,['overview','editor','system','updates','profile','team','shares'],true)) stopRequest(404,'Seite nicht gefunden.');
+if(!in_array($page,['overview','editor','system','updates','profile','team','shares','texts'],true)) stopRequest(404,'Seite nicht gefunden.');
 $systemPage=$page==='system';
 $updatesPage=$page==='updates';
 PortalSuiteUpdater\maintenance($dir.'/.portal-updater',$updatesPage || isset($_GET['local']) || ($_GET['action']??'')==='login','?page=updates');
@@ -48,12 +48,27 @@ require dirname(__DIR__).'/app/sso.php';
 require dirname(__DIR__).'/app/design.php';
 $isAdmin=$logged && $user['role']==='admin';
 if(($systemPage || $updatesPage || $page==='team') && $logged && !$isAdmin) stopRequest(403,'Nur für Administratoren.');
+if($logged && (in_array($page,['texts','editor'],true) || ($_GET['action']??'')==='template')){
+    require dirname(__DIR__).'/app/templates.php';
+    $library=textLibrary($db,$user);
+}
 if($updatesPage && $isAdmin) require dirname(__DIR__).'/app/updater.php';
 if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
     if(($_GET['action']??'')==='design' && empty($_POST)) stopRequest(413,'Uploadlimit überschritten. Bitte ein kleineres Logo wählen.');
     if(!hash_equals($_SESSION['csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??$_POST['csrf']??'')))
         stopRequest(403,'Sitzung abgelaufen. Bitte erneut anmelden.');
     $action=$_GET['action']??'';
+    if($action==='template'){
+        if(!$logged) stopRequest(403,'Bitte anmelden.');
+        try{
+            changeTemplate($db,$user,$library);
+            $_SESSION['feedback']=['success',isset($_POST['delete'])?'Baustein gelöscht.':'Baustein gespeichert.'];
+        }catch(DomainException $e){
+            $_SESSION['feedback']=['danger',$e->getMessage()];
+        }
+        header('Location: ./?page=texts',true,303);
+        exit;
+    }
     if($action==='logout'){
         $_SESSION=[];session_destroy();header('Location: ./?local=1',true,303);exit;
     }

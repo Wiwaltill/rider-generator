@@ -6,7 +6,7 @@ const tabs = ['Projekt','Bühne','Inputs','Monitore','Bausteine']
 const columns = {2:['Quelle','Mikrofon / DI','Hinweis'],3:['Position','System','Mix / Hinweis']}
 const blank = () => [
   ['','','','','',''],
-  Array(9).fill(''),[],[],Array(5).fill('')
+  [],[],[],[['1','Bühnenplan','',''],['2','Inputliste','',''],['3','Monitorwege','','']]
 ]
 const {projects,ids,rights,versions,owners}=JSON.parse($('#initial').textContent)
 let current=0, tab=0

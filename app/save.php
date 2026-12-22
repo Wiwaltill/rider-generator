@@ -5,6 +5,17 @@ $data=json_decode($raw,true,12);
 function validFields(mixed $row,int $count): bool {
     return is_array($row) && array_is_list($row) && count($row)===$count && count(array_filter($row,'is_string'))===$count;
 }
+function validStage(mixed $items): bool {
+    if(validFields($items,9)) return true;
+    if(!is_array($items) || !array_is_list($items)) return false;
+    foreach($items as $item){
+        if(!is_array($item) || !is_string($item['label']??null)
+            || !in_array($item['type']??null,['drums','guitar','bass','keys','mic','brass','amp','wedge','power','dj','custom'],true)
+            || !is_int($item['x']??null) || $item['x']<95 || $item['x']>905
+            || !is_int($item['y']??null) || $item['y']<50 || $item['y']>469) return false;
+    }
+    return true;
+}
 function validBlocks(mixed $rows): bool {
     if(validFields($rows,5)) return true;
     if(!is_array($rows) || !array_is_list($rows)) return false;
@@ -25,7 +36,7 @@ if(!is_string($id) || !preg_match('/^[a-z0-9-]{1,48}$/D',$id) || !in_array($oper
 if($operation!=='delete'){
     $p=$data['project']??null;
     if(!is_array($p) || !array_is_list($p) || count($p)!==5 || !validFields($p[0],6)
-        || !validFields($p[1],9) || !validBlocks($p[4])) stopRequest(422,'Projekt ungültig');
+        || !validStage($p[1]) || !validBlocks($p[4])) stopRequest(422,'Projekt ungültig');
     foreach([$p[2],$p[3]] as $rows){
         if(!is_array($rows) || !array_is_list($rows)) stopRequest(422,'Liste ungültig');
         foreach($rows as $row) if(!validFields($row,3)) stopRequest(422,'Zeile ungültig');

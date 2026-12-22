@@ -1,0 +1,39 @@
+<h1 class="h3 mb-2">Textbausteine</h1>
+<p class="text-body-secondary">Im Editor unter „Bausteine“ einfügen. Änderungen an Vorlagen lassen bereits erstellte Rider unverändert.</p>
+<section class="card card-body mb-4">
+    <h2 class="h5">Neuer Textbaustein</h2>
+    <form method="post" action="?action=template" class="vstack gap-3" id="newText">
+        <?php accountToken() ?>
+        <label>Überschrift<input class="form-control" name="title" required maxlength="120"></label>
+        <label>Text<textarea class="form-control" rows="4" name="content" required maxlength="20000"></textarea></label>
+        <?php if($isAdmin): ?><label><input type="checkbox" class="form-check-input" name="shared"> Für das ganze Team bereitstellen</label><?php endif ?>
+        <button class="btn btn-primary align-self-start"><i class="bi bi-plus-lg"></i> Baustein anlegen</button>
+    </form>
+</section>
+<section class="card card-body">
+    <h2 class="h5 mb-3">Bibliothek</h2>
+    <input type="search" class="form-control mb-3" id="textSearch" placeholder="Überschrift oder Inhalt suchen" aria-label="Bausteine suchen">
+    <?php foreach($library as $entry): ?>
+    <details class="py-3 border-top" data-template>
+        <summary class="fw-semibold text-break"><?= h($entry['title']) ?> <span class="badge text-bg-secondary"><?= h($entry['category']) ?></span></summary>
+        <?php if($entry['editable']): ?>
+        <form class="vstack gap-3 mt-3" method="post" action="?action=template">
+            <?php accountToken() ?>
+            <input type="hidden" name="id" value="<?= $entry['id'] ?>">
+            <input type="hidden" name="version" value="<?= $entry['version'] ?>">
+            <label>Überschrift<input class="form-control" name="title" required maxlength="120" value="<?= h($entry['title']) ?>"></label>
+            <label>Text<textarea class="form-control" rows="5" name="content" required maxlength="20000"><?= h($entry['content']) ?></textarea></label>
+            <?php if($isAdmin && $entry['owner']===$user['id']): ?><label><input class="form-check-input" type="checkbox" name="shared" <?= $entry['shared']?'checked':'' ?>> Für das ganze Team bereitstellen</label><?php endif ?>
+            <div class="d-flex gap-2"><button class="btn btn-primary">Speichern</button>
+            <button type="button" class="btn btn-outline-danger" data-delete>Löschen</button></div>
+        </form>
+        <?php else: ?><p class="mt-3 text-break" style="white-space:pre-wrap"><?= h($entry['content']) ?></p><?php endif ?>
+        <button type="button" class="btn btn-link px-0" data-clone>Als neue Vorlage übernehmen</button>
+    </details>
+    <?php endforeach ?>
+</section>
+<dialog class="bg-body text-body rounded border p-4"><form method="dialog">
+    <h2 class="h5">Textbaustein löschen?</h2><p></p><button class="btn btn-secondary">Abbrechen</button>
+    <button class="btn btn-danger" value="delete">Löschen</button>
+</form></dialog>
+<script src="texts.js" defer></script>

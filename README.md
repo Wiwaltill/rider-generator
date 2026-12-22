@@ -1,6 +1,8 @@
 # Rider Generator
 
-Technical Rider mit Projektdaten, technischem Kontakt, Bühnenraster, Inputliste, Monitorwegen und Anforderungen erstellen. Ein Beispiel lässt sich duplizieren oder durch einen neuen Rider ersetzen. Der Editor speichert automatisch in SQLite. Vor dem Schließen „Gespeichert“ abwarten. Unter „PDF / Drucken“ im Browser A4 und „Als PDF speichern“ wählen und Browser-Kopf- und Fußzeilen ausschalten. Die Vorschau zeigt den Inhalt, die Seitenumbrüche zeigt der Druckdialog.
+Technical Rider mit frei platzierbaren Instrumenten, Inputliste, Monitorwegen und wiederverwendbaren Texten erstellen. Der Editor speichert automatisch in SQLite. Vor dem Schließen „Gespeichert“ abwarten.
+
+**PDF herunterladen** erstellt direkt im Browser eine A4-Datei. jsPDF und die Schriften liegen lokal unter public/jspdf. Der Export benötigt keinen externen Dienst. Texte und Tabellen sind auswählbar. Der Bühnenplan wird als hochauflösende Grafik eingebettet. Die HTML-Vorschau zeigt den Inhalt und markiert manuelle Seitenumbrüche. Automatische Umbrüche, Seitenzahlen und wiederholte Tabellenköpfe erscheinen im PDF.
 
 ## Installation
 
@@ -15,9 +17,17 @@ Lokal im Projektordner mit `php -S 127.0.0.1:8080 -t public` starten und [im Bro
 
 Unter „Meine Rider“ nach Künstler, Kunde oder Spielstätte suchen und die Liste nach Name, Datum oder Reihenfolge der Erstellung sortieren. „Neuer Rider“ öffnet ein leeres Projekt. Bestehende Rider über ihren Namen öffnen, duplizieren oder nach Bestätigung löschen. Der Editor hat pro Rider eine eigene Adresse. Alte Daten erhalten beim ersten Speichern eine Kennung. Vor dem Update offene Editorfenster speichern und danach neu laden.
 
-## Bausteine
+## Bühnenplan
 
-Unter „Bausteine“ Abschnitte anlegen, umbenennen und verschieben. Auch Bühnenplan, Inputliste und Monitorwege lassen sich verschieben. Leere Bereiche werden ausgelassen. Für einen Einseiter z. B. Zufahrt, Anschlüsse und Bestätigung einfügen. Für ausführliche Rider bei Bedarf „Auf neuer Seite beginnen“ setzen. Im Auswahlmenü unter den Vorlagen stehen ausgefüllte Textbausteine aller eigenen Projekte zum Kopieren. Spätere Änderungen betreffen nur die Kopie.
+Unter **Bühne** ein Instrument antippen oder mit der Maus aus der Leiste auf die Fläche ziehen. Anschließend auf der Bühne frei verschieben. Die Pfeiltasten bewegen die ausgewählte Position in kleinen Schritten, mit Umschalt in größeren. Das Publikum befindet sich unten. Bei überlappenden Einträgen die gewünschte Position über die Liste auswählen. „Eigene Position“ eignet sich für zusätzliche Geräte. Längere Beschriftungen stehen in der nummerierten Legende.
+
+Bestehende Pläne aus dem früheren 3 × 3-Raster werden beim Öffnen auf die entsprechenden Positionen der freien Fläche übertragen. Die Beschriftung bleibt erhalten. Der Editor ordnet Symbole anhand des Textes zu. Die neue Darstellung wird beim nächsten Speichern übernommen.
+
+## Textbausteine
+
+Unter **Textbausteine** nach Inhalt oder Überschrift suchen, persönliche Vorlagen anlegen, bearbeiten und löschen. 14 mitgelieferte Beispiele lassen sich als eigene Vorlagen übernehmen. Admins können Texte für das gesamte Team bereitstellen. Bitte technische Angaben wie Signalart und Übergabepunkt vor der Verwendung für den jeweiligen Auftrag prüfen.
+
+Im Rider unter **Bausteine** eine Vorlage wählen, den Text prüfen und „Einfügen“ anklicken. Auch Abschnitte aus zugänglichen Ridern stehen zur Verfügung. Jede eingefügte Kopie lässt sich unabhängig bearbeiten. „Freitext“ fügt einen leeren Abschnitt ein. Die Pfeile ändern die Reihenfolge der Texte, des Bühnenplans und der Listen. Leere Bereiche werden ausgelassen. „Auf neuer Seite beginnen“ erzwingt im PDF einen Seitenumbruch vor dem jeweiligen Abschnitt.
 
 ## Produktionsportal
 

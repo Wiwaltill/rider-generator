@@ -3,7 +3,7 @@ function updateHeading(){
   $('#heading').textContent=title(current)
 }
 const headings = ['Bühne & Backline','PA & FOH','Licht','Strom','Ablauf & Hinweise']
-const presets = [...headings,'Zufahrt & Parken','Anschlüsse','Kontakt Management','Personal','Auf- und Abbau','Sicherheit','Spezialeffekte','Bestätigung','Eigener Abschnitt']
+const library=JSON.parse($('#library').textContent)
 const fixed = ['Bühnenplan','Inputliste','Monitorwege']
 function blocks(project){
   if(typeof project[4][0]==='string'){
@@ -15,14 +15,21 @@ function blocks(project){
   return project[4]
 }
 function blockEditor(rows){
-  const options=presets.map((name,i)=>`<option value="${i}">${name}</option>`)
+  const options=['Eigene','Team','Vorlagen'].map(category=>{
+    const entries=library.map((item,i)=>item.category===category?`<option value="${i}">${escapeText(item.title)}</option>`:'').join('')
+    return entries?`<optgroup label="${category}">${entries}</optgroup>`:''
+  })
+  const copies=[]
   projects.forEach((project,n)=>{
     blocks(project).forEach(([kind,label,text],i)=>{
-      if(kind==='text' && text.trim())options.push(`<option value="${n}:${i}">${escapeText(title(n)+' · '+label)}</option>`)
+      if(kind==='text' && text.trim())copies.push(`<option value="${n}:${i}">${escapeText(title(n)+' · '+label)}</option>`)
     })
   })
-  return `<p class="small text-body-secondary">Leere Abschnitte entfallen im Druck. Übernimm auch ausgefüllte Texte aus deinen Ridern als unabhängige Kopien.</p>
-    <div class="input-group mb-3"><select class="form-select" id="preset" aria-label="Baustein auswählen">${options.join('')}</select><button class="btn btn-primary" data-insert>Einfügen</button></div>`+
+  return `<div class="bg-body-tertiary rounded p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><label for="preset" class="fw-semibold">Textbaustein</label><a href="?page=texts">Bibliothek verwalten</a></div>
+    <select class="form-select" id="preset">${options.join('')}${copies.length?'<optgroup label="Aus Ridern">'+copies.join('')+'</optgroup>':''}</select>
+    <p id="snippet" class="small text-body-secondary my-2 text-break"></p>
+    <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" data-insert>Einfügen</button><button class="btn btn-outline-secondary" data-empty>Freitext</button></div></div>`+
     rows.map(([kind,label,text,page],i)=>`<div class="border rounded p-2 mb-2">
       <div class="d-flex align-items-center gap-1">
       <input class="form-control fw-semibold" aria-label="Überschrift" data-index="1" data-row="${i}" value="${escapeText(label)}">
@@ -34,7 +41,17 @@ function blockEditor(rows){
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
     </div>`).join('')
 }
+function selectedBlock(){
+  const value=$('#preset').value
+  if(value.includes(':')){
+    const [n,i]=value.split(':')
+    return [...blocks(projects[n])[i]]
+  }
+  const {title,content}=library[value]
+  return ['text',title,content,'']
+}
 function preview(){
+  stageItems(active())
   blocks(active())
   const [[name,event,venue,date,version,contact],stage,inputs,monitors,notes] = active()
   const e = escapeText
@@ -49,7 +66,7 @@ function preview(){
     ${contact?'<p>'+e(contact)+'</p>':''}
     ${notes.map(([kind,label,text,page])=>{
       let body=''
-      if(kind==='1' && stage.some(Boolean))body='<h3>'+e(label)+'</h3><div class="stage">'+stage.map(s=>'<div>'+e(s)+'</div>').join('')+'</div><div class="audience">PUBLIKUM</div>'
+      if(kind==='1' && stage.length)body='<h3>'+e(label)+'</h3>'+stagePreview(stage)
       if(kind==='2')body=table(2,inputs,label)
       if(kind==='3')body=table(3,monitors,label)
       if(kind==='text' && text.trim())body='<h3>'+e(label)+'</h3><p>'+e(text)+'</p>'
@@ -75,7 +92,7 @@ function render(){
       return '<div class="'+size+'">'+field(label,i,null,i===3?'date':i===5?'area':'text')+'</div>'
     }).join('')+'</div>'
   }
-  if(tab===1) html = '<p class="small text-body-secondary">Blick vom Publikum auf die Bühne. Pro Feld lassen sich mehrere Zeilen eintragen.</p><div class="row gx-2">'+data.map((_,i)=>'<div class="col-4">'+field(['Hinten','Mitte','Vorne'][Math.floor(i/3)]+' '+['links','mittig','rechts'][i%3],i,null,'area')+'</div>').join('')+'</div><div class="audience">PUBLIKUM</div>'
+  if(tab===1)html=stageEditor(data)
   if(columns[tab]) html = data.map((_,i)=>`
     <div class="d-flex align-items-center gap-2 mb-2"><b class="me-auto">${tab===2?'Kanal ':'Mix M'}${i+1}</b>
     <button class="btn btn-sm btn-outline-secondary" data-up="${i}" aria-label="Nach oben" ${i?'':'disabled'}><i class="bi bi-arrow-up"></i></button>
@@ -83,6 +100,13 @@ function render(){
     <div class="row gx-2">${columns[tab].map((l,j)=>'<div class="col-sm-4">'+field(l,j,i)+'</div>').join('')}</div>`).join('')+'<button class="btn btn-outline-primary" data-add><i class="bi bi-plus-lg"></i> '+(tab===2?'Kanal':'Mix')+' hinzufügen</button>'
   if(tab===4) html = blockEditor(data)
   $('#editor').innerHTML = '<h2 class="h5 mb-3">'+['Projektdaten','Bühnenplan','Inputliste','Monitorwege','Bausteine & Reihenfolge'][tab]+'</h2>'+html
+  $('aside').className=(tab===1?'col-lg-8':'col-lg-6')+' d-print-none'
+  $('#preview').className=tab===1?'col-lg-4':'col-lg-6'
+  if(tab===1)setupStage(data)
+  if(tab===4){
+    $('#preset').onchange=()=>{$('#snippet').textContent=selectedBlock()[2]}
+    $('#preset').onchange()
+  }
 }
 function refresh(){save(); render()}
 $('#editor').oninput = ({target:t})=>{
@@ -99,18 +123,11 @@ $('#tabs').onclick = ({target})=>{
 }
 $('#editor').onclick = ({target})=>{
   const button = target.closest('button')
-  if(!button) return
+  if(!button || tab===1) return
   const data = active()[tab], d = button.dataset
   if('edit' in d){tab=Number(d.edit);render();return}
-  if('insert' in d){
-    const value=$('#preset').value
-    if(value.includes(':')){
-      const [n,i]=value.split(':')
-      data.push([...blocks(projects[n])[i]])
-    }else{
-      const label=presets[value]
-      data.push(['text',label,label==='Bestätigung'?'Gelesen und bestätigt.\n\n_________________________     _________________________\nOrt, Datum                                     Unterschrift':'',''])
-    }
+  if('insert' in d || 'empty' in d){
+    data.push('empty' in d?['text','','','']:selectedBlock())
     refresh()
     $('#editor textarea[data-row="'+(data.length-1)+'"]').focus()
     return
@@ -129,7 +146,7 @@ if(current<0){
   $('main').innerHTML='<div class="alert alert-warning">Dieser Rider ist nicht mehr verfügbar. <a href="./">Zur Übersicht</a></div>'
 }else{
   $('#copy').onclick=()=>addRider(current)
-  $('#pdf').onclick=()=>window.print()
+  $('#pdf').onclick=()=>downloadRider(structuredClone(active()))
   render()
   if(rights[requested]==='read'){
     $('#status').textContent='Nur Lesen'

@@ -1,0 +1,31 @@
+'use strict'
+const creation=document.querySelector('#newText')
+const dialog=document.querySelector('dialog')
+const search=document.querySelector('#textSearch')
+const entries=document.querySelectorAll('[data-template]')
+search.oninput=()=>{
+  for(const entry of entries)entry.hidden=!entry.textContent.toLowerCase().includes(search.value.trim().toLowerCase())
+}
+for(const entry of entries){
+  const form=entry.querySelector('form')
+  const title=()=>form?.elements.title.value ?? entry.querySelector('summary').firstChild.textContent.trim()
+  entry.querySelector('[data-clone]').onclick=()=>{
+    creation.elements.title.value=title()
+    creation.elements.content.value=form?.elements.content.value ?? entry.querySelector('p').textContent
+    creation.elements.title.focus()
+  }
+  if(form)entry.querySelector('[data-delete]').onclick=()=>{
+    dialog.querySelector('p').textContent=title()
+    dialog.returnValue=''
+    dialog.onclose=()=>{
+      if(dialog.returnValue!=='delete')return
+      const input=document.createElement('input')
+      input.type='hidden'
+      input.name='delete'
+      input.value='1'
+      form.append(input)
+      form.submit()
+    }
+    dialog.showModal()
+  }
+}

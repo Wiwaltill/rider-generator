@@ -7,9 +7,6 @@ article{color:#15263a;min-height:0;line-height:1.45}
 article h1,article h3{font-weight:750}
 article p{margin:0}
 article td{white-space:pre-wrap}
-.stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #8392a5;padding:2%;gap:6px;background:#f6f8fb;break-inside:avoid}
-.stage div{white-space:pre-wrap;text-align:center;padding:6px 2px;min-height:35px;font-weight:600;font-size:12px}
-.stage div:not(:empty){border:1px solid #bccde2;background:white;border-radius:4px}
 .audience{text-align:center;font-size:10px;letter-spacing:2px;margin-top:5px}
 @page{size:A4;margin:16mm}
 @media print{body,main.container-xxl,main>.row,#preview,#preview .card,#preview article.border{display:block!important;background:white!important;margin:0!important;padding:0!important;width:100%;max-width:none;box-shadow:none!important}article{font-size:10pt}article h1{font-size:28pt}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
@@ -207,3 +204,19 @@ label > .form-control, label > .form-select { margin-top: .3rem; }
 }
 .portal-services-list .dropdown-item { gap: .45rem; white-space: normal; overflow-wrap: anywhere; }
 .portal-services-list .dropdown-item > i { flex: none; width: 1.2em; text-align: center; }
+.instrument-bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.45rem}
+svg.plot{height:auto;max-width:100%;user-select:none}
+#board [data-item]{touch-action:none;cursor:grab;outline:none}
+#board [data-item]:active{cursor:grabbing}
+#board .chosen .handle,#board [data-item]:focus-visible .handle{stroke:#0d6efd;stroke-width:3;fill:#0d6efd12}
+#board [data-item]:hover .handle{stroke:#448ac8;stroke-width:3}
+#board svg{touch-action:none}
+#position{min-width:0}
+#snippet{white-space:pre-wrap;max-height:9rem;overflow:auto}
+.stage-tool{cursor:grab;display:grid;justify-items:center;align-content:center;gap:.12rem;flex:1 0 4.65rem;font-size:.78rem;border:1px solid var(--bs-border-color);border-radius:.5rem;background:var(--bs-tertiary-bg);color:inherit;padding:.35rem}
+.stage-tool svg{width:3.2rem;height:2.4rem}
+.stage-tool:hover,.stage-tool:focus-visible{border-color:var(--brand)}
+@media(max-width:767px){
+  .instrument-bar{display:flex;flex-wrap:nowrap;overflow-x:auto;padding-bottom:.4rem}
+  .stage-tool{white-space:nowrap}
+}

@@ -7,9 +7,10 @@
         <div class="d-flex flex-wrap gap-2 align-items-center">
             <span id="status" role="status" class="small text-body-secondary me-2"></span>
             <button class="btn btn-outline-secondary" id="copy"><i class="bi bi-copy"></i> Duplizieren</button>
-            <button class="btn btn-primary" id="pdf"><i class="bi bi-file-earmark-pdf"></i> PDF / Drucken</button>
+            <button class="btn btn-primary" id="pdf"><i class="bi bi-file-earmark-pdf"></i> PDF herunterladen</button>
         </div>
     </div>
+    <div class="alert alert-danger" role="alert" id="pdfError" hidden></div>
     <div class="row g-4 align-items-start">
         <aside class="col-lg-6 d-print-none">
             <div class="card card-body">
@@ -25,6 +26,7 @@
                     <span class="small text-body-secondary">DIN A4</span>
                 </div>
                 <article class="border rounded"></article>
+                <small class="mt-2 text-body-secondary d-print-none">Die Seitenumbrüche richten sich im PDF nach dem verfügbaren Platz.</small>
                 <a class="btn btn-outline-secondary mt-3 d-lg-none d-print-none" href="#tabs">Zurück zum Editor</a>
             </div>
         </div>

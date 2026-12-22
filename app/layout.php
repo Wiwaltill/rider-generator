@@ -2,7 +2,7 @@
 <html lang="de" data-default-theme="<?= h($brand['theme']??'system') ?>">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= ['overview'=>'Meine Rider','editor'=>'Rider bearbeiten','system'=>'System','updates'=>'Updates','team'=>'Team','profile'=>'Mein Profil','shares'=>'Freigaben'][$page].' · ' ?>Rider Generator · <?= h($user["company"]) ?></title>
+<title><?= ['overview'=>'Meine Rider','editor'=>'Rider bearbeiten','system'=>'System','updates'=>'Updates','team'=>'Team','texts'=>'Textbausteine','profile'=>'Mein Profil','shares'=>'Freigaben'][$page].' · ' ?>Rider Generator · <?= h($user["company"]) ?></title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="bootstrap-icons/bootstrap-icons.css">
@@ -20,6 +20,7 @@
         <div class="collapse navbar-collapse" id="menu">
             <div class="navbar-nav me-auto">
                 <a class="nav-link <?= in_array($page,['overview','editor','shares'],true)?'active':'' ?>" href="./"><i class="bi bi-file-earmark-music"></i> Meine Rider</a>
+                <a class="nav-link <?= $page==='texts'?'active':'' ?>" href="?page=texts" id="texts"><i class="bi bi-body-text"></i> Textbausteine</a>
                 <?php if($isAdmin): ?>
                     <a class="nav-link <?= $page==='team'?'active':'' ?>" href="?page=team" id="team" <?= $page==='team'?'aria-current="page"':'' ?>><i class="bi bi-person-gear"></i> Team</a>
                 <?php endif ?>
@@ -74,7 +75,7 @@
     <?php PortalSuiteUpdater\render($updateState); ?>
 </main>
 <?php elseif($systemPage): require __DIR__.'/system.php'; ?>
-<?php elseif(in_array($page,['profile','team','shares'],true)): ?>
+<?php elseif(in_array($page,['profile','team','shares','texts'],true)): ?>
 <main class="container-xxl flex-grow-1 py-4 narrow">
     <?php if(isset($_SESSION['feedback'])): ?>
         <div class="alert alert-<?= h($_SESSION['feedback'][0]) ?> alert-dismissible" role="status"><?= h($_SESSION['feedback'][1]) ?>
@@ -92,5 +93,11 @@
 <script src="bootstrap/bootstrap.bundle.min.js"></script>
 <script src="password-visibility.js"></script>
 <script src="theme.js"></script>
+<?php if($page==='editor'): ?>
+<div hidden id="library"><?= h(json_encode($library,JSON_THROW_ON_ERROR)) ?></div>
+<script src="jspdf/jspdf.umd.min.js"></script>
+<script src="stage.js"></script>
+<script src="pdf.js"></script>
+<?php endif ?>
 <?php if($page==='team' && $enabled): ?><script src="team.js"></script><?php elseif($systemPage): ?><script src="system.js?v=<?= filemtime(__DIR__ . '/../public/system.js') ?>"></script><?php elseif($updatesPage): ?><script src="updater-ui.js"></script><?php elseif($page==='editor' || $page==='overview'): ?><script src="app.js?v=<?= filemtime(__DIR__ . '/../public/app.js') ?>"></script><script src="<?= $page ?>.js?v=<?= filemtime(__DIR__ . '/../public/'.$page.'.js') ?>"></script><?php endif ?>
 </body></html>
