@@ -19,7 +19,7 @@ article td{white-space:pre-wrap}
 @media screen{article .new-page{border-top:2px dashed #9baabc;margin-top:24px}}
 @media print{article .new-page{break-before:page}}
 
-#system :is(#design,#portal,#updates){scroll-margin-top:5rem}
+#system section[id]{scroll-margin-top:5rem}
 #design .form-control-color{width:3.25rem}
 [hidden] { display: none !important; }
 [data-bs-theme] {

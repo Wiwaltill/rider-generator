@@ -74,6 +74,17 @@ const assert=require('node:assert/strict')
  assert.equal(await p.locator('#initial,dialog').count(),0)
  if(process.env.PREVIEW) await p.screenshot({path:process.env.PREVIEW})
  assert.equal(await p.locator('#system').evaluate(el=>el.offsetWidth),960)
+ for(const width of [1400,375]){
+   await p.setViewportSize({width,height:800})
+   for(const anchor of ['portal','settings-brand']){
+     await p.click('#system nav a[href="#'+anchor+'"]')
+     await p.waitForFunction(id=>{
+       const top=document.getElementById(id).getBoundingClientRect().top
+       return location.hash==='#'+id && top>=document.querySelector('.navbar').getBoundingClientRect().bottom && top<innerHeight
+     },anchor)
+   }
+ }
+ await p.setViewportSize({width:1400,height:900})
  await p.click('#menu a[href="./"]')
  await p.locator('.open-rider').last().click()
  await p.waitForSelector('article .new-page')

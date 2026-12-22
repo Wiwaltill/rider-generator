@@ -1,15 +1,19 @@
 <main id="system" class="container-xxl flex-grow-1 py-4 narrow">
-    <div class="d-flex justify-content-end mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">System</h1>
         <a class="btn btn-outline-primary" href="?page=updates"><i class="bi bi-arrow-repeat"></i> Updates öffnen</a>
     </div>
-    <h1 class="h3 mb-4">System</h1>
+    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Bereiche der Systemeinstellungen">
+        <a class="btn btn-sm btn-outline-secondary" href="#settings-brand"><i class="bi bi-palette me-1"></i>Corporate Design</a>
+        <a class="btn btn-sm btn-outline-secondary" href="#portal"><i class="bi bi-shield-lock me-1"></i>Single Sign-on</a>
+    </nav>
     <?php if(isset($_SESSION['notice'])): ?>
         <div class="alert alert-info alert-dismissible" role="status"><?= h($_SESSION['notice']) ?>
             <button class="btn-close" data-bs-dismiss="alert" aria-label="Schließen"></button>
         </div>
     <?php unset($_SESSION['notice']); endif ?>
     <div class="vstack gap-4">
-        <section class="card card-body">
+        <section id="settings-brand" class="card card-body" tabindex="-1">
             <h2 class="h5 mb-3"><i class="bi bi-palette"></i> Corporate Design</h2>
             <form id="design" class="vstack gap-3" method="post" enctype="multipart/form-data" action="?action=design">
                 <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
@@ -56,7 +60,7 @@
                 <button class="btn btn-primary align-self-start"><i class="bi bi-floppy"></i> Design speichern</button>
             </form>
         </section>
-        <section id="portal" class="card card-body">
+        <section id="portal" class="card card-body" tabindex="-1">
             <h2 class="h5 mb-3"><i class="bi bi-shield-lock"></i> Single Sign-on
                 <?php if($config): ?><span class="badge text-bg-<?= $enabled?'success':'secondary' ?>"><?= $enabled?'Aktiv':'Deaktiviert' ?></span><?php endif ?>
             </h2>
