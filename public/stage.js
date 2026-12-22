@@ -17,13 +17,14 @@ const instruments={
   wedge:['Monitor','<path d="M-31-16H31L38 15H-38Z" fill="#c6d9e8"/><path d="M-38 15L-34 21H34L38 15M-21-7H21M-24 0H24M-26 7H26"/>'],
   power:['Strom','<circle r="26" fill="#fff1c8"/><path d="M4-19L-12 3H-2L-5 18L12-4H2Z" fill="#f3c35b"/>'],
   dj:['DJ-Pult','<rect x="-47" y="-22" width="94" height="44" rx="3"/><circle cx="-25" r="15"/><circle cx="25" r="15"/><path d="M-4-14V14M4-14V14M-8-4H0M0 6H8"/>'],
+  riser:['Riser','<path fill="#bcd1e6" d="M-45 8H45V20H-45Z"/><path fill="#e1ecf6" d="M-45 8L-28-19H28L45 8Z"/><path d="M-39 20V29M39 20V29M0 20V29"/>'],
   custom:['Eigene Position','<rect x="-34" y="-22" width="68" height="44" rx="6" fill="#dce8f4"/><path d="M-16-9H16M-16 0H16M-16 9H4"/>']
 }
 function stageItems(project){
   if(typeof project[1][0]==='string'){
     project[1]=project[1].flatMap((label,i)=>{
       if(!label.trim())return []
-      const type=Object.keys(instruments).find(k=>label.toLowerCase().includes(instruments[k][0].toLowerCase()))
+      const type=Object.keys(instruments).find(k=>k!=='riser' && label.toLowerCase().includes(instruments[k][0].toLowerCase()))
         || (/drum/i.test(label)?'drums':/vocal|mic/i.test(label)?'mic':/keys|piano/i.test(label)?'keys':'custom')
       return [{type,label,x:[170,500,830][i%3],y:[78,250,422][Math.floor(i/3)]}]
     })
@@ -34,8 +35,22 @@ const longLabel=label=>label.length>18 || label.includes('\n') || /[MWÄÖÜ]{10
 const stageLegend=items=>items.flatMap(({label},i)=>longLabel(label)?[{number:i+1,label}]:[])
 const symbolSize=item=>(item?.sizePercent??100)/100
 const frameX=60,frameY=45
+function riserMeasures(item){
+  const metres=cm=>(cm/100).toLocaleString('de-DE',{maximumFractionDigits:2})
+  return metres(item.widthCm)+' × '+metres(item.depthCm)+' m · H '+item.heightCm+' cm'
+}
+function symbolBounds(item){
+  const size=symbolSize(item)
+  if(item.type!=='riser')return {x:frameX*size,y:frameY*size}
+  // Preserve the footprint ratio while leaving space for the caption at any angle.
+  const scale=Math.min(.42,82/Math.hypot(item.widthCm,item.depthCm))*size
+  const w=item.widthCm*scale,h=item.depthCm*scale
+  const angle=(item.angle??0)*Math.PI/180
+  const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle))
+  return {w,h,x:w*c+h*s,y:w*s+h*c}
+}
 function hitArea(item){
-  const x=frameX*symbolSize(item),y=frameY*symbolSize(item)
+  const {x,y}=symbolBounds(item)
   return `<rect class="handle" x="-${x}" y="-${y}" width="${2*x}" height="${2*y}" rx="7" fill="transparent"/>`
 }
 function resizeFrame(x,y){
@@ -53,17 +68,28 @@ function symbolTransform(item){
 function stageSymbol(item,i,labelColor='#132d46'){
   const short=!longLabel(item.label)
   const label=short?item.label:'#'+(i+1)+' '+instruments[item.type][0]
+  if(item.type==='riser'){
+    const {w,h,y}=symbolBounds(item)
+    const dimensions=riserMeasures(item)
+    return `<g transform="rotate(${item.angle??0})">
+      <rect x="${-w}" y="${-h}" width="${2*w}" height="${2*h}" fill="#b9cddd" fill-opacity=".52" stroke="#486580" stroke-width="3"/>
+      <path d="M${-w} ${-h}L${w} ${h}M${w} ${-h}L${-w} ${h}" stroke="#728da5" stroke-dasharray="6 5" fill="none"/>
+      </g><g text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="16">
+      <text y="${y+18}">${escapeText(label)}</text>
+      <text y="${y+37}" textLength="198" lengthAdjust="spacingAndGlyphs">${dimensions}</text></g>`
+  }
   return `<g transform="${symbolTransform(item)}" stroke="#20354b" fill="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${instruments[item.type][1]}</g>
     <text y="${frameY*symbolSize(item)+20}" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="${label.length>13?16:19}">${escapeText(label)}</text>`
 }
 function stageSvg(items,editable=false,style=null){
   const background=style?.paper??'#f7fafc'
+  const layers=items.map((item,i)=>({item,i})).sort((a,b)=>Number(b.item.type==='riser')-Number(a.item.type==='riser'))
   const grid=editable || style?.header==='classic'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540" class="plot" aria-label="Bühnenplan aus Sicht des Publikums">
     <defs><pattern id="${editable?'gridEdit':'gridPrint'}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" stroke="#dbe4ed" stroke-width="1.5" fill="none"/></pattern></defs>
     <rect x="2" y="2" width="996" height="536" rx="9" fill="${background}" stroke="${grid?'#96adbf':background}" stroke-width="3"/>
     <rect width="1000" height="540" opacity="${grid?1:0}" fill="url(#${editable?'gridEdit':'gridPrint'})"/>
-    ${items.map((item,i)=>`<g transform="translate(${item.x} ${item.y})" ${editable?`data-item="${i}" tabindex="0" role="button" aria-label="${escapeText(item.label)}"`:''}>
+    ${layers.map(({item,i})=>`<g data-layer="${i}" transform="translate(${item.x} ${item.y})" ${editable?`data-item="${i}" tabindex="0" role="button" aria-label="${escapeText(item.label)}"`:''}>
       ${editable?hitArea(item):''}
       ${stageSymbol(item,i,legibleText(background))}</g>`).join('')}
   </svg>`
@@ -80,12 +106,14 @@ const stageHistories=new WeakMap()
 function stageLimits(group){
   let minX=-Infinity,minY=-Infinity,maxX=Infinity,maxY=Infinity
   for(const item of group){
-    const side=Math.max(95,Math.ceil(frameX*symbolSize(item))+10)
-    const height=Math.ceil(frameY*symbolSize(item))
+    const {x,y}=symbolBounds(item)
+    const riser=item.type==='riser'
+    const side=Math.max(riser?112:95,Math.ceil(x)+10)
+    const height=Math.ceil(y)
     minX=Math.max(minX,side-item.x)
     maxX=Math.min(maxX,1000-side-item.x)
     minY=Math.max(minY,Math.max(50,height+10)-item.y)
-    maxY=Math.min(maxY,540-Math.max(71,height+29)-item.y)
+    maxY=Math.min(maxY,540-Math.max(71,height+(riser?48:29))-item.y)
   }
   return {minX,maxX,minY,maxY}
 }
@@ -135,6 +163,14 @@ function stageEditor(items){
       <label class="col">Beschriftung<input class="form-control" id="instrumentLabel" maxlength="160" placeholder="z. B. Bass · M2"></label>
       <div class="col-auto"><button class="btn btn-outline-danger" id="removeItem" aria-label="Position entfernen"><i class="bi bi-trash"></i></button></div>
     </div>
+    <fieldset id="riserDimensions" class="mt-3" hidden>
+      <legend class="fs-6 fw-semibold">Riser-Maße</legend>
+      <div class="row g-2">
+        ${[['widthCm','Breite'],['depthCm','Tiefe'],['heightCm','Höhe']].map(([key,title])=>
+          `<label class="col-sm-4">${title} (cm)<input type="number" class="form-control" data-dimension="${key}" min="1" max="9999" step="1" required></label>`).join('')}
+      </div>
+      <div class="form-text">Die Eckgriffe ändern nur die Darstellung im Plan. Die Maße bleiben gleich.</div>
+    </fieldset>
     <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
       <output class="small text-body-secondary me-auto" id="selectionInfo"></output>
       <button class="btn btn-sm btn-outline-secondary" id="groupStage" title="Gruppieren (⌘G / Strg+G)">Gruppieren</button>
@@ -146,7 +182,8 @@ function stageEditor(items){
 }
 function setupStage(items,pasted){
   const board=$('#board svg'), selector=$('#position'), field=$('#instrumentLabel')
-  const nodes=[...board.querySelectorAll('[data-item]')]
+  const nodes=items.map((_,i)=>board.querySelector('[data-item="'+i+'"]'))
+  const dimensions=$('#riserDimensions')
   const selection=new Set()
   if(!stageHistories.has(items))stageHistories.set(items,{undo:[],redo:[]})
   const {undo,redo}=stageHistories.get(items)
@@ -197,11 +234,11 @@ function setupStage(items,pasted){
   function bounds(){
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
     for(const i of selection){
-      const item=items[i],s=symbolSize(item)
-      left=Math.min(left,item.x-frameX*s)
-      right=Math.max(right,item.x+frameX*s)
-      top=Math.min(top,item.y-frameY*s)
-      bottom=Math.max(bottom,item.y+frameY*s)
+      const item=items[i],extent=symbolBounds(item)
+      left=Math.min(left,item.x-extent.x)
+      right=Math.max(right,item.x+extent.x)
+      top=Math.min(top,item.y-extent.y)
+      bottom=Math.max(bottom,item.y+extent.y)
     }
     return {x:(left+right)/2,y:(top+bottom)/2,w:(right-left)/2,h:(bottom-top)/2}
   }
@@ -254,6 +291,8 @@ function setupStage(items,pasted){
     selector.selectedIndex=selected
     selector.disabled=!items.length
     field.value=items[selected]?.label??''
+    dimensions.hidden=items[selected]?.type!=='riser'
+    if(!dimensions.hidden)for(const input of dimensions.elements)input.value=items[selected][input.dataset.dimension]
     field.disabled=selected<0
     field.placeholder=selection.size>1?'Mehrfachauswahl':'z. B. Bass · M2'
     $('#removeItem').disabled=!selection.size
@@ -388,7 +427,32 @@ function setupStage(items,pasted){
   }
   selector.onchange=()=>{
     choose([Number(selector.value)])
-    for(const i of selection)board.insertBefore(nodes[i],marquee)
+    for(const i of selection)if(items[i].type!=='riser')board.insertBefore(nodes[i],marquee)
+  }
+  for(const input of dimensions.elements){
+    const key=input.dataset.dimension
+    let before
+    input.oninput=()=>{
+      if(!input.validity.valid)return
+      before??=captureStage()
+      const item=items[selected]
+      item[key]=input.valueAsNumber
+      fitRiser(item)
+      paint(selected)
+      drawSelection()
+      save()
+    }
+    input.onblur=()=>{
+      const item=items[selected]
+      input.value=item[key]
+      if(before && (stageChanged(before) || before.items[selected][key]!==item[key]))remember(before)
+      before=null
+    }
+  }
+  function fitRiser(item){
+    const {minX,maxX,minY,maxY}=stageLimits([item])
+    item.x+=clamp(0,minX,maxX)
+    item.y+=clamp(0,minY,maxY)
   }
   // Let the browser handle native text undo. Group a complete label edit.
   let labelStart
@@ -409,7 +473,7 @@ function setupStage(items,pasted){
     if(labelStart.items[index].label!==items[index].label)remember(labelStart)
     labelStart=null
   }
-  function paint(i,output=$('article svg.plot')?.querySelectorAll(':scope > g')[i]){
+  function paint(i,output=$('article svg.plot [data-layer="'+i+'"]')){
     const item=items[i]
     const transform=`translate(${item.x} ${item.y})`
     const symbol=stageSymbol(item,i,legibleText(active()[5].paper))
@@ -442,16 +506,15 @@ function setupStage(items,pasted){
       }
       return next
     })
-    const {minX,maxX,minY,maxY}=stageLimits(result)
+    const {minX,maxX,minY,maxY}=stageLimits(result.map((next,j)=>({...original[j],...next})))
     if(minX>maxX || minY>maxY)return
     const shiftX=clamp(Math.round(dx),minX,maxX),shiftY=clamp(Math.round(dy),minY,maxY)
-    const previewNodes=$('article svg.plot')?.querySelectorAll(':scope > g')
     result.forEach((next,j)=>{
       const i=original[j].i
       next.x+=shiftX
       next.y+=shiftY
       Object.assign(items[i],next)
-      paint(i,previewNodes?.[i])
+      paint(i)
     })
     drawSelection(pointer)
     save()
@@ -460,7 +523,12 @@ function setupStage(items,pasted){
     const slots=[250,100,400].flatMap(y=>[500,300,700,110,890].map(x=>({x,y})))
     const spot=position??slots.find(pos=>items.every(a=>Math.abs(a.x-pos.x)>155 || Math.abs(a.y-pos.y)>115))??{x:500,y:250}
     remember()
-    selected=items.push({type,label:instruments[type][0],...spot})-1
+    const item={type,label:instruments[type][0],...spot}
+    if(type==='riser'){
+      Object.assign(item,{widthCm:200,depthCm:100,heightCm:40})
+      fitRiser(item)
+    }
+    selected=items.push(item)-1
     refresh()
     $('#board [data-item="'+selected+'"]').focus({preventScroll:true})
   }
@@ -495,6 +563,7 @@ function setupStage(items,pasted){
   board.onpointerdown=e=>{
     if(e.button!==0 || drag)return
     e.preventDefault()
+    if(dimensions.contains(document.activeElement))document.activeElement.blur()
     field.blur()
     const node=e.target.closest('[data-item]')
     const turning=e.target.closest('[data-turn]')
