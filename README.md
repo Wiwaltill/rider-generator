@@ -36,6 +36,8 @@ Unter „Meine Rider“ nach Künstler, Kunde oder Spielstätte suchen und die L
 
 Im Editor **PDF-Layout** öffnen. „Klassisch“ verwendet eine Linie über der Kopfzeile. „Limette“ stellt das Logo neben den Titel, „Ozean“ darüber. Die Vorlagen wählen Farben und Spaltenaufteilung vor. Alle Werte lassen sich danach einzeln anpassen. Das Kundenlogo bleibt beim Wechsel des Grunddesigns erhalten.
 
+Unter **PDF-Layout → Schriftfarben** lassen sich Titel, Überschriften und Fließtext getrennt über Farbwähler oder Hex-Werte wie `#23583A` einstellen. Die Schriftfarben werden mit dem Rider und den Layoutvorlagen gespeichert. **Schriftfarben zurücksetzen** stellt die Farben des aktuellen Designs wieder her. Auch die Auswahl eines neuen Grunddesigns setzt die individuellen Schriftfarben zurück.
+
 Unter **Meine Layoutvorlagen** einen Kundennamen eintragen und „Vorlage speichern“ wählen. Das persönliche Konto speichert Logo, Logohöhe, Kopfzeile, Namensanzeige, Farben und Spaltenaufteilung. In einem weiteren Rider die Vorlage auswählen und „Übernehmen“ anklicken. Das ersetzt dessen Layout einschließlich Logo und speichert den Rider automatisch. Die Inhalte bleiben erhalten. Wer Zugriff auf den Rider hat, sieht auch das übernommene Logo. Das Löschen der Vorlage ändert bestehende Rider nicht.
 
 Ein PNG, JPEG oder WebP bis 5 MB wählen. Der Browser verkleinert das Bild und speichert es mit dem Rider. Die maximale Logohöhe ist zwischen 10 und 36 mm einstellbar. Auf Folgeseiten steht eine verkleinerte Variante. Enthält das Logo schon den Bandnamen, lässt sich der zusätzliche Produktionsname in der Kopfzeile ausblenden. Ohne Logo bleibt er sichtbar. Kundenfarben und Logo werden beim Duplizieren kopiert. Der Firmenauftritt unter System bleibt unabhängig.

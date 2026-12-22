@@ -13,6 +13,11 @@ function validFields(mixed $row,int $count): bool {
 function validRiderLayout(mixed $layout): bool {
     global $db,$user;
     if(!is_array($layout)) return false;
+    foreach(['titleColor','headingColor','bodyColor'] as $key){
+        if(!array_key_exists($key,$layout)) continue;
+        if(!is_string($layout[$key]) || !preg_match('/^#[a-fA-F0-9]{6}$/D',$layout[$key])) return false;
+        unset($layout[$key]);
+    }
     foreach(['titleSize'=>[12,44],'headingSize'=>[9,24],'bodySize'=>[8,16]] as $key=>[$min,$max]){
         if(!array_key_exists($key,$layout)) continue;
         $value=$layout[$key];

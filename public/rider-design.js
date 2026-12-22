@@ -46,15 +46,26 @@ function sizePanel(){
     <button id="resetSizes" class="btn btn-sm btn-outline-secondary">Schriftgrößen zurücksetzen</button>
   </fieldset>`
 }
+const textColors={titleColor:'Titel',headingColor:'Überschriften',bodyColor:'Fließtext'}
+function typeColors(project){
+  const style=riderDesign(project)
+  return {
+    titleColor:style.titleColor??(!longEdition(project) && style.header==='classic'?style.accent:style.ink),
+    headingColor:style.headingColor??style.accent,
+    bodyColor:style.bodyColor??style.ink
+  }
+}
+function colorFields(labels,values){
+  return Object.entries(labels).map(([key,label])=>
+    `<div class="col-sm-6"><label for="hex-${key}">${label}</label>
+    <div class="input-group mt-1">
+      <input type="color" class="form-control form-control-color flex-grow-0" aria-label="${label} auswählen" data-swatch="${key}" value="${values[key]}">
+      <input class="form-control" id="hex-${key}" value="${values[key].toUpperCase()}" maxlength="7" pattern="#[a-fA-F0-9]{6}" required>
+    </div></div>`).join('')
+}
 function designEditor(style){
   const presets=Object.entries(riderStyles).map(([key,item])=>
     `<button class="btn btn-outline-secondary" data-style="${key}"><span class="style-dot"></span>${item.name}</button>`).join('')
-  const colors=[['accent','Überschriften'],['ink','Text und Titel'],['paper','Bühne und Tabellen']].map(([key,label])=>
-    `<div class="col-sm-6"><label for="hex-${key}">${label}</label>
-    <div class="input-group mt-1">
-      <input type="color" class="form-control form-control-color flex-grow-0" aria-label="${label} auswählen" data-swatch="${key}" value="${style[key]}">
-      <input class="form-control" id="hex-${key}" value="${style[key].toUpperCase()}" maxlength="7" pattern="#[a-fA-F0-9]{6}" required>
-    </div></div>`).join('')
   return `<section class="bg-body-tertiary rounded p-3 mb-3" id="layoutPanel">
     <label class="fw-semibold mb-2" for="layoutChoices">Meine Layoutvorlagen</label>
     <div class="d-flex flex-wrap gap-2">
@@ -70,6 +81,11 @@ function designEditor(style){
     </section>
     ${fontPanel()}
     ${sizePanel()}
+    <fieldset class="border rounded p-3 mb-3">
+      <legend class="float-none w-auto h6 px-1">Schriftfarben</legend>
+      <div class="row g-2">${colorFields(textColors,typeColors(active()))}</div>
+      <button id="resetColors" class="btn btn-sm btn-outline-secondary mt-3">Schriftfarben zurücksetzen</button>
+    </fieldset>
     <h3 class="h6">Grunddesigns</h3>
     <div class="d-flex flex-wrap gap-2 mb-3">${presets}</div>
     <label class="w-100">Kundenlogo<input class="form-control" id="customerLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
@@ -83,7 +99,7 @@ function designEditor(style){
     <label class="w-100 mt-3">Kopfzeile<select class="form-select" id="headerStyle">
        ${[['classic','Klassisch mit Linie'],['inline','Logo neben dem Titel'],['center','Logo über dem Titel']].map(([key,name])=>`<option value="${key}" ${style.header===key?'selected':''}>${name}</option>`).join('')}
     </select></label>
-    <div class="row g-3 my-1">${colors}</div>
+    <div class="row g-3 my-1">${colorFields({accent:'Akzentfarbe',paper:'Bühnenhintergrund'},style)}</div>
     <label class="mt-3"><input type="checkbox" class="form-check-input" id="paired" ${longEdition(active())?'disabled':''} ${style.columns?'checked':''}> Kompakt · Kurze Textbausteine paarweise nebeneinander</label>
     <p class="form-text">Lange Texte und Bausteine mit Unterschriftszeile bleiben über die volle Breite.</p>`
 }
@@ -162,6 +178,7 @@ function bindDesign(style){
     delete style.titleWeight
     delete style.bodyWeight
     for(const key of Object.keys(sizeControls))delete style[key]
+    for(const key of Object.keys(textColors))delete style[key]
     Object.assign(style,result)
     refresh()
   })
@@ -185,13 +202,25 @@ function bindDesign(style){
     syncSizes()
     changed()
   }
+  function resetColors(){
+    for(const key of Object.keys(textColors))delete style[key]
+  }
+  $('#resetColors').onclick=()=>{resetColors();refresh()}
   for(const button of document.querySelectorAll('[data-style]')){
     button.querySelector('.style-dot').style.backgroundColor=riderStyles[button.dataset.style].accent
     button.onclick=()=>{
       const {name,...preset}=riderStyles[button.dataset.style]
       if(style.logo && style.header==='classic' && preset.header!=='classic')style.showName=false
+      resetColors()
       Object.assign(style,preset)
       refresh()
+    }
+  }
+  function syncInheritedColors(){
+    for(const [key,value] of Object.entries(typeColors(active()))){
+      if(style[key])continue
+      $('[data-swatch="'+key+'"]').value=value
+      $('#hex-'+key).value=value.toUpperCase()
     }
   }
   for(const swatch of document.querySelectorAll('[data-swatch]')){
@@ -199,6 +228,7 @@ function bindDesign(style){
     const code=$('#hex-'+key)
     swatch.oninput=()=>{
       style[key]=swatch.value
+      if(key==='accent')syncInheritedColors()
       code.value=swatch.value.toUpperCase()
       changed()
     }
@@ -206,12 +236,13 @@ function bindDesign(style){
       code.classList.toggle('is-invalid',!code.validity.valid)
       if(code.validity.valid){
         style[key]=swatch.value=code.value.toLowerCase()
+        if(key==='accent')syncInheritedColors()
         changed()
       }
     }
-    code.onblur=()=>{code.value=style[key].toUpperCase();code.classList.remove('is-invalid')}
+    code.onblur=()=>{code.value=swatch.value.toUpperCase();code.classList.remove('is-invalid')}
   }
-  $('#headerStyle').onchange=e=>{style.header=e.target.value;syncSizes();changed()}
+  $('#headerStyle').onchange=e=>{style.header=e.target.value;syncInheritedColors();syncSizes();changed()}
   $('#paired').onchange=e=>{style.columns=e.target.checked;changed()}
   if(style.logo){
     $('#clearLogo').onclick=()=>{style.logo='';style.showName=true;refresh()}
