@@ -16,12 +16,85 @@ function blocks(project){
 }
 const chosenTexts=new Set()
 const categories=[...new Set(library.map(item=>item.category))]
+// Older riders stored all blocks in a section as one string.
+function textParts(value){
+  if(Array.isArray(value))return value
+  if(!value.includes('\n\n'))return [value]
+  const known=library.map(item=>item.content).filter(text=>text.includes('\n\n')).sort((a,b)=>b.length-a.length)
+  const parts=[]
+  let start=0
+  while(start<=value.length){
+    const match=known.find(text=>value.startsWith(text,start) &&
+      (start+text.length===value.length || value.startsWith('\n\n',start+text.length)))
+    const end=match?start+match.length:value.indexOf('\n\n',start)
+    if(end<0){parts.push(value.slice(start));break}
+    parts.push(value.slice(start,end))
+    start=end+2
+  }
+  return parts
+}
+function partEditor(value,row){
+  const parts=textParts(value)
+  return `<div data-parts="${row}">${parts.map((text,i)=>`
+    <div class="d-flex align-items-start gap-1 mt-2" data-part>
+      ${parts.length>1?`<button type="button" class="btn tile-grip text-body-secondary" data-move-part title="Ziehen oder mit Pfeiltasten verschieben" aria-label="Baustein ${i+1} verschieben"><i class="bi bi-grip-vertical"></i></button>`:''}
+      <textarea class="form-control" rows="3" aria-label="Baustein ${i+1}" data-row="${row}" data-index="2" data-piece="${i}">${escapeText(text)}</textarea>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-remove-part="${i}" aria-label="Baustein ${i+1} entfernen" title="Baustein entfernen"><i class="bi bi-trash"></i></button>
+    </div>`).join('')}</div>`
+}
+function bindPartOrder(list){
+  const row=active()[4][list.dataset.parts]
+  let drag
+  function move(from,to){
+    if(from===to || to<0 || to>=list.children.length)return
+    const parts=textParts(row[2])
+    parts.splice(to,0,parts.splice(from,1)[0])
+    row[2]=parts
+    refresh()
+    const next=$('[data-parts="'+list.dataset.parts+'"]').children[to]
+    next.querySelector('[data-move-part]').focus({preventScroll:true})
+    next.scrollIntoView({block:'nearest'})
+  }
+  list.onkeydown=e=>{
+    if(!e.target.matches('[data-move-part]') || !['ArrowUp','ArrowDown'].includes(e.key))return
+    e.preventDefault()
+    const from=[...list.children].indexOf(e.target.closest('[data-part]'))
+    move(from,from+(e.key==='ArrowUp'?-1:1))
+  }
+  list.onpointerdown=e=>{
+    if(drag || e.button!==0 || !e.target.closest('[data-move-part]'))return
+    e.preventDefault()
+    const item=e.target.closest('[data-part]')
+    drag={item,id:e.pointerId,from:[...list.children].indexOf(item)}
+    list.setPointerCapture(e.pointerId)
+    item.classList.add('sorting')
+  }
+  list.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return
+    const item=drag.item
+    const target=[...list.children].find(other=>{
+      const rect=other.getBoundingClientRect()
+      return other!==item && e.clientY<(rect.top+rect.bottom)/2
+    })
+    if(target && item.nextElementSibling!==target)target.before(item)
+    else if(!target && item.nextElementSibling)list.append(item)
+  }
+  list.onpointerup=list.onpointercancel=list.onlostpointercapture=e=>{
+    if(drag?.id!==e.pointerId)return
+    const {item,from}=drag
+    drag=null
+    item.classList.remove('sorting')
+    const to=[...list.children].indexOf(item)
+    if(e.type==='pointerup')move(from,to)
+    else if(from!==to)list.insertBefore(item,list.children[from+(to<from?1:0)]||null)
+  }
+}
 function blockEditor(rows){
   const indices=rows.map((_,i)=>i).filter(i=>visibleBlock(rows[i]))
   const copies=[]
   projects.forEach((project,n)=>{
     blocks(project).forEach(([kind,label,text],i)=>{
-      if(kind==='text' && text.trim())copies.push(`<option value="${n}:${i}">${escapeText(title(n)+' · '+label)}</option>`)
+      if(kind==='text' && blockText(text).trim())copies.push(`<option value="${n}:${i}">${escapeText(title(n)+' · '+label)}</option>`)
     })
   })
   return `<div class="bg-body-tertiary rounded p-3 mb-3">
@@ -58,9 +131,9 @@ function blockEditor(rows){
       <input class="form-control fw-semibold" aria-label="Überschrift" data-index="1" data-row="${i}" value="${escapeText(label)}">
       <button class="btn btn-sm btn-outline-secondary" data-up="${i}" data-swap="${indices[n-1]}" aria-label="Nach oben" ${n?'':'disabled'}><i class="bi bi-arrow-up"></i></button>
       <button class="btn btn-sm btn-outline-secondary" data-down="${i}" data-swap="${indices[n+1]}" aria-label="Nach unten" ${n===indices.length-1?'disabled':''}><i class="bi bi-arrow-down"></i></button>
-      ${kind==='text'?`<button class="btn btn-sm btn-outline-danger" data-delete="${i}" aria-label="Entfernen"><i class="bi bi-trash-fill"></i></button>`:`<button class="btn btn-sm btn-outline-primary" data-edit="${kind}" aria-label="Bearbeiten"><i class="bi bi-pencil-fill"></i></button>`}
+      ${kind==='text'?`<button class="btn btn-sm btn-outline-danger" data-delete="${i}" title="Ganzen Abschnitt entfernen" aria-label="Ganzen Abschnitt entfernen"><i class="bi bi-trash-fill"></i></button>`:`<button class="btn btn-sm btn-outline-primary" data-edit="${kind}" aria-label="Bearbeiten"><i class="bi bi-pencil-fill"></i></button>`}
       </div>
-      ${kind==='text'?`<textarea class="form-control mt-2" rows="3" aria-label="Inhalt" data-index="2" data-row="${i}">${escapeText(text)}</textarea>`:''}
+      ${kind==='text'?partEditor(text,i):''}
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
     </div>`}).join('')
 }
@@ -79,14 +152,17 @@ function insertSelectedTexts(rows){
     const index=sections.get(category)
     first??=index
     const row=rows[index]
-    row[2]=row[2].trim()?row[2]+'\n\n'+content:content
+    const parts=textParts(row[2])
+    if(parts.length===1 && !parts[0].trim())parts.length=0
+    parts.push(content)
+    row[2]=parts
   }
   chosenTexts.clear()
   return first
 }
 function copiedBlock(){
   const [n,i]=$('#copyText').value.split(':')
-  return [...blocks(projects[n])[i]]
+  return structuredClone(blocks(projects[n])[i])
 }
 function bindChoices(){
   const choices=$('#blockChoices'),category=$('#blockCategory'),search=$('#blockSearch')
@@ -121,7 +197,7 @@ function bindChoices(){
     updateSelection()
   }
   if($('#copyText')){
-    $('#copyText').onchange=()=>{$('#snippet').textContent=copiedBlock()[2]}
+    $('#copyText').onchange=()=>{$('#snippet').textContent=blockText(copiedBlock()[2])}
     $('#copyText').onchange()
   }
   filter()
@@ -215,14 +291,22 @@ function render(pasted){
   }
   if(tab===1)setupStage(data,pasted)
   if(tab===5)bindDesign(data)
-  if(tab===4)bindChoices()
+  if(tab===4){
+    bindChoices()
+    document.querySelectorAll('[data-parts]').forEach(bindPartOrder)
+  }
 }
 function refresh(pasted){save(); render(pasted)}
 $('#editor').oninput = ({target:t})=>{
   const {index,row} = t.dataset
   if(index===undefined)return
   const data = active()[tab]
-  ;(row===''?data:data[row])[index] = t.type==='checkbox'?(t.checked?'1':''):t.value
+  const target=row===''?data:data[row]
+  if(t.dataset.piece!==undefined){
+    const parts=textParts(target[index])
+    parts[t.dataset.piece]=t.value
+    target[index]=parts
+  }else target[index]=t.type==='checkbox'?(t.checked?'1':''):t.value
   if(tab===0) updateHeading()
   preview()
   save()
@@ -242,7 +326,19 @@ $('#editor').onclick = ({target})=>{
     $('#editor textarea[data-row="'+first+'"]').focus()
     return
   }
-  if('delete' in d) return confirmDelete(data[d.delete][1],()=>{data.splice(d.delete,1);refresh()})
+  if('removePart' in d){
+    const index=Number(button.closest('[data-parts]').dataset.parts)
+    const parts=textParts(data[index][2])
+    const piece=Number(d.removePart)
+    const message=parts.length===1?'Der letzte Baustein und die Überschrift werden aus diesem Rider entfernt.':parts[piece].slice(0,200)
+    return confirmDelete(message,()=>{
+      parts.splice(piece,1)
+      if(parts.length)data[index][2]=parts
+      else data.splice(index,1)
+      refresh()
+    },'Baustein entfernen?','Entfernen')
+  }
+  if('delete' in d) return confirmDelete(data[d.delete][1],()=>{data.splice(d.delete,1);refresh()},'Ganzen Abschnitt entfernen?','Entfernen')
   if('swap' in d){
     const i=d.up??d.down
     const j=d.swap

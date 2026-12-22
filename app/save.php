@@ -67,6 +67,11 @@ function validBlocks(mixed $rows): bool {
     if(!is_array($rows) || !array_is_list($rows)) return false;
     $required=['1','2','3'];
     foreach($rows as $block){
+        if(($block[0]??null)==='text' && is_array($block[2]??null)){
+            $parts=$block[2];
+            if(!$parts || !validFields($parts,count($parts))) return false;
+            $block[2]='';
+        }
         if(!validFields($block,4) || !in_array($block[3],['','1'],true)) return false;
         if($block[0]==='text') continue;
         $index=array_search($block[0],$required,true);

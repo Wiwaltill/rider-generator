@@ -281,8 +281,13 @@ function longEdition(project){return project[0][6]==='long'}
 function visibleBlock([kind]){
   return kind==='1' || kind==='text'
 }
+function blockText(value){
+  return Array.isArray(value)?value.join('\n\n'):value
+}
 function sectionGroups(project){
-  const visible=project[4].filter(visibleBlock).filter(([kind,,text])=>kind==='text'?text.trim():project[Number(kind)].length)
+  const visible=project[4].filter(visibleBlock)
+    .map(([kind,label,text,page])=>[kind,label,blockText(text),page])
+    .filter(([kind,,text])=>kind==='text'?text.trim():project[Number(kind)].length)
   if(longEdition(project)){
     const ordered=visible.filter(row=>row[0]==='text').concat(visible.filter(row=>row[0]==='1'))
     return ordered.map(([kind,label,text,page],i)=>[[kind,label,text,i===0 || kind==='1'?'1':page]])
