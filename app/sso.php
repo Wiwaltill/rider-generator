@@ -7,6 +7,17 @@ $config=$db->query('SELECT * FROM portal_config WHERE id=1')->fetch(PDO::FETCH_A
 $enabled=!empty($config['enabled']);
 $base='https://'.($_SERVER['HTTP_HOST']??'').rtrim(dirname($_SERVER['SCRIPT_NAME']),'/');
 $callback=$base.'/portal-login';
+function serviceIcon(string $name): string {
+    return [
+        'vcard'=>'person-vcard-fill','vcard-cms'=>'person-vcard-fill','vcards'=>'person-vcard-fill',
+        'globe'=>'globe','website'=>'globe','production-cloud'=>'cloud-fill',
+        'bolt'=>'lightning-charge-fill','cloud'=>'cloud-fill','users'=>'people-fill',
+        'calendar'=>'calendar3-fill','folder'=>'folder-fill','film'=>'film','music'=>'music-note-beamed',
+        'lightbulb'=>'lightbulb-fill','microphone'=>'mic-fill','plug'=>'plug-fill','server'=>'server',
+        'toolbox'=>'tools','tv'=>'tv-fill','school'=>'building-fill',
+        'exclamation-triangle'=>'exclamation-triangle-fill','box'=>'box-seam-fill','link'=>'link-45deg',
+    ][$name]??'globe';
+}
 function portalClient(array $config): Portal {
     return new Portal($config['issuer'],$config['client'],$config['secret']);
 }

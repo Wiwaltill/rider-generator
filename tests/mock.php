@@ -23,7 +23,14 @@ function mockPortal(string $url,array $headers,?string $post): array {
         ]],
         'v1/avatar'=>$base+['sub'=>'007','avatar'=>null],
         'v1/exchange'=>['iss'=>$issuer,'sub'=>'007','name'=>'Anna Test','username'=>'anna','services_expires'=>$expires,'services_ticket'=>$expires.'.'.str_repeat('e',64)],
-        'v1/services'=>$base+['services'=>[['url'=>'https://cloud.example.org','name'=>'Cloud','icon'=>'cloud']]],
+        'v1/services'=>$base+['services'=>[
+            ['url'=>'https://cloud.example.org','name'=>'Production Cloud','icon'=>'cloud'],
+            ['url'=>'https://power.example.org','name'=>'Stromplaner','icon'=>'plug'],
+            ['url'=>'https://labels.example.org','name'=>'Tourlabel Creator','icon'=>'box'],
+            ['url'=>'https://cards.example.org','name'=>'vCards','icon'=>'website'],
+            ['url'=>'https://other.example.org','name'=>'Weiterer Dienst','icon'=>'unknown'],
+            ['url'=>'https://docs.example.org','name'=>'Cheatsheets und ausführliche Anleitungen','icon'=>'folder']
+        ]],
     };
     return [200,json_encode($reply)];
 }

@@ -200,3 +200,10 @@ label > .form-control, label > .form-select { margin-top: .3rem; }
     [data-color-field] > .d-flex { flex-wrap:wrap }
     .brand-picker { flex-basis:100% }
 }
+.navbar .portal-services-list {
+    width: min(22rem, calc(100vw - 2rem));
+    max-height: min(32rem, 65dvh);
+    overflow-y: auto;
+}
+.portal-services-list .dropdown-item { gap: .45rem; white-space: normal; overflow-wrap: anywhere; }
+.portal-services-list .dropdown-item > i { flex: none; width: 1.2em; text-align: center; }

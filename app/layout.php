@@ -30,12 +30,21 @@
                 <?php endif ?>
                 <?php if(!$local): ?>
                     <div class="dropdown">
-                        <button class="nav-link dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-grid"></i> Dienste</button>
-                        <div class="dropdown-menu dropdown-menu-end">
+                        <button type="button" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-controls="services">
+                            <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> Dienste
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end portal-services-list" id="services" aria-label="Freigegebene Dienste">
+                            <li><a class="dropdown-item" href="<?= h($config['issuer']) ?>" target="_blank" rel="noopener noreferrer">
+                                <i class="bi bi-house-door" aria-hidden="true"></i> Produktionsportal
+                            </a></li>
+                            <?php if($_SESSION['services']): ?><li><hr class="dropdown-divider"></li><?php endif ?>
                             <?php foreach($_SESSION['services'] as $link): ?>
-                            <a class="dropdown-item" href="<?= h($link['url']) ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-<?= h($link['icon']) ?>"></i> <?= h($link['name']) ?></a>
+                                <li><a class="dropdown-item" href="<?= h($link['url']) ?>" target="_blank" rel="noopener noreferrer">
+                                    <i class="bi bi-<?= serviceIcon($link['icon']) ?>" aria-hidden="true"></i>
+                                    <span dir="auto"><?= h($link['name']) ?></span>
+                                </a></li>
                             <?php endforeach ?>
-                        </div>
+                        </ul>
                     </div>
                 <?php endif ?>
                 <div class="dropdown">
