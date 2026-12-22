@@ -70,10 +70,11 @@ function hitArea(item,floor){
   const {x,y}=symbolBounds(item,floor)
   return `<rect class="handle" x="-${x}" y="-${y}" width="${2*x}" height="${2*y}" rx="7" fill="transparent"/>`
 }
-function resizeFrame(x,y){
+function resizeFrame(x,y,angle=0){
+  const swap=Math.abs(Math.sin(angle*Math.PI/180))>.7071
   const corners=[[-1,-1],[1,-1],[-1,1],[1,1]]
   return `<rect class="handle" x="${-x}" y="${-y}" width="${2*x}" height="${2*y}" rx="7" fill="transparent"/>`+
-    corners.map(([dx,dy])=>`<circle data-resize="${dx},${dy}" class="${dx===dy?'nwse':'nesw'}" cx="${dx*x}" cy="${dy*y}" r="8"/>`).join('')
+    corners.map(([dx,dy])=>`<circle data-resize="${dx},${dy}" class="${(dx===dy)!==swap?'nwse':'nesw'}" cx="${dx*x}" cy="${dy*y}" r="8"/>`).join('')
 }
 function symbolTransform(item){
   const angle=item.angle??0
@@ -210,7 +211,7 @@ function stageEditor(items,size){
         ${[['widthCm','Breite'],['depthCm','Tiefe'],['heightCm','Höhe']].map(([key,title])=>
           `<label class="col-sm-4">${title} (cm)<input type="number" class="form-control" data-dimension="${key}" min="1" max="9999" step="1" required></label>`).join('')}
       </div>
-      <div class="form-text">${size?'Breite und Tiefe bestimmen die Größe im Bühnenmaßstab.':'Die Eckgriffe ändern nur die Darstellung im Plan. Die Maße bleiben gleich.'}</div>
+      <div class="form-text">${size?'Ziehe an einer Ecke, um Breite und Tiefe zu ändern. Die Höhe bleibt gleich.':'Die Eckgriffe ändern nur die Darstellung im Plan. Die Maße bleiben gleich.'}</div>
     </fieldset>
     <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
       <output class="small text-body-secondary me-auto" id="selectionInfo"></output>
@@ -324,9 +325,13 @@ function setupStage(items,pasted){
     if(measured && item)$('#selectionInfo').textContent=riserMeasures(item)+' · '+(item.angle??0)+'°'
     if(!selection.size)return
     const box=bounds()
-    frame.setAttribute('transform',`translate(${box.x} ${box.y})`)
-    frame.innerHTML=resizeFrame(box.w,box.h)
-    if(measured)frame.querySelectorAll('[data-resize]').forEach(handle=>handle.remove())
+    const center=`translate(${box.x} ${box.y})`
+    const singleRiser=measured && item
+    const angle=singleRiser?item.angle??0:0
+    const {w,h}=singleRiser?symbolBounds(item,floor):box
+    frame.setAttribute('transform',angle?center+' rotate('+angle+')':center)
+    frame.innerHTML=resizeFrame(w,h,angle)
+    if(measured && !item)frame.querySelectorAll('[data-resize]').forEach(handle=>handle.remove())
     let x=0,y=-box.h-38
     if(box.y+y<18){
       if(box.w+56>Math.max(box.x,1000-box.x) && box.y+box.h+64<=520)y=box.h+64
@@ -338,7 +343,7 @@ function setupStage(items,pasted){
     }
     if(pointer){x=pointer.x-box.x;y=pointer.y-box.y}
     const edge=Math.max(1,Math.abs(x)/box.w,Math.abs(y)/box.h)
-    turn.setAttribute('transform',frame.getAttribute('transform'))
+    turn.setAttribute('transform',center)
     const line=turn.querySelector('line')
     line.setAttribute('x1',x/edge)
     line.setAttribute('y1',y/edge)
@@ -566,8 +571,47 @@ function setupStage(items,pasted){
   function stageChanged(before){
     return before.indices.some(i=>{
       const a=before.items[i],b=items[i]
-      return a.x!==b.x || a.y!==b.y || (a.angle??0)!==(b.angle??0) || (a.sizePercent??100)!==(b.sizePercent??100)
+      return a.x!==b.x || a.y!==b.y || a.widthCm!==b.widthCm || a.depthCm!==b.depthCm || (a.angle??0)!==(b.angle??0) || (a.sizePercent??100)!==(b.sizePercent??100)
     })
+  }
+  function resizeRiser(dx,dy){
+    const [start]=drag.original
+    const [sx,sy]=drag.corner
+    const rad=(start.angle??0)*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad)
+    // Project the pointer onto the two edges, in centimetres from the fixed corner.
+    const u=floor.unit
+    let width=clamp(start.widthCm+Math.round(sx*(dx*c+dy*s)/u),1,9999)
+    let depth=clamp(start.depthCm+Math.round(sy*(dy*c-dx*s)/u),1,9999)
+    const ax=start.x-u*(sx*c*start.widthCm-sy*s*start.depthCm)/2
+    const ay=start.y-u*(sx*s*start.widthCm+sy*c*start.depthCm)/2
+    // Each stage edge constrains the sum of the outward projections of both sides.
+    // Always permit shrinking, including when a previously entered size is too large.
+    function constrain(a,b,space){
+      a=Math.max(0,a)
+      b=Math.max(0,b)
+      const baseW=Math.min(width,start.widthCm),baseD=Math.min(depth,start.depthCm)
+      const growth=a*(width-baseW)+b*(depth-baseD)
+      if(!growth)return
+      const factor=clamp((space/u-a*baseW-b*baseD)/growth,0,1)
+      if(a)width=baseW+Math.floor((width-baseW)*factor+1e-8)
+      if(b)depth=baseD+Math.floor((depth-baseD)*factor+1e-8)
+    }
+    constrain(-sx*c,sy*s,ax-floor.left)
+    constrain(sx*c,-sy*s,floor.left+floor.width-ax)
+    constrain(-sx*s,-sy*c,ay-floor.top)
+    constrain(sx*s,sy*c,floor.top+floor.height-ay)
+    const item=items[selected]
+    if(item.widthCm===width && item.depthCm===depth)return
+    item.widthCm=width
+    item.depthCm=depth
+    item.x=Math.round(ax+u*(sx*c*width-sy*s*depth)/2)
+    item.y=Math.round(ay+u*(sx*s*width+sy*c*depth)/2)
+    fitItem(item,floor)
+    for(const input of dimensions.elements)input.value=item[input.dataset.dimension]
+    paint(selected)
+    drawSelection()
+    preview()
+    save()
   }
   function snapshot(){
     return {box:bounds(),original:[...selection].map(i=>({...items[i],i}))}
@@ -691,6 +735,7 @@ function setupStage(items,pasted){
       const degrees=e.shiftKey?Math.round((base+delta)/15)*15-base:Math.round(delta)
       transform(drag,0,0,degrees,1,p)
     }else if(drag.corner){
+      if(floor && items[selected]?.type==='riser')return resizeRiser(dx,dy)
       const [sx,sy]=drag.corner
       const ratio=1+(dx*sx*box.w+dy*sy*box.h)/(box.w**2+box.h**2)
       const scales=drag.original.map(symbolSize)
