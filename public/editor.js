@@ -37,7 +37,7 @@ function partEditor(value,row){
   const parts=textParts(value)
   return `<div data-parts="${row}">${parts.map((text,i)=>`
     <div class="d-flex align-items-start gap-1 mt-2" data-part>
-      ${parts.length>1?`<button type="button" class="btn tile-grip text-body-secondary" data-move-part title="Ziehen oder mit Pfeiltasten verschieben" aria-label="Baustein ${i+1} verschieben"><i class="bi bi-grip-vertical"></i></button>`:''}
+      <button type="button" class="btn tile-grip text-body-secondary" data-move-part title="In eine andere Kategorie ziehen oder mit den Pfeiltasten verschieben" aria-label="Baustein ${i+1} verschieben"><i class="bi bi-grip-vertical"></i></button>
       <textarea class="form-control" rows="3" aria-label="Baustein ${i+1}" data-row="${row}" data-index="2" data-piece="${i}">${escapeText(text)}</textarea>
       <button type="button" class="btn btn-sm btn-outline-danger" data-remove-part="${i}" aria-label="Baustein ${i+1} entfernen" title="Baustein entfernen"><i class="bi bi-trash"></i></button>
     </div>`).join('')}</div>`
@@ -49,20 +49,32 @@ function bindBlockOrder(list){
   const rows=active()[4]
   const indices=sections?rows.map((_,i)=>i).filter(i=>visibleBlock(rows[i])):null
   let drag
-  function move(from,to){
-    if(from===to || to<0 || to>=list.children.length)return
-    const row=rows[list.dataset.parts]
-    const items=sections?indices.map(i=>rows[i]):textParts(row[2])
-    items.splice(to,0,items.splice(from,1)[0])
-    // Keep hidden legacy sections in their original slots.
-    if(sections)indices.forEach((index,i)=>{rows[index]=items[i]})
-    else row[2]=items
+  function move(from,to,destination=list){
+    if(to<0 || (destination===list && (from===to || to>=list.children.length)))return
+    if(sections){
+      const items=indices.map(i=>rows[i])
+      items.splice(to,0,items.splice(from,1)[0])
+      // Keep hidden legacy sections in their original slots.
+      indices.forEach((index,i)=>{rows[index]=items[i]})
+    }else{
+      const source=rows[list.dataset.parts],target=rows[destination.dataset.parts]
+      const parts=textParts(source[2])
+      const [text]=parts.splice(from,1)
+      const result=source===target?parts:textParts(target[2])
+      if(source!==target && result.length===1 && result[0]===''){
+        result.length=0
+        to=0
+      }
+      result.splice(to,0,text)
+      source[2]=parts.length?parts:['']
+      target[2]=result
+    }
     const category=$('#blockCategory').value,search=$('#blockSearch').value
     refresh()
     $('#blockCategory').value=category
     $('#blockSearch').value=search
     $('#blockSearch').oninput()
-    const next=$(sections?'#riderSections':'[data-parts="'+list.dataset.parts+'"]').children[to]
+    const next=$(sections?'#riderSections':'[data-parts="'+destination.dataset.parts+'"]').children[to]
     next.querySelector(handle).focus({preventScroll:true})
     next.scrollIntoView({block:'nearest'})
   }
@@ -70,7 +82,12 @@ function bindBlockOrder(list){
     if(!e.target.matches(handle) || !['ArrowUp','ArrowDown'].includes(e.key))return
     e.preventDefault()
     const from=[...list.children].indexOf(e.target.closest(itemSelector))
-    move(from,from+(e.key==='ArrowUp'?-1:1))
+    const to=from+(e.key==='ArrowUp'?-1:1)
+    if(!sections && (to<0 || to>=list.children.length)){
+      const lists=[...document.querySelectorAll('#riderSections [data-parts]')]
+      const adjacent=lists[lists.indexOf(list)+(to<0?-1:1)]
+      if(adjacent)move(from,to<0?adjacent.children.length:0,adjacent)
+    }else move(from,to)
   }
   list.onpointerdown=e=>{
     if(drag || e.button!==0 || !e.target.closest(handle))return
@@ -82,6 +99,24 @@ function bindBlockOrder(list){
   }
   function position(y){
     const item=drag.item
+    if(!sections){
+      drag.marker?.classList.remove('insert-before','insert-after')
+      const section=document.elementFromPoint(drag.x,y)?.closest('[data-section]')
+      const destination=section?.querySelector('[data-parts]')
+      drag.destination=destination
+      if(!destination)return
+      const children=[...destination.children]
+      const next=children.findIndex(child=>{
+        const rect=child.getBoundingClientRect()
+        return y<(rect.top+rect.bottom)/2
+      })
+      const gap=next<0?children.length:next
+      drag.to=gap-(destination===list && gap>drag.from?1:0)
+      if(destination===list && drag.to===drag.from)return
+      drag.marker=children[gap]||children.at(-1)
+      drag.marker.classList.add(next<0?'insert-after':'insert-before')
+      return
+    }
     const target=[...list.children].find(other=>{
       const rect=other.getBoundingClientRect()
       return other!==item && y<(rect.top+rect.bottom)/2
@@ -102,6 +137,7 @@ function bindBlockOrder(list){
   }
   list.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return
+    drag.x=e.clientX
     drag.y=e.clientY
     position(drag.y)
     cancelAnimationFrame(drag.frame)
@@ -110,9 +146,14 @@ function bindBlockOrder(list){
   list.onpointerup=list.onpointercancel=list.onlostpointercapture=e=>{
     if(drag?.id!==e.pointerId)return
     cancelAnimationFrame(drag.frame)
-    const {item,from}=drag
+    const {item,from,destination,marker,to:dropIndex}=drag
+    marker?.classList.remove('insert-before','insert-after')
     drag=null
     item.classList.remove('sorting')
+    if(!sections){
+      if(e.type==='pointerup' && destination)move(from,dropIndex,destination)
+      return
+    }
     const to=[...list.children].indexOf(item)
     if(e.type==='pointerup')move(from,to)
     else if(from!==to)list.insertBefore(item,list.children[from+(to<from?1:0)]||null)

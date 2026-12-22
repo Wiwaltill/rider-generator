@@ -288,3 +288,6 @@ dialog {width:32rem;max-width:min(32rem,calc(100vw - 2rem));overflow-wrap:anywhe
 .text-tile [data-text]{min-width:0;line-height:1.45;overflow-wrap:anywhere}
 
 [data-section].sorting,[data-part].sorting{background:var(--bs-primary-bg-subtle);outline:2px solid var(--brand);border-radius:.5rem}
+
+[data-part].insert-before{box-shadow:0 -4px 0 var(--brand)}
+[data-part].insert-after{box-shadow:0 4px 0 var(--brand)}
