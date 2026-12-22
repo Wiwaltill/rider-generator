@@ -114,7 +114,7 @@ function pasteOffset(group,items){
 function stageEditor(items){
   const tools=Object.entries(instruments).map(([type,[name,shape]])=>
     `<button class="stage-tool" draggable="true" data-instrument="${type}"><svg viewBox="-55 -40 110 80" aria-hidden="true" fill="white" stroke="#20354b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${name}</button>`).join('')
-  return `<p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein. Kopieren und einfügen mit ⌘C / ⌘V oder Strg+C / Strg+V.</p>
+  return `<p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein. ⌘A wählt alle aus, ⌘D dupliziert die Auswahl. Kopieren und einfügen mit ⌘C / ⌘V. Unter Windows und Linux Strg statt ⌘ verwenden.</p>
     <div class="instrument-bar mb-3">${tools}</div>
     <div id="board">${stageSvg(items,true)}</div><div class="audience mb-3">PUBLIKUM</div>
     <div class="row g-2 align-items-end">
@@ -260,6 +260,20 @@ function setupStage(items,pasted){
   if(pasted)focusSelection()
   $('#groupStage').onclick=()=>changeGroup(false)
   $('#ungroupStage').onclick=()=>changeGroup(true)
+  function duplicate(source){
+    const {x,y}=pasteOffset(source,items)
+    remember()
+    const copies=new Map()
+    const indices=source.map(item=>{
+      const copy={...item,x:item.x+x,y:item.y+y}
+      if(item.groupId){
+        if(!copies.has(item.groupId))copies.set(item.groupId,crypto.randomUUID())
+        copy.groupId=copies.get(item.groupId)
+      }
+      return items.push(copy)-1
+    })
+    refresh(indices)
+  }
   stageKeys=new AbortController()
   document.addEventListener('keydown',e=>{
     if(drag || e.defaultPrevented || e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey)return
@@ -280,6 +294,13 @@ function setupStage(items,pasted){
       return
     }
     if(e.shiftKey)return
+    if(key==='a' || key==='d'){
+      e.preventDefault()
+      if(e.repeat)return
+      if(key==='a')$('#selectAll').click()
+      else if(selection.size)duplicate(items.filter((_,i)=>selection.has(i)))
+      return
+    }
     if(key==='c' && selection.size && window.getSelection().isCollapsed){
       e.preventDefault()
       if(e.repeat)return
@@ -288,18 +309,7 @@ function setupStage(items,pasted){
     }else if(key==='v' && stageClipboard.length){
       e.preventDefault()
       if(e.repeat)return
-      const {x,y}=pasteOffset(stageClipboard,items)
-      remember()
-      const copies=new Map()
-      const indices=stageClipboard.map(item=>{
-        const copy={...item,x:item.x+x,y:item.y+y}
-        if(item.groupId){
-          if(!copies.has(item.groupId))copies.set(item.groupId,crypto.randomUUID())
-          copy.groupId=copies.get(item.groupId)
-        }
-        return items.push(copy)-1
-      })
-      refresh(indices)
+      duplicate(stageClipboard)
     }
   },{signal:stageKeys.signal})
   $('#selectAll').disabled=!items.length
