@@ -14,7 +14,6 @@ function blocks(project){
   }
   return project[4]
 }
-const chosenTexts=new Set()
 const categories=[...new Set(library.map(item=>item.category))]
 // Older riders stored all blocks in a section as one string.
 function textParts(value){
@@ -36,9 +35,13 @@ function textParts(value){
 function partEditor(value,row){
   const parts=textParts(value)
   return `<div data-parts="${row}">${parts.map((text,i)=>`
-    <div class="d-flex align-items-start gap-1 mt-2" data-part>
+    <div class="text-tile d-flex align-items-center gap-1 p-2 mt-2" data-part>
       <button type="button" class="btn tile-grip text-body-secondary" data-move-part title="In eine andere Kategorie ziehen oder mit den Pfeiltasten verschieben" aria-label="Baustein ${i+1} verschieben"><i class="bi bi-grip-vertical"></i></button>
-      <textarea class="form-control" rows="3" aria-label="Baustein ${i+1}" data-row="${row}" data-index="2" data-piece="${i}">${escapeText(text)}</textarea>
+      <div class="flex-grow-1 text-break">
+        <div class="template-content" data-part-text ${text?'':'hidden'}>${escapeText(text)}</div>
+        <textarea ${text?'hidden':''} class="form-control" rows="3" aria-label="Baustein ${i+1}" data-row="${row}" data-index="2" data-piece="${i}">${escapeText(text)}</textarea>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-edit-part aria-label="Baustein ${i+1} bearbeiten" aria-pressed="${!text}" title="Text im Rider bearbeiten"><i class="bi ${text?'bi-pencil':'bi-check-lg'}"></i></button>
       <button type="button" class="btn btn-sm btn-outline-danger" data-remove-part="${i}" aria-label="Baustein ${i+1} entfernen" title="Baustein entfernen"><i class="bi bi-trash"></i></button>
     </div>`).join('')}</div>`
 }
@@ -160,7 +163,6 @@ function bindBlockOrder(list){
   }
 }
 function blockEditor(rows){
-  const indices=rows.map((_,i)=>i).filter(i=>visibleBlock(rows[i]))
   const copies=[]
   projects.forEach((project,n)=>{
     blocks(project).forEach(([kind,label,text],i)=>{
@@ -174,27 +176,26 @@ function blockEditor(rows){
       ${categories.map(category=>`<option>${escapeText(category)}</option>`).join('')}</select></div>
       <div class="col-sm-7"><input class="form-control" type="search" id="blockSearch" placeholder="Überschrift oder Inhalt suchen" aria-label="Bausteine suchen"></div>
     </div>
-    <div id="blockChoices" class="list-group overflow-auto">
-      ${library.map((item,i)=>`<div class="list-group-item p-2" data-choice="${i}">
-        <label class="d-flex align-items-start gap-2">
-          <input type="checkbox" class="form-check-input flex-shrink-0" ${chosenTexts.has(i)?'checked':''}>
-          <span class="text-break"><strong>${escapeText(item.title)}</strong> ${item.title===item.category?'':'<small class="text-body-secondary">'+escapeText(item.category)+'</small>'}</span>
-        </label>
-        <details class="small ms-4 text-break"><summary class="text-body-secondary">${escapeText(item.content.slice(0,82))}${item.content.length>82?'…':''}</summary>
-          <div class="template-content">${escapeText(item.content)}</div></details>
-      </div>`).join('')}
+    <div id="blockChoices" class="overflow-auto">
+      ${library.map((item,i)=>`<button type="button" class="text-tile w-100 text-start text-body d-flex align-items-center gap-2 p-2" data-choice="${i}">
+        <i class="tile-icon bi bi-file-text-fill" aria-hidden="true"></i>
+        <span class="text-break flex-grow-1"><strong>${escapeText(item.category)}</strong>
+          <span class="d-block small template-content" data-choice-text>${escapeText(item.content)}</span></span>
+        <i class="bi bi-plus-lg text-primary" aria-hidden="true"></i><span class="visually-hidden">Zum Rider hinzufügen</span>
+      </button>`).join('')}
       <p class="small mb-0" id="noChoices" hidden>Keine passenden Bausteine gefunden.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2 mt-3">
-      <button class="btn btn-primary" data-insert disabled>Auswahl einfügen</button>
-      <button class="btn btn-outline-secondary" data-clear hidden>Auswahl aufheben</button>
-      <button class="btn btn-outline-secondary" data-empty>Freitext</button>
+    <div class="d-flex align-items-center flex-wrap gap-2 mt-3">
+      <button class="btn btn-outline-secondary" data-empty>Freitext</button><small role="status" id="blockStatus"></small>
     </div>
     ${copies.length?`<details class="mt-3"><summary>Aus Ridern übernehmen</summary>
       <select class="form-select my-2" id="copyText" aria-label="Text aus einem Rider">${copies.join('')}</select>
       <p id="snippet" class="small text-break"></p><button class="btn btn-outline-primary" data-copy-text>Text einfügen</button></details>`:''}
-    </div><div id="riderSections">`+
-    indices.map(i=>{
+    </div><div id="riderSections">${sectionCards(rows)}</div>`
+}
+function sectionCards(rows){
+  const indices=rows.map((_,i)=>i).filter(i=>visibleBlock(rows[i]))
+  return indices.map(i=>{
       const [kind,label,text,page]=rows[i]
       return `<div class="border rounded p-2 mb-2" data-section>
       <div class="d-flex align-items-center gap-1">
@@ -204,30 +205,30 @@ function blockEditor(rows){
       </div>
       ${kind==='text'?partEditor(text,i):''}
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
-    </div>`}).join('')+'</div>'
+    </div>`}).join('')
 }
-function insertSelectedTexts(rows){
-  const sections=new Map()
-  for(const [index,[kind,label]] of rows.entries()){
-    if(kind==='text' && !sections.has(label))sections.set(label,index)
-  }
-  let first
-  for(const i of chosenTexts){
-    const {category,content}=library[i]
-    if(!sections.has(category)){
-      sections.set(category,rows.length)
-      rows.push(['text',category,'',''])
-    }
-    const index=sections.get(category)
-    first??=index
-    const row=rows[index]
+function insertLibraryText(rows,button){
+  const {category,content}=library[button.dataset.choice]
+  const row=rows.find(([kind,label])=>kind==='text' && label===category)
+  if(row){
     const parts=textParts(row[2])
     if(parts.length===1 && !parts[0].trim())parts.length=0
     parts.push(content)
     row[2]=parts
+  }else rows.push(['text',category,[content],''])
+  save()
+  preview()
+  $('#riderSections').innerHTML=sectionCards(rows)
+  bindSectionCards()
+  $('#blockStatus').textContent=category+' · '+(row?row[2].length:1)+' im Rider'
+  const icon=button.querySelector('.bi-plus-lg')
+  if(icon){
+    icon.classList.replace('bi-plus-lg','bi-check-lg')
+    setTimeout(()=>icon.classList.replace('bi-check-lg','bi-plus-lg'),1000)
   }
-  chosenTexts.clear()
-  return first
+}
+function bindSectionCards(){
+  document.querySelectorAll('#riderSections,[data-parts]').forEach(bindBlockOrder)
 }
 function copiedBlock(){
   const [n,i]=$('#copyText').value.split(':')
@@ -235,12 +236,6 @@ function copiedBlock(){
 }
 function bindChoices(){
   const choices=$('#blockChoices'),category=$('#blockCategory'),search=$('#blockSearch')
-  function updateSelection(){
-    const count=chosenTexts.size
-    $('[data-insert]').disabled=!count
-    $('[data-insert]').textContent=count?count+(count===1?' Baustein':' Bausteine')+' einfügen':'Auswahl einfügen'
-    $('[data-clear]').hidden=!count
-  }
   function filter(){
     const term=search.value.trim().toLocaleLowerCase('de')
     let matches=0
@@ -254,23 +249,11 @@ function bindChoices(){
     choices.scrollTop=0
   }
   category.onchange=search.oninput=filter
-  choices.onchange=({target})=>{
-    const i=Number(target.closest('[data-choice]').dataset.choice)
-    if(target.checked)chosenTexts.add(i)
-    else chosenTexts.delete(i)
-    updateSelection()
-  }
-  $('[data-clear]').onclick=()=>{
-    chosenTexts.clear()
-    for(const input of choices.querySelectorAll('input'))input.checked=false
-    updateSelection()
-  }
   if($('#copyText')){
     $('#copyText').onchange=()=>{$('#snippet').textContent=blockText(copiedBlock()[2])}
     $('#copyText').onchange()
   }
   filter()
-  updateSelection()
 }
 function preview(){
   const style=riderDesign(active())
@@ -343,7 +326,7 @@ function render(pasted){
     html+='<div class="row gx-3">'+labels.map((label,i)=>{
       const size=i===3 || i===4?'col-sm-6':'col-12'
       return '<div class="'+size+'">'+field(label,i,null,i===3?'date':i===5?'area':'text')+'</div>'
-    }).join('')+'</div>'
+    }).join('')
     if(long)html+=field('Weitere Kontaktperson',8,null,'area')+field('Einleitung auf Seite 2',7,null,'area')
   }
   if(tab===1)html=stageEditor(data)
@@ -362,7 +345,7 @@ function render(pasted){
   if(tab===5)bindDesign(data)
   if(tab===4){
     bindChoices()
-    document.querySelectorAll('#riderSections,[data-parts]').forEach(bindBlockOrder)
+    bindSectionCards()
   }
 }
 function refresh(pasted){save(); render(pasted)}
@@ -388,11 +371,26 @@ $('#editor').onclick = ({target})=>{
   if(!button || tab===1 || tab===5) return
   const data = active()[tab], d = button.dataset
   if('edit' in d){tab=Number(d.edit);render();return}
-  if('insert' in d || 'empty' in d || 'copyText' in d){
-    const first='insert' in d?insertSelectedTexts(data):data.length
-    if(!('insert' in d))data.push('empty' in d?['text','','','']:copiedBlock())
+  if('choice' in d)return insertLibraryText(data,button)
+  if('editPart' in d){
+    const card=button.closest('[data-part]')
+    const input=card.querySelector('textarea'),label=card.querySelector('[data-part-text]')
+    const edit=input.hidden
+    label.textContent=input.value || 'Leerer Baustein'
+    label.hidden=edit
+    input.hidden=!edit
+    button.setAttribute('aria-pressed',String(edit))
+    button.querySelector('i').className=edit?'bi bi-check-lg':'bi bi-pencil'
+    if(edit)input.focus()
+    return
+  }
+  if('empty' in d || 'copyText' in d){
+    const first=data.length
+    data.push('empty' in d?['text','','','']:copiedBlock())
     refresh()
-    $('#editor textarea[data-row="'+first+'"]').focus()
+    const input=$('#editor textarea[data-row="'+first+'"]')
+    if(input.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').focus()
+    else input.focus()
     return
   }
   if('removePart' in d){

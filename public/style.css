@@ -265,8 +265,11 @@ dialog {width:32rem;max-width:min(32rem,calc(100vw - 2rem));overflow-wrap:anywhe
 #accountDialog {width:min(36rem,calc(100vw - 2rem))}
 
 #blockChoices{max-height:min(42vh,24rem)}
-#blockChoices label{cursor:pointer}
-#blockChoices [data-choice]:has(input:checked){background:var(--bs-primary-bg-subtle)}
+#blockChoices [data-choice]:nth-child(4n+2) .tile-icon{background:#ce582e}
+#blockChoices [data-choice]:nth-child(4n+3) .tile-icon{background:#7655cb}
+#blockChoices [data-choice]:nth-child(4n) .tile-icon{background:#187fac}
+[data-part] .flex-grow-1,[data-choice] .flex-grow-1{min-width:0}
+
 
 .text-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.75rem 1.5rem;align-items:start}
 .text-group{min-width:0}
