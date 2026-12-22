@@ -2,6 +2,13 @@
 
 Technical Rider mit frei platzierbaren Instrumenten und wiederverwendbaren Texten erstellen. Der Editor speichert automatisch in SQLite. Vor dem Schließen „Gespeichert“ abwarten.
 
+Unter **Projekt → Rider-Fassung** wählst du den Aufbau für den aktuellen Rider.
+
+- **Kompakt** ist die Voreinstellung. Bühnenplan und Texte folgen der Bausteinreihenfolge. Kurze Texte lassen sich unter PDF-Layout zweispaltig anordnen. Bei mehr Inhalt oder manuellen Seitenumbrüchen folgen weitere Seiten.
+- **Langfassung** bietet eine Einleitung und eine zweite Kontaktperson auf der Titelseite. Das PDF enthält ein verlinktes Inhaltsverzeichnis mit automatisch berechneten Seitenzahlen. Die Texte folgen einspaltig, der Bühnenplan kommt auf eine eigene Seite am Ende.
+
+Beim Wechsel bleiben Einleitung, zweite Kontaktperson, Layout und Bausteine gespeichert. Einleitung und zweite Kontaktperson erscheinen nur in der Langfassung. Bestehende Rider ohne Auswahl öffnen sich in der Kompaktfassung.
+
 **PDF herunterladen** erstellt direkt im Browser eine A4-Datei. jsPDF und die Schriften liegen lokal unter public/jspdf. Der Export benötigt keinen externen Dienst. Texte sind auswählbar. Der Bühnenplan wird als hochauflösende Grafik eingebettet. Die HTML-Vorschau zeigt den Inhalt und markiert manuelle Seitenumbrüche. Automatische Umbrüche und Seitenzahlen erscheinen im PDF.
 
 ## Installation

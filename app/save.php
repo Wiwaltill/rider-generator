@@ -102,7 +102,8 @@ if(!is_string($id) || !preg_match('/^[a-z0-9-]{1,48}$/D',$id) || !in_array($oper
 if($operation!=='delete'){
     $p=$data['project']??null;
     if(!is_array($p) || !array_is_list($p) || !in_array(count($p),[5,6],true)
-        || (count($p)===6 && !validRiderLayout($p[5])) || !validFields($p[0],6)
+        || (count($p)===6 && !validRiderLayout($p[5])) || !(validFields($p[0],6)
+            || (validFields($p[0],9) && in_array($p[0][6],['compact','long'],true)))
         || !validStage($p[1]) || !validBlocks($p[4])) stopRequest(422,'Projekt ungültig');
     foreach([$p[2],$p[3]] as $rows){
         if(!is_array($rows) || !array_is_list($rows)) stopRequest(422,'Liste ungültig');

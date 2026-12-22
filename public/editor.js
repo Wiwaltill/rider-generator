@@ -56,7 +56,8 @@ function selectedBlock(){
 function preview(){
   const style=riderDesign(active())
   const paper=$('article')
-  paper.className='border rounded rider-paper'+(style.header==='classic'?'':' compact')
+  const long=longEdition(active())
+  paper.className='border rounded rider-paper'+(long?' extended':' compact')
   paper.style.setProperty('--logo-height',style.size/1.78+'cqw')
   paper.style.setProperty('--ink',style.ink)
   paper.style.setProperty('--accent',style.accent)
@@ -70,10 +71,14 @@ function preview(){
     if(kind==='1')return '<h3>'+e(label)+'</h3>'+stagePreview(stage,style)
     return '<h3>'+e(label)+'</h3><p>'+e(text)+'</p>'
   }
+  const groups=sectionGroups(active())
+  const [, , , , , , ,intro,other]=active()[0]
   paper.innerHTML=paperHeader(style,name,version)+`
     <p>${[event,venue,date.split('-').reverse().join('.')].filter(Boolean).map(e).join(' · ')}</p>
-    ${contact?'<p>'+e(contact)+'</p>':''}
-    ${sectionGroups(active()).map(group=>{
+    ${long && intro?'<p>'+e(intro)+'</p>':''}
+    <div class="${long && contact && other?'pair':''}">${[contact,long?other:''].filter(Boolean).map(value=>'<p>'+e(value)+'</p>').join('')}</div>
+    ${long && groups.length?'<h3>Inhalt</h3><ol>'+groups.map(([[,label]])=>'<li>'+e(label)+'</li>').join('')+'</ol>':''}
+    ${groups.map(group=>{
       const classes=[group[0][3]?'new-page':'',group.length===2?'pair':''].join(' ')
       return `<section class="${classes}">${group.map(row=>'<div>'+section(row)+'</div>').join('')}</section>`
     }).join('')}`
@@ -90,17 +95,24 @@ function render(pasted){
   $('#tabs').innerHTML = Object.keys(tabs).map(Number).map(i=>`<button class="nav-link ${i===tab?'active':''}" aria-pressed="${i===tab}" data-tab="${i}">${tabs[i]}</button>`).join('')
   const data = active()[tab]
   function field(label,i,row,kind='text'){
-    const value = escapeText(row==null?data[i]:data[row][i])
+    const value = escapeText(row==null?data[i]??'':data[row][i])
     const attr = `class="form-control mt-1" data-index="${i}" data-row="${row??''}"`
     return `<label class="w-100 mb-3">${label}${kind==='area'?`<textarea rows="3" ${attr}>${value}</textarea>`:`<input type="${kind}" ${attr} value="${value}">`}</label>`
   }
   let html
   if(tab===0){
     const labels=['Künstler / Produktion','Veranstaltung / Kunde','Spielstätte','Datum','Version','Technischer Kontakt']
-    html='<div class="row gx-3">'+labels.map((label,i)=>{
+    const long=longEdition(active())
+    html=`<fieldset class="mb-3"><legend class="fs-6 fw-semibold">Rider-Fassung</legend>
+      <div class="d-flex flex-wrap gap-2">
+      ${[['compact','Kompakt','Bühnenplan und kurze Texte auf möglichst einer Seite.'],['long','Langfassung','Einleitung, Inhaltsverzeichnis, Technik und Bühnenplan auf eigener Schlussseite.']].map(([value,label,hint])=>
+        `<label class="border rounded p-3 flex-fill"><input class="form-check-input me-2" type="radio" name="edition" value="${value}" ${long===(value==='long')?'checked':''}><strong>${label}</strong><span class="d-block form-text">${hint}</span></label>`).join('')}
+      </div></fieldset>`
+    html+='<div class="row gx-3">'+labels.map((label,i)=>{
       const size=i===3 || i===4?'col-sm-6':'col-12'
       return '<div class="'+size+'">'+field(label,i,null,i===3?'date':i===5?'area':'text')+'</div>'
     }).join('')+'</div>'
+    if(long)html+=field('Weitere Kontaktperson',8,null,'area')+field('Einleitung für die Titelseite',7,null,'area')
   }
   if(tab===1)html=stageEditor(data)
   if(tab===4) html = blockEditor(data)
@@ -108,6 +120,12 @@ function render(pasted){
   $('#editor').innerHTML = '<h2 class="h5 mb-3">'+['Projektdaten','Bühnenplan',null,null,'Bausteine & Reihenfolge','PDF-Layout'][tab]+'</h2>'+html
   $('aside').className=(tab===1?'col-lg-8':'col-lg-6')+' d-print-none'
   $('#preview').className=tab===1?'col-lg-4':'col-lg-6'
+  if(tab===0)for(const radio of document.querySelectorAll('[name=edition]')){
+    radio.onchange=()=>{
+      data.splice(6,3,radio.value,data[7]??'',data[8]??'')
+      refresh()
+    }
+  }
   if(tab===1)setupStage(data,pasted)
   if(tab===5)bindDesign(data)
   if(tab===4){

@@ -7,7 +7,7 @@ const riderStyles={
 function riderDesign(project){
   if(!project[5]){
     const {name,...defaults}=riderStyles.classic
-    project[5]={...defaults,logo:'',size:20,showName:true}
+    project[5]={...defaults,columns:true,logo:'',size:20,showName:true}
   }
   return project[5]
 }
@@ -54,7 +54,7 @@ function designEditor(style){
        ${[['classic','Klassisch mit Linie'],['inline','Logo neben dem Titel'],['center','Logo über dem Titel']].map(([key,name])=>`<option value="${key}" ${style.header===key?'selected':''}>${name}</option>`).join('')}
     </select></label>
     <div class="row g-3 my-1">${colors}</div>
-    <label class="mt-3"><input type="checkbox" class="form-check-input" id="paired" ${style.columns?'checked':''}> Kurze Textbausteine paarweise nebeneinander</label>
+    <label class="mt-3"><input type="checkbox" class="form-check-input" id="paired" ${longEdition(active())?'disabled':''} ${style.columns?'checked':''}> Kompakt · Kurze Textbausteine paarweise nebeneinander</label>
     <p class="form-text">Lange Texte und Bausteine mit Unterschriftszeile bleiben über die volle Breite.</p>`
 }
 async function resizeLogo(file){
@@ -186,11 +186,16 @@ function bindDesign(style){
   }
 }
 // Keep hidden list blocks in stored riders, including their custom titles.
+function longEdition(project){return project[0][6]==='long'}
 function visibleBlock([kind]){
   return kind==='1' || kind==='text'
 }
 function sectionGroups(project){
   const visible=project[4].filter(visibleBlock).filter(([kind,,text])=>kind==='text'?text.trim():project[Number(kind)].length)
+  if(longEdition(project)){
+    const ordered=visible.filter(row=>row[0]==='text').concat(visible.filter(row=>row[0]==='1'))
+    return ordered.map(([kind,label,text,page],i)=>[[kind,label,text,i===0 || kind==='1'?'1':page]])
+  }
   const short=([kind,label,text])=>kind==='text' && label.length<=34 && text.length<=440 && text.split('\n').length<=10 && !text.includes('___')
   const groups=[]
   for(let i=0;i<visible.length;i++){
