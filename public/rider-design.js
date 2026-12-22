@@ -27,7 +27,20 @@ function designEditor(style){
       <input type="color" class="form-control form-control-color flex-grow-0" aria-label="${label} auswählen" data-swatch="${key}" value="${style[key]}">
       <input class="form-control" id="hex-${key}" value="${style[key].toUpperCase()}" maxlength="7" pattern="#[a-fA-F0-9]{6}" required>
     </div></div>`).join('')
-  return `<p class="small text-body-secondary">Diese Einstellungen gelten für diesen Rider und seine Kopien.</p>
+  return `<section class="bg-body-tertiary rounded p-3 mb-3" id="layoutPanel">
+    <label class="fw-semibold mb-2" for="layoutChoices">Meine Layoutvorlagen</label>
+    <div class="d-flex flex-wrap gap-2">
+      <select class="form-select" id="layoutChoices"></select>
+      <button class="btn btn-primary" id="applyLayout" disabled>Übernehmen</button>
+      <button class="btn btn-outline-danger" id="removeLayout" disabled>Löschen</button>
+    </div>
+    <div class="form-text">Übernehmen ersetzt das aktuelle Layout inklusive Logo. Alle Texte bleiben erhalten.</div>
+    <label class="mt-3 w-100">Aktuelles Layout als Vorlage speichern
+      <input id="layoutName" class="form-control mt-1" maxlength="80" placeholder="Kunde oder Vorlagenname"></label>
+    <button class="btn btn-outline-primary mt-2" id="saveLayout">Vorlage speichern</button>
+    <div class="small mt-1" id="layoutStatus" role="status"></div>
+    </section>
+    <h3 class="h6">Grunddesigns</h3>
     <div class="d-flex flex-wrap gap-2 mb-3">${presets}</div>
     <label class="w-100">Kundenlogo<input class="form-control" id="customerLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
     <div class="form-text">PNG, JPEG oder WebP bis 5 MB. Transparente Logos am besten als PNG hochladen.</div>
@@ -61,7 +74,49 @@ async function resizeLogo(file){
     throw Error('Das Logo ist zu groß. Bitte ein kleineres Bild auswählen.')
   }finally{bitmap.close()}
 }
+function bindLayoutTemplates(style){
+  const select=$('#layoutChoices'),name=$('#layoutName'),status=$('#layoutStatus')
+  const apply=$('#applyLayout'),remove=$('#removeLayout'),create=$('#saveLayout')
+  select.onchange=()=>{apply.disabled=remove.disabled=!select.value}
+  async function request(operation){
+    const panel=$('#layoutPanel')
+    create.disabled=true
+    panel.inert=operation!=='list'
+    if(operation==='load')$('aside').inert=true
+    status.textContent='Bitte warten …'
+    try{
+      const response=await fetch('?action=layoutTemplate',{
+        method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':$('[name=csrf]').value},
+        body:JSON.stringify(operation==='create'?{operation,name:name.value,layout:style}:{operation,id:Number(select.value)})
+      })
+      if(!response.ok)throw Error(response.status===409?'Name bereits vergeben.':'Vorlagen konnten nicht verarbeitet werden.')
+      const result=await response.json()
+      if(!panel.isConnected)return
+      if(operation==='load'){
+        Object.assign(style,result)
+        refresh()
+        return
+      }
+      select.replaceChildren(new Option(result.items.length?'Vorlage auswählen':'Noch keine eigenen Vorlagen',''))
+      for(const item of result.items)select.add(new Option(item.name,item.id))
+      select.value=result.selected??''
+      select.disabled=!result.items.length
+      select.onchange()
+      if(operation==='create')name.value=''
+      status.textContent=({create:'Vorlage gespeichert.',delete:'Vorlage gelöscht.'})[operation]||''
+    }catch(error){status.textContent=error.message}
+    finally{create.disabled=false;panel.inert=false;if(operation==='load')$('aside').inert=false}
+  }
+  create.onclick=()=>{
+    if(!name.value.trim()){status.textContent='Bitte einen Namen eingeben.';name.focus();return}
+    request('create')
+  }
+  apply.onclick=()=>request('load')
+  remove.onclick=()=>confirmDelete(select.selectedOptions[0].textContent,()=>request('delete'))
+  request('list')
+}
 function bindDesign(style){
+  bindLayoutTemplates(style)
   const changed=()=>{preview();save()}
   for(const button of document.querySelectorAll('[data-style]')){
     button.onclick=()=>{

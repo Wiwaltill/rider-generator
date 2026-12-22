@@ -95,7 +95,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
         header('Location: ./?page='.$target,true,303);
         exit;
     }
-    if($action==='save'){
+    if(in_array($action,['save','layoutTemplate'],true)){
         if(!$logged) stopRequest(401,'Anmeldung erforderlich');
         require dirname(__DIR__).'/app/save.php';
         exit;
@@ -114,6 +114,8 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
             $stmt=$db->prepare('INSERT OR IGNORE INTO users(id,company,username,email,password,name,role) VALUES(1,?,?,?,?,?,\'admin\')');
             $stmt->execute([$company,$username,$email,password_hash($password,PASSWORD_DEFAULT),$username]);
             if(!$stmt->rowCount()) redirectHome();
+            require_once dirname(__DIR__).'/app/templates.php';
+            installTemplates($db);
             insertExample($db,1);
         }
     }elseif(!$logged && $user && $action==='login'){

@@ -15,9 +15,9 @@ function blocks(project){
   return project[4]
 }
 function blockEditor(rows){
-  const options=['Eigene','Team','Vorlagen'].map(category=>{
+  const options=[...new Set(library.map(item=>item.category))].map(category=>{
     const entries=library.map((item,i)=>item.category===category?`<option value="${i}">${escapeText(item.title)}</option>`:'').join('')
-    return entries?`<optgroup label="${category}">${entries}</optgroup>`:''
+    return entries?`<optgroup label="${escapeText(category)}">${entries}</optgroup>`:''
   })
   const copies=[]
   projects.forEach((project,n)=>{
@@ -114,6 +114,11 @@ function render(){
   if(tab===1)setupStage(data)
   if(tab===5)bindDesign(data)
   if(tab===4){
+    if(!$('#preset').options.length){
+      $('#preset').disabled=$('[data-insert]').disabled=true
+      $('#snippet').textContent='Noch keine Textbausteine vorhanden.'
+      return
+    }
     $('#preset').onchange=()=>{$('#snippet').textContent=selectedBlock()[2]}
     $('#preset').onchange()
   }

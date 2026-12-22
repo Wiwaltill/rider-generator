@@ -14,6 +14,14 @@ $db->exec("INSERT INTO identities VALUES('https://portal.example.org','007',2)")
 migrateAccounts($db);
 migrateAccounts($db);
 $admin=$db->query('SELECT * FROM users WHERE id=1')->fetch();
+require __DIR__.'/../app/templates.php';
+$db->exec("CREATE TABLE templates(id INTEGER PRIMARY KEY,owner INTEGER,title TEXT,content TEXT,shared INTEGER,version INTEGER DEFAULT 0);
+INSERT INTO templates(owner,title,content,shared) VALUES(1,'Eigener Text','Test',0)");
+check(count(textLibrary($db,$admin))===15);
+check($db->query('SELECT category FROM templates WHERE id=1')->fetchColumn()==='Allgemein');
+$db->exec('DELETE FROM templates WHERE id=2');
+check(count(textLibrary($db,$admin))===14);
+check(count(textLibrary($db,['id'=>2,'role'=>'user']))===13);
 check($admin['role']==='admin' && $admin['password']==='hash');
 check(visibleRiders($db,$admin)['projects']===[$project,$project]);
 $identity=['iss'=>'https://portal.example.org','sub'=>'007','name'=>'Anna','username'=>'admin'];

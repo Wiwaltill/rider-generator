@@ -51,7 +51,7 @@ let selected=-1
 function stageEditor(items){
   const tools=Object.entries(instruments).map(([type,[name,shape]])=>
     `<button class="stage-tool" draggable="true" data-instrument="${type}"><svg viewBox="-55 -40 110 80" aria-hidden="true" fill="white" stroke="#20354b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${name}</button>`).join('')
-  return `<p class="small text-body-secondary">Instrument antippen oder auf die Bühne ziehen. Anschließend frei verschieben. Mit den Pfeiltasten kannst du die Position fein einstellen.</p>
+  return `<p class="small text-body-secondary">Instrument antippen oder auf die Bühne ziehen. Anschließend frei verschieben. Mit den Pfeiltasten kannst du die Position fein einstellen. Backspace oder Entf löscht die markierte Position nach Bestätigung.</p>
     <div class="instrument-bar mb-3">${tools}</div>
     <div id="board">${stageSvg(items,true)}</div><div class="audience mb-3">PUBLIKUM</div>
     <div class="row g-2 align-items-end">
@@ -94,6 +94,7 @@ function setupStage(items){
     const spot=position??slots.find(pos=>items.every(a=>Math.abs(a.x-pos.x)>155 || Math.abs(a.y-pos.y)>115))??{x:500,y:250}
     selected=items.push({type,label:instruments[type][0],...spot})-1
     refresh()
+    $('#board [data-item="'+selected+'"]').focus({preventScroll:true})
   }
   const transferKey='application/x-rider-instrument'
   for(const tool of document.querySelectorAll('[data-instrument]')){
@@ -142,6 +143,14 @@ function setupStage(items){
   }
   board.onlostpointercapture=()=>{drag=null}
   board.onkeydown=e=>{
+    if(e.key==='Backspace' || e.key==='Delete'){
+      e.preventDefault()
+      if(!e.repeat && !drag){
+        choose(Number(e.target.closest('[data-item]').dataset.item))
+        $('#removeItem').click()
+      }
+      return
+    }
     const direction={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
     if(!direction)return
     e.preventDefault()

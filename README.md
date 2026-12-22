@@ -19,7 +19,9 @@ Unter „Meine Rider“ nach Künstler, Kunde oder Spielstätte suchen und die L
 
 ## PDF-Layout je Rider
 
-Im Editor **PDF-Layout** öffnen. „Klassisch“ verwendet eine Linie über der Kopfzeile. „Limette“ stellt das Logo neben den Titel, „Ozean“ darüber. Die Vorlagen wählen Farben und Spaltenaufteilung vor. Alle Werte lassen sich danach einzeln anpassen. Das Kundenlogo bleibt beim Vorlagenwechsel erhalten.
+Im Editor **PDF-Layout** öffnen. „Klassisch“ verwendet eine Linie über der Kopfzeile. „Limette“ stellt das Logo neben den Titel, „Ozean“ darüber. Die Vorlagen wählen Farben und Spaltenaufteilung vor. Alle Werte lassen sich danach einzeln anpassen. Das Kundenlogo bleibt beim Wechsel des Grunddesigns erhalten.
+
+Unter **Meine Layoutvorlagen** einen Kundennamen eintragen und „Vorlage speichern“ wählen. Das persönliche Konto speichert Logo, Logohöhe, Kopfzeile, Namensanzeige, Farben und Spaltenaufteilung. In einem weiteren Rider die Vorlage auswählen und „Übernehmen“ anklicken. Das ersetzt dessen Layout einschließlich Logo und speichert den Rider automatisch. Die Inhalte bleiben erhalten. Wer Zugriff auf den Rider hat, sieht auch das übernommene Logo. Das Löschen der Vorlage ändert bestehende Rider nicht.
 
 Ein PNG, JPEG oder WebP bis 5 MB wählen. Der Browser verkleinert das Bild und speichert es mit dem Rider. Die maximale Logohöhe ist zwischen 10 und 36 mm einstellbar. Auf Folgeseiten steht eine verkleinerte Variante. Enthält das Logo schon den Bandnamen, lässt sich der zusätzliche Produktionsname in der Kopfzeile ausblenden. Ohne Logo bleibt er sichtbar. Kundenfarben und Logo werden beim Duplizieren kopiert. Der Firmenauftritt unter System bleibt unabhängig.
 
@@ -27,13 +29,13 @@ Bei aktivierter Spaltenoption werden aufeinanderfolgende kurze Textbausteine paa
 
 ## Bühnenplan
 
-Unter **Bühne** ein Instrument antippen oder mit der Maus aus der Leiste auf die Fläche ziehen. Anschließend auf der Bühne frei verschieben. Die Pfeiltasten bewegen die ausgewählte Position in kleinen Schritten, mit Umschalt in größeren. Das Publikum befindet sich unten. Bei überlappenden Einträgen die gewünschte Position über die Liste auswählen. „Eigene Position“ eignet sich für zusätzliche Geräte. Längere Beschriftungen stehen in der nummerierten Legende.
+Unter **Bühne** ein Instrument antippen oder mit der Maus aus der Leiste auf die Fläche ziehen. Anschließend auf der Bühne frei verschieben. Die Pfeiltasten bewegen die ausgewählte Position in kleinen Schritten, mit Umschalt in größeren. Bei fokussiertem Bühnensymbol öffnen Backspace und Entf die Löschbestätigung. Das Publikum befindet sich unten. Bei überlappenden Einträgen die gewünschte Position über die Liste auswählen. „Eigene Position“ eignet sich für zusätzliche Geräte. Längere Beschriftungen stehen in der nummerierten Legende.
 
 Bestehende Pläne aus dem früheren 3 × 3-Raster werden beim Öffnen auf die entsprechenden Positionen der freien Fläche übertragen. Die Beschriftung bleibt erhalten. Der Editor ordnet Symbole anhand des Textes zu. Die neue Darstellung wird beim nächsten Speichern übernommen.
 
 ## Textbausteine
 
-Unter **Textbausteine** nach Inhalt oder Überschrift suchen, persönliche Vorlagen anlegen, bearbeiten und löschen. 14 mitgelieferte Beispiele lassen sich als eigene Vorlagen übernehmen. Admins können Texte für das gesamte Team bereitstellen. Bitte technische Angaben wie Signalart und Übergabepunkt vor der Verwendung für den jeweiligen Auftrag prüfen.
+Unter **Textbausteine** nach Inhalt oder Überschrift suchen, persönliche Vorlagen anlegen, bearbeiten und löschen. Die Installation legt einmalig 14 Teamtexte an, die Admins bearbeiten oder löschen können. Bei bestehenden Installationen geschieht dies beim ersten Öffnen der Bibliothek oder des Editors. Frühere eigene Bausteine erhalten die Kategorie „Allgemein“. Oben im Formular eine vorhandene Kategorie wählen oder eine neue eintippen. Die Bibliothek lässt sich nach Kategorie filtern, im Editor sind die Vorlagen nach Kategorie gruppiert. Admins können Texte für das gesamte Team bereitstellen. Bitte technische Angaben wie Signalart und Übergabepunkt vor der Verwendung für den jeweiligen Auftrag prüfen.
 
 Im Rider unter **Bausteine** eine Vorlage wählen, den Text prüfen und „Einfügen“ anklicken. Auch Abschnitte aus zugänglichen Ridern stehen zur Verfügung. Jede eingefügte Kopie lässt sich unabhängig bearbeiten. „Freitext“ fügt einen leeren Abschnitt ein. Die Pfeile ändern die Reihenfolge der Texte, des Bühnenplans und der Listen. Leere Bereiche werden ausgelassen. „Auf neuer Seite beginnen“ erzwingt im PDF einen Seitenumbruch vor dem jeweiligen Abschnitt.
 
