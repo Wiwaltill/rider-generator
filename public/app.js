@@ -37,7 +37,7 @@ async function flush(operation='update',index=current){
     })
     if(response.status===409) message='In anderem Fenster geändert. Änderungen vor dem Neuladen sichern.'
     if(response.status===403) message='Keine Berechtigung. Bitte die Seite neu laden.'
-    if(response.status===401) message='Sitzung abgelaufen. Änderungen vor dem Neuladen sichern.'
+    if(response.status===401)message='Anmeldung erforderlich.'
     if(response.status===413) message='Speicherlimit erreicht'
     const expected=operation==='create'?0:version+1
     if(!response.ok || await response.text()!==String(expected)) throw Error()
@@ -54,8 +54,19 @@ async function flush(operation='update',index=current){
     $('#logout').disabled=false
     if($('#copy')) $('#copy').disabled=false
     $('#status').textContent=message
+    if(message==='Anmeldung erforderlich.')riderLoginRequired()
+    else PortalToast(message,'danger')
   }
 }
+window.addEventListener('sessionrestored',()=>{
+  if(!$('#status'))return
+  if(!dirty){$('#status').textContent='Wieder angemeldet';return}
+  const retry=document.createElement('button')
+  retry.className='btn btn-sm btn-primary'
+  retry.textContent='Erneut speichern'
+  retry.onclick=()=>save()
+  $('#status').replaceChildren(retry)
+})
 window.addEventListener('beforeunload',event=>{
   if(dirty || sending){event.preventDefault();event.returnValue=true}
 })

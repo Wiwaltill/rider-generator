@@ -22,4 +22,12 @@ Der Stromplaner prüft über inc/portal-session-access.php per accounts die Mitg
 
 Rider prüft beim Login und beim nächsten geschützten Zugriff nach 60 Sekunden über services. Bei Fehler wird die Sitzung beendet. Eine lokale Deaktivierung oder Neukopplung invalidiert bisherige Portalzugänge beim nächsten Zugriff. Portal-Sync per Webhook ist nicht eingerichtet.
 
+## Rückkehr und Bedienung
+
+Der Generator erzeugt das Rückkehrziel aus bekannten Seitennamen und geprüften Rider-IDs, Reitern und Systemabschnitten. Jeder ausstehende Portal-Login erhält sein eigenes Ziel im serverseitigen Sitzungszustand. Beim lokalen Login wird das Ziel ebenfalls serverseitig gehalten. Fremde Rücksprung-URLs werden ignoriert. Alte POST-Anfragen werden nach der Anmeldung nie automatisch wiederholt.
+
+Die Verwaltung aktualisiert Formulare asynchron. Ein abgelaufener Zugang lässt die Eingaben im aktuellen Fenster stehen. Nach der Anmeldung in einem zweiten Fenster wird beim Fokuswechsel derselbe Kontobezug geprüft und das Formular erhält einen aktuellen CSRF-Wert. Speichern bleibt eine bewusste Benutzeraktion. Der automatische Teamabgleich verlängert die Sitzung nicht.
+
+Der lokal gebündelte Meldungsdialog stammt aus dem SSO. Die CSP erlaubt dynamische Markenfarben über einen pro Antwort erzeugten Style-Nonce. Der Updater verwendet den gemeinsamen Kern mit der zusätzlichen Repositorykennung des Rider Generators.
+
 Die Tabelle identities verknüpft (issuer, subject) eindeutig mit einem eigenen users-Datensatz. Das lokale Administratorkonto behält seine bestehenden Daten. Die App-Rolle und einzelne Freigaben steuern den Projektzugriff. Unter Team werden die freigegebenen Konten über accounts eingelesen. Die sichtbare Liste aktualisiert sich alle 15 Sekunden und bei erneutem Fokus, solange keine Bearbeitung läuft. Der Abgleich erhält lokale Rollen und lokale Sperren. Historische Konten ohne aktuelle Freigabe bleiben gekennzeichnet. Der Browser-Test simuliert die Portal-API. HTTPS, Rewrite, tatsächliche Kontofreigaben und Erreichbarkeit müssen in der jeweiligen Installation geprüft werden.

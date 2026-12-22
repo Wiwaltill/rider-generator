@@ -111,7 +111,7 @@ final class Portal
         return array_values($accounts);
     }
 
-    public function begin(): string
+    public function begin(string $destination = './'): string
     {
         $endpoint = $this->endpoint('authorization');
         $state = bin2hex(random_bytes(32));
@@ -123,6 +123,7 @@ final class Portal
             'verifier' => $verifier,
             'connection' => $this->fingerprint,
             'expires' => $now + 600,
+            'destination' => $destination,
         ];
         $_SESSION['portal_pending'] = array_slice($pending, -10);
         return self::withQuery($endpoint, [
@@ -132,7 +133,7 @@ final class Portal
         ]);
     }
 
-    public function exchange(#[SensitiveParameter] string $state, #[SensitiveParameter] string $code): array
+    public function exchange(#[SensitiveParameter] string $state, #[SensitiveParameter] string $code, ?string &$destination = null): array
     {
         $grant = null;
         foreach ($_SESSION['portal_pending'] ?? [] as $index => $login) {
@@ -147,6 +148,7 @@ final class Portal
             || !preg_match(self::TOKEN, $code)) {
             throw new RuntimeException('Die Portalanmeldung ist abgelaufen oder ungültig. Bitte neu starten.');
         }
+        $destination = $grant['destination'] ?? './';
         $reply = $this->api('exchange', ['code' => $code, 'verifier' => $grant['verifier']]);
         $ticket = $reply['services_ticket'] ?? null;
         $expires = $reply['services_expires'] ?? null;

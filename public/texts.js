@@ -1,4 +1,5 @@
 'use strict'
+function setupTexts(){
 const creation=document.querySelector('#newText')
 const dialog=document.querySelector('dialog')
 const search=document.querySelector('#textSearch')
@@ -20,14 +21,21 @@ for(const entry of entries){
     dialog.querySelector('p').textContent=title()
     dialog.returnValue=''
     dialog.onclose=()=>{
-      if(dialog.returnValue!=='delete')return
+      if(dialog.returnValue!=='yes')return
       const input=document.createElement('input')
-      input.type='hidden'
+      input.type='submit'
       input.name='delete'
       input.value='1'
       form.append(input)
-      form.submit()
+      input.hidden=true
+      input.formNoValidate=true
+      form.requestSubmit(input)
+      input.remove()
     }
     dialog.showModal()
   }
 }
+
+filter.onchange()
+}
+setupTexts()

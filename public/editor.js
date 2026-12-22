@@ -86,6 +86,10 @@ function preview(){
 function render(){
   updateHeading()
   preview()
+  const url=new URL(location.href)
+  if(tab)url.searchParams.set('tab',tab)
+  else url.searchParams.delete('tab')
+  history.replaceState(null,'',url)
   $('#tabs').innerHTML = tabs.map((t,i)=>`<button class="nav-link ${i===tab?'active':''}" aria-pressed="${i===tab}" data-tab="${i}">${t}</button>`).join('')
   const data = active()[tab]
   function field(label,i,row,kind='text'){
@@ -161,6 +165,8 @@ current=ids.indexOf(requested)
 if(current<0){
   $('main').innerHTML='<div class="alert alert-warning">Dieser Rider ist nicht mehr verfügbar. <a href="./">Zur Übersicht</a></div>'
 }else{
+  const requestedTab=new URLSearchParams(location.search).get('tab')
+  if(rights[requested]!=='read' && /^[0-5]$/.test(requestedTab))tab=Number(requestedTab)
   $('#copy').onclick=()=>addRider(current)
   $('#pdf').onclick=()=>downloadRider(structuredClone(active()))
   render()

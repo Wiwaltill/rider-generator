@@ -3,14 +3,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= ['overview'=>'Meine Rider','editor'=>'Rider bearbeiten','system'=>'System','updates'=>'Updates','team'=>'Team','texts'=>'Textbausteine','profile'=>'Mein Profil','shares'=>'Freigaben'][$page].' · ' ?>Rider Generator · <?= h($user["company"]) ?></title>
-<link rel="icon" href="icon.svg">
+<link rel="icon" href="icon.svg?v=<?= filemtime(__DIR__.'/../public/icon.svg') ?>">
 <link rel="stylesheet" href="bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="bootstrap-icons/bootstrap-icons.css">
 <?php if($page==='editor'): ?><link rel="stylesheet" href="paper.css?v=<?= filemtime(__DIR__.'/../public/paper.css') ?>"><?php endif ?>
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/../public/style.css') ?>">
-<link rel="stylesheet" href="password-visibility.css">
+<link rel="stylesheet" href="password-visibility.css?v=<?= filemtime(__DIR__.'/../public/password-visibility.css') ?>">
 <?php require __DIR__.'/brand.php'; ?>
-<body class="bg-body-tertiary min-vh-100 d-flex flex-column">
+<body data-account="<?= $user['id'] ?>" data-local="<?= (int)$local ?>" class="bg-body-tertiary min-vh-100 d-flex flex-column">
 <nav class="navbar navbar-expand-xl shadow-sm sticky-top d-print-none" aria-label="Hauptnavigation">
     <div class="container-xxl">
         <a class="navbar-brand" href="./">
@@ -56,7 +56,7 @@
                     <div class="dropdown-menu dropdown-menu-end" id="themes"></div>
                 </div>
                 <?php $accountName=$user['name']; $avatar=$local?$user['avatar']:($_SESSION['avatar']??null); ?>
-                <a class="nav-link <?= $page==='profile'?'active':'' ?>" id="profile" href="?page=profile" title="<?= h($accountName) ?>">
+                <a class="nav-link <?= $page==='profile'?'active':'' ?>" id="profile" href="?page=profile" aria-label="Mein Profil" title="<?= h($accountName) ?>">
                     <?php if($avatar): ?><img src="<?= h($avatar) ?>" class="avatar" alt=""><?php else: ?>
                     <span class="avatar text-uppercase"><?= h(preg_match('/^./u',$accountName,$initial)?$initial[0]:'') ?></span>
                     <?php endif ?>
@@ -87,13 +87,15 @@
 </main>
 <?php else: require __DIR__.($page==='editor'?'/editor.php':'/overview.php'); ?>
 
-<dialog id="confirm" class="border rounded-3 bg-body text-body p-4"><h2 class="h5">Wirklich löschen?</h2><p id="item"></p><form method="dialog" class="d-flex gap-2 justify-content-end"><button class="btn btn-secondary">Abbrechen</button><button class="btn btn-danger" value="yes">Löschen</button></form></dialog>
+<?php require __DIR__.'/confirmation.php'; ?>
 <div id="initial" hidden><?= h(json_encode(visibleRiders($db,$user),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)) ?></div>
 <?php endif ?>
 <?php require __DIR__.'/portal-updater/footer.php'; PortalSuiteUi\footer('Rider Generator','Wiwaltill/rider-generator',$isAdmin?'?page=updates':null); ?>
 <script src="bootstrap/bootstrap.bundle.min.js"></script>
-<script src="password-visibility.js"></script>
-<script src="theme.js"></script>
+<script src="toast.js?v=<?= filemtime(__DIR__.'/../public/toast.js') ?>"></script>
+<script src="management.js?v=<?= filemtime(__DIR__.'/../public/management.js') ?>"></script>
+<script src="password-visibility.js?v=<?= filemtime(__DIR__.'/../public/password-visibility.js') ?>"></script>
+<script src="theme.js?v=<?= filemtime(__DIR__.'/../public/theme.js') ?>"></script>
 <?php if($page==='editor'): ?>
 <div hidden id="library"><?= h(json_encode($library,JSON_THROW_ON_ERROR)) ?></div>
 <script src="jspdf/jspdf.umd.min.js"></script>
@@ -101,5 +103,5 @@
 <script src="stage.js?v=<?= filemtime(__DIR__.'/../public/stage.js') ?>"></script>
 <script src="pdf.js?v=<?= filemtime(__DIR__.'/../public/pdf.js') ?>"></script>
 <?php endif ?>
-<?php if($page==='team' && $enabled): ?><script src="team.js"></script><?php elseif($systemPage): ?><script src="system.js?v=<?= filemtime(__DIR__ . '/../public/system.js') ?>"></script><?php elseif($updatesPage): ?><script src="updater-ui.js"></script><?php elseif($page==='editor' || $page==='overview'): ?><script src="app.js?v=<?= filemtime(__DIR__ . '/../public/app.js') ?>"></script><script src="<?= $page ?>.js?v=<?= filemtime(__DIR__ . '/../public/'.$page.'.js') ?>"></script><?php endif ?>
+<?php if($page==='team' && $enabled): ?><script src="team.js?v=<?= filemtime(__DIR__.'/../public/team.js') ?>"></script><?php elseif($systemPage): ?><script src="system.js?v=<?= filemtime(__DIR__ . '/../public/system.js') ?>"></script><?php elseif($updatesPage): ?><script src="updater-ui.js"></script><?php elseif($page==='editor' || $page==='overview'): ?><script src="app.js?v=<?= filemtime(__DIR__ . '/../public/app.js') ?>"></script><script src="<?= $page ?>.js?v=<?= filemtime(__DIR__ . '/../public/'.$page.'.js') ?>"></script><?php endif ?>
 </body></html>

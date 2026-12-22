@@ -1,6 +1,16 @@
 <?php
-// Only loaded in the disposable test copy.
+// Only loaded in the disposable test copy. Exercise stale caches without real delays.
+$scenario=trim((string)@file_get_contents(__DIR__.'/scenario'));
+if($scenario==='revoked' && isset($_SESSION['identity'])) $_SESSION['checked']=time()-61;
+if(in_array($scenario,['branding','outage'],true) && $config){
+    $cached=json_decode($config['brand'],true);
+    $cached['refresh_after']=0;
+    $config['brand']=json_encode($cached);
+    sql($db,'UPDATE portal_config SET brand=?',[$config['brand']]);
+}
 function mockPortal(string $url,array $headers,?string $post): array {
+    global $scenario;
+    if($scenario==='outage') return [503,''];
     $issuer='https://portal.example.org/index.php';
     parse_str(parse_url($url,PHP_URL_QUERY),$query);
     parse_str($post??'',$fields);
@@ -12,11 +22,12 @@ function mockPortal(string $url,array $headers,?string $post): array {
             $reply[$name.'_endpoint']=$issuer.'?api=v1/'.$name;
         return [200,json_encode($reply)];
     }
-    if(!in_array('X-Portal-Key: '.str_repeat('b',64),$headers,true) || $fields['client_id']!==$client) return [401,''];
+    if($scenario==='revoked' && $query['api']==='v1/services') return [403,''];
+    if(!in_array('X-Portal-Key: '.str_repeat($scenario==='rotation'?'d':'b',64),$headers,true) || $fields['client_id']!==$client) return [401,''];
     $expires=time()+3600;
     $reply=match($query['api']){
         'v1/connection'=>$base+['redirect_uri'=>'https://rider.example.org/portal-login',
-            'branding'=>['company_name'=>'Test','theme'=>'system','header_color'=>'#123456','primary_color'=>'#123456','logo_url'=>null]],
+            'branding'=>['company_name'=>$scenario==='branding'?'Neue Firma':'Test','theme'=>'system','header_color'=>'#123456','primary_color'=>'#123456','logo_url'=>null]],
         'v1/accounts'=>$base+['accounts'=>[
             ['sub'=>'007','name'=>'Anna Test','username'=>'anna','is_admin'=>true],
             ['sub'=>'008','name'=>'Bert Beispiel','username'=>'bert']

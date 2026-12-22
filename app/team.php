@@ -21,14 +21,16 @@ $members=sql($db,"SELECT u.id,u.name,u.username,u.portal_name,u.email,u.role,u.a
             <p>Die Freigabe zur Anmeldung erteilst du im Produktionsportal. Neue Portal-Konten starten als Freelancer.</p>
             <?php if($enabled): ?>
                 <p class="small text-body-secondary">Die Liste aktualisiert sich automatisch. Während du Konten bearbeitest, bleiben deine Eingaben erhalten.</p>
-                <a class="btn btn-outline-secondary align-self-start" href="?page=team"><i class="bi bi-arrow-repeat"></i> Freigaben abgleichen</a>
+                <a class="btn btn-outline-secondary align-self-start" href="?page=team" id="syncDirectory"><i class="bi bi-arrow-repeat"></i> Freigaben abgleichen</a>
             <?php else: ?>
                 <a class="btn btn-outline-secondary align-self-start" href="?page=system#portal">Single Sign-on einrichten</a>
             <?php endif ?>
         <?php endif ?>
     </section>
-    <details class="card card-body">
-        <summary class="h5 mb-0">Lokales Konto anlegen</summary>
+    <button type="button" class="btn btn-primary align-self-start" id="newAccount"><i class="bi bi-person-plus-fill"></i> Lokales Konto anlegen</button>
+    <dialog id="accountDialog" class="border-0 rounded-3 bg-body text-body shadow p-4" aria-labelledby="accountTitle">
+        <div class="d-flex justify-content-between gap-2"><h2 class="h5 mb-0" id="accountTitle">Lokales Konto anlegen</h2>
+        <button type="button" class="btn-close" aria-label="Schließen"></button></div>
         <form method="post" action="?action=add_user" class="row g-3 mt-1">
             <?php accountToken() ?>
             <label class="col-sm-6">Name<input required class="form-control" name="name" maxlength="120"></label>
@@ -37,7 +39,7 @@ $members=sql($db,"SELECT u.id,u.name,u.username,u.portal_name,u.email,u.role,u.a
             <label class="col-sm-6">Rolle<select class="form-select" name="role"><?php roleChoices('freelancer') ?></select></label>
             <div><button class="btn btn-primary"><i class="bi bi-person-plus"></i> Konto anlegen</button></div>
         </form>
-    </details>
+    </dialog>
     <section class="card card-body" id="portal-directory">
         <?php if($syncFailed): ?><div class="alert alert-warning">Portalfreigaben konnten nicht geprüft werden. Angezeigt werden die zuletzt bekannten Konten.</div><?php endif ?>
         <h2 class="h5">Konten (<?= count($members) ?>)</h2>

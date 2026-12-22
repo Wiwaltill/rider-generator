@@ -55,6 +55,7 @@ if($logged && (in_array($page,['texts','editor'],true) || ($_GET['action']??'')=
 }
 if($updatesPage && $isAdmin) require dirname(__DIR__).'/app/updater.php';
 if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
+    if(!$logged && !$install && ($_GET['action']??'')!=='login') stopRequest(401,'Sitzung abgelaufen. Bitte erneut anmelden.');
     if(($_GET['action']??'')==='design' && empty($_POST)) stopRequest(413,'Uploadlimit überschritten. Bitte ein kleineres Logo wählen.');
     if(!hash_equals($_SESSION['csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??$_POST['csrf']??'')))
         stopRequest(403,'Sitzung abgelaufen. Bitte erneut anmelden.');
@@ -109,7 +110,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
         $email=strtolower(trim((string)($_POST['email']??'')));
         $username=trim((string)($_POST['username']??''));
         if(!$company || strlen($company)>150 || !filter_var($email,FILTER_VALIDATE_EMAIL)
-            || !preg_match('/^[a-zA-Z0-9._-]{2,64}$/D',$username) || strlen($password)<12 || strlen($password)>72){
+            || !preg_match('/^[a-zA-Z0-9._-]{2,64}$/D',$username) || !preg_match('/\A.{12,}\z/us',$password) || str_contains($password,"\0") || strlen($password)>72){
             $error='Bitte Firma, E-Mail, Benutzernamen und Passwort prüfen.';
         }else{
             $stmt=$db->prepare('INSERT OR IGNORE INTO users(id,company,username,email,password,name,role) VALUES(1,?,?,?,?,?,\'admin\')');
@@ -132,12 +133,14 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
     }else redirectHome();
     if(!$error){
         session_regenerate_id(true);
+        $target=$_SESSION['destination']??'./';
         $_SESSION=['uid'=>$loginId,'auth_version'=>$authVersion,'seen'=>time()];
         if(is_file($dir.'/.portal-updater/update-in-progress.json')){
             header('Location: ./?page=updates',true,303);
             exit;
         }
-        redirectHome();
+        header('Location: '.$target,true,303);
+        exit;
     }
 }
 if($logged && !$local && $isGet) refreshPortalAvatar($config,$page==='profile');

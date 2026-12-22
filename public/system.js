@@ -1,4 +1,5 @@
 'use strict'
+function setupBrandForm(){
 const brandForm = document.getElementById('design');
 const preview = document.getElementById('brand-preview');
 const previewLogo = preview.querySelector('img');
@@ -167,3 +168,6 @@ function syncDesignSource() {
 brandForm.elements.central.addEventListener('change', syncDesignSource);
 syncDesignSource();
 updatePreview();
+
+}
+setupBrandForm()

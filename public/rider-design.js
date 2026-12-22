@@ -89,6 +89,7 @@ function bindLayoutTemplates(style){
         method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':$('[name=csrf]').value},
         body:JSON.stringify(operation==='create'?{operation,name:name.value,layout:style}:{operation,id:Number(select.value)})
       })
+      if(response.status===401){status.textContent='Anmeldung erforderlich.';riderLoginRequired();return}
       if(!response.ok)throw Error(response.status===409?'Name bereits vergeben.':'Vorlagen konnten nicht verarbeitet werden.')
       const result=await response.json()
       if(!panel.isConnected)return
@@ -104,7 +105,8 @@ function bindLayoutTemplates(style){
       select.onchange()
       if(operation==='create')name.value=''
       status.textContent=({create:'Vorlage gespeichert.',delete:'Vorlage gelöscht.'})[operation]||''
-    }catch(error){status.textContent=error.message}
+      if(status.textContent){PortalToast(status.textContent);status.textContent=''}
+    }catch(error){status.textContent=error.message;PortalToast(error.message,'danger')}
     finally{create.disabled=false;panel.inert=false;if(operation==='load')$('aside').inert=false}
   }
   create.onclick=()=>{

@@ -239,5 +239,6 @@ async function downloadRider(project){
     console.error('PDF-Export',reason)
     error.hidden=false
     error.textContent='PDF konnte nicht erstellt werden. Bitte die Verbindung prüfen und erneut versuchen.'
+    PortalToast(error.textContent,'danger')
   }finally{button.disabled=false}
 }

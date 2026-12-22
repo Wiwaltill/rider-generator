@@ -14,6 +14,16 @@ $personal=$db->query('SELECT * FROM design WHERE id=1')->fetch(PDO::FETCH_ASSOC)
 $personal['company_name']=$admin['company']??'';
 $central=$enabled && $personal['central'];
 $brand=$central?json_decode($config['brand'],true):$personal;
+if($central && $logged && $isGet && !isset($_SERVER['HTTP_X_DIRECTORY_REFRESH']) && ($brand['refresh_after']??0)<=time()){
+    try{
+        $brand=portalBrand(portalClient($config),$callback);
+    }catch(RuntimeException|InvalidArgumentException){
+        // Keep the last validated branding during an outage.
+        $brand['refresh_after']=time()+300;
+    }
+    sql($db,'UPDATE portal_config SET brand=? WHERE generation=? AND enabled=1 AND brand=?',
+        [json_encode($brand,JSON_THROW_ON_ERROR),$config['generation'],$config['brand']]);
+}
 if($user) $user['company']=$brand['company_name']?:$personal['company_name'];
 $logo=$brand['logo']??'';
 
@@ -49,6 +59,7 @@ function saveDesign(PDO $db,array $personal): never {
         $db->commit();
         $_SESSION['notice']='Firmenauftritt gespeichert.';
     }catch(InvalidArgumentException $e){
+        $_SESSION['noticeError']=true;
         $_SESSION['notice']=$e->getMessage();
     }
     header('Location: ./?page=system',true,303);

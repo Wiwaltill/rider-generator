@@ -12,24 +12,38 @@ function editing() {
 }
 
 async function refresh(reason) {
-    if (loading || document.hidden || editing()) return;
+    if(loading || document.hidden || document.querySelector('form[aria-busy]'))return
+    if(editing()){
+        if(reason==='manual')PortalToast('Bitte zuerst die geänderten Konten speichern.','warning')
+        return
+    }
     loading = true;
     try {
         const response = await fetch(location.href, {
             headers: { 'X-Directory-Refresh': reason }, cache: 'no-store', redirect: 'error',
         });
-        if (!response.ok) return;
+        if(response.status===401)return riderLoginRequired()
+        if(!response.ok)throw Error()
         const page = new DOMParser().parseFromString(await response.text(), 'text/html');
         const next = page.getElementById('portal-directory');
-        if (next && !directory.isEqualNode(next) && !editing()) directory.replaceChildren(...next.childNodes);
+        if(!next || editing() || document.querySelector('form[aria-busy]'))return
+        if(!directory.isEqualNode(next))directory.replaceChildren(...next.childNodes)
+        if(reason==='manual'){
+            const warning=directory.querySelector('.alert-warning')
+            PortalToast(warning?.textContent || 'Freigaben abgeglichen.',warning?'warning':'success')
+        }
     } catch {
-        // Keep the last working list until the next successful refresh.
+        if(reason==='manual')PortalToast('Abgleich fehlgeschlagen. Bitte erneut versuchen.','danger')
     } finally {
         loading = false;
     }
 }
 
 if (directory) {
+    document.getElementById('syncDirectory').onclick=event=>{
+        event.preventDefault()
+        refresh('manual')
+    }
     window.addEventListener('focus', () => refresh('focus'));
     document.addEventListener('visibilitychange', () => refresh('focus'));
     setInterval(() => refresh('poll'), 15000);

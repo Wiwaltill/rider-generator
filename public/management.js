@@ -1,0 +1,168 @@
+'use strict'
+;(()=>{
+  const find=(selector,root=document)=>root.querySelector(selector)
+  const noticeSelector='main .alert-dismissible'
+  const showMessage=window.PortalToast
+  function requireLogin(){
+    if(find('#resume'))return
+    const box=document.createElement('div')
+    box.id='resume'
+    box.className='alert alert-warning shadow'
+    box.setAttribute('role','alert')
+    box.textContent='Sitzung abgelaufen. Eingaben bleiben in diesem Fenster erhalten. '
+    ;(find('dialog[open]')||document.body).append(box)
+    const link=document.createElement('a')
+    const url=new URL(location.href)
+    if(document.body.dataset.local==='1')url.searchParams.set('local','1')
+    link.href=url.href
+    link.target='_blank'
+    link.rel='noopener noreferrer'
+    link.textContent='Erneut anmelden'
+    box.append(link)
+    async function checkSession(){
+      try{
+        const response=await fetch('?action=session',{redirect:'error',headers:{'X-Rider-Session':'1'}})
+        if(!response.ok)return
+        const {account,csrf}=await response.json()
+        if(String(account)!==document.body.dataset.account)return
+        for(const field of document.querySelectorAll('input[name=csrf]'))field.value=csrf
+        window.removeEventListener('focus',checkSession)
+        box.remove()
+        showMessage('Wieder angemeldet. Bitte Änderungen erneut speichern.','info')
+        window.dispatchEvent(new Event('sessionrestored'))
+      }catch{ /* Keep the login link available. */ }
+    }
+    const modal=box.closest('dialog')
+    if(modal)modal.addEventListener('close',()=>{if(box.isConnected)document.body.append(box)},{once:true})
+    window.addEventListener('focus',checkSession)
+    checkSession()
+  }
+  window.riderLoginRequired=requireLogin
+  const notice=find(noticeSelector)
+  if(notice){
+    showMessage(notice.textContent.trim(),notice.classList.contains('alert-danger')?'danger':'success')
+    notice.remove()
+  }
+  function updateHeader(page){
+    document.title=page.title
+    for(const selector of ['.navbar-brand','#profile']){
+      find(selector).replaceWith(find(selector,page))
+    }
+    // Only copy the validated server-side branding into the existing nonce-bearing style.
+    find('style[nonce]').textContent=find('style[nonce]',page).textContent
+    document.documentElement.dataset.defaultTheme=page.documentElement.dataset.defaultTheme
+    window.dispatchEvent(new Event('brandingchange'))
+  }
+  function updateSystem(page,action,test){
+    if(test)return
+    updateHeader(page)
+    if(action==='portal')find('#portal').replaceWith(find('#portal',page))
+    const form=find('#design')
+    if(action==='portal' && (form.dataset.edited || form.elements.logo.files.length)){
+      const sample=find('.brand-sample',page)
+      find('.brand-sample',form)?.remove()
+      find('p',form).replaceWith(find('p',page.querySelector('#design')))
+      if(sample)find('p',form).after(sample)
+      form.elements.central.dataset.enabled=find('#design [name=central]',page).dataset.enabled
+      form.elements.central.dispatchEvent(new Event('change'))
+      return
+    }
+    find('#settings-brand').replaceWith(find('#settings-brand',page))
+    setupBrandForm()
+  }
+  function updateTexts(page,form){
+    const search=find('#textSearch').value,category=find('#categoryFilter').value
+    for(const row of document.querySelectorAll('[data-template]')){
+      if(row.contains(form))continue
+      const next=find('[data-template][data-id="'+row.dataset.id+'"]',page)
+      if(next && (row.open || find('form[data-edited]',row)))next.replaceWith(row)
+      if(!next && find('form[data-edited]',row))find('#textSearch',page).parentElement.append(row)
+    }
+    if(form.id!=='newText')find('#newText',page).replaceWith(find('#newText'))
+    find('main').replaceWith(find('main',page))
+    find('#textSearch').value=search
+    const filter=find('#categoryFilter')
+    filter.value=category
+    if(filter.selectedIndex<0)filter.selectedIndex=0
+    setupTexts()
+  }
+  function updateTeam(page,form){
+    const current=find('#portal-directory'),next=find('#portal-directory',page)
+    for(const row of current.querySelectorAll('[data-member]')){
+      if(row===form || (!row.dataset.edited && !find('details[open]',row)))continue
+      find('[data-member="'+row.dataset.member+'"]',next)?.replaceWith(row)
+    }
+    current.replaceChildren(...next.childNodes)
+    if(!form.dataset.member){
+      form.reset()
+      form.closest('dialog').close()
+    }
+  }
+  document.addEventListener('input',event=>{
+    if(event.target.form)event.target.form.dataset.edited='1'
+  })
+  let busy=false
+  document.addEventListener('submit',async event=>{
+    const form=event.target
+    const action=new URL(form.action).searchParams.get('action')
+    if(!['portal','design','add_user','update_user','profile','template','share'].includes(action))return
+    event.preventDefault()
+    if(busy)return showMessage('Eine Änderung wird noch gespeichert. Bitte kurz warten.','warning')
+    const data=new FormData(form,event.submitter||undefined)
+    busy=true
+    form.inert=true
+    form.setAttribute('aria-busy','true')
+    find('[data-toast-container]')?.remove()
+    try{
+      const response=await fetch(form.action,{method:'POST',body:data})
+      if(response.status===401)return requireLogin()
+      if(!response.ok)throw Error(response.status===413?'Datei zu groß. Bitte Uploadlimit prüfen.':'Speichern fehlgeschlagen. Bitte Berechtigung und Sitzung prüfen.')
+      const page=new DOMParser().parseFromString(await response.text(),'text/html')
+      const alert=find(noticeSelector,page)
+      if(!alert)return requireLogin()
+      if(page.body.dataset.account!==document.body.dataset.account)return requireLogin()
+      const message=alert.textContent.trim()
+      if(alert.classList.contains('alert-danger'))return showMessage(message,'danger')
+      alert.remove()
+      switch(action){
+        case 'portal':case 'design':updateSystem(page,action,data.get('operation')==='test');break
+        case 'template':updateTexts(page,form);break
+        case 'profile':updateHeader(page);find('main').replaceWith(find('main',page));break
+        case 'update_user':case 'add_user':updateTeam(page,form);break
+        case 'share':for(const option of form.elements.access.options)option.defaultSelected=option.selected;break
+      }
+      showMessage(message)
+    }catch(error){
+      showMessage(error.message||'Keine Verbindung. Bitte erneut versuchen.','danger')
+    }finally{
+      busy=false
+      form.inert=false
+      form.removeAttribute('aria-busy')
+    }
+  })
+  const account=find('#accountDialog')
+  if(account){
+    find('#newAccount').onclick=()=>account.showModal()
+    find('.btn-close',account).onclick=()=>account.close()
+  }
+  const menu=find('#menu')
+  const toggle=find('.navbar-toggler')
+  menu.addEventListener('keydown',event=>{
+    if(event.key!=='Escape' || event.defaultPrevented || !menu.classList.contains('show') || find('.dropdown-menu.show',menu))return
+    if(!toggle.getClientRects().length)return
+    bootstrap.Collapse.getOrCreateInstance(menu,{toggle:false}).hide()
+    toggle.focus()
+  })
+  menu.addEventListener('shown.bs.collapse',()=>toggle.setAttribute('aria-label','Navigation schließen'))
+  menu.addEventListener('hidden.bs.collapse',()=>toggle.setAttribute('aria-label','Navigation öffnen'))
+  if(find('#system')){
+    const section=()=>{
+      if(!['#settings-brand','#portal'].includes(location.hash))return
+      const url=new URL(location.href)
+      url.searchParams.set('section',location.hash.slice(1))
+      history.replaceState(null,'',url)
+    }
+    window.addEventListener('hashchange',section)
+    section()
+  }
+})()

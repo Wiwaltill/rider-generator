@@ -13,6 +13,8 @@ $updateState=PortalSuiteUpdater\run([
         'public/index.php','public/.htaccess','public/portal-login.php','public/app.js','public/theme.js',
         'app/texts.php','app/templates.php','public/texts.js','public/stage.js','public/rider-design.js','public/pdf.js',
         'public/jspdf/jspdf.umd.min.js','public/jspdf/LiberationSans-Regular.ttf','public/jspdf/LiberationSans-Bold.ttf',
+        'app/confirmation.php','public/toast.js','public/management.js','public/icon.svg','public/password-visibility.js','public/password-visibility.css',
+        'public/bootstrap-icons/bootstrap-icons.css','public/bootstrap-icons/fonts/bootstrap-icons.woff2','public/bootstrap-icons/fonts/bootstrap-icons.woff',
         'public/team.js','public/system.js','public/style.css','public/paper.css','public/updater-ui.js',
         'public/bootstrap/bootstrap.min.css','public/bootstrap/bootstrap.bundle.min.js',
         'app/portal-updater/controller.php','app/portal-updater/engine.php','app/portal-updater/view.php',

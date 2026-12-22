@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-default-theme="<?= h($brand['theme']??'system') ?>">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= $install?'Einrichtung':'Anmeldung' ?> · Rider Generator<?= $user?' · '.h($user['company']):'' ?></title>
-<link rel="icon" href="icon.svg">
+<link rel="icon" href="icon.svg?v=<?= filemtime(__DIR__.'/../public/icon.svg') ?>">
 <link rel="stylesheet" href="bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="bootstrap-icons/bootstrap-icons.css">
-<link rel="stylesheet" href="password-visibility.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="password-visibility.css?v=<?= filemtime(__DIR__.'/../public/password-visibility.css') ?>">
+<link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__.'/../public/style.css') ?>">
 <?php require __DIR__.'/brand.php'; ?>
 <body class="bg-body-tertiary d-flex flex-column min-vh-100">
 <header class="bg-primary text-white py-3 shadow-sm"><div class="container-xxl fw-bold fs-5"><?php if($logo): ?><img src="<?= h($logo) ?>" class="brand-logo" alt="Firmenlogo"><?php else: ?><i class="bi bi-soundwave"></i><?php endif ?> Rider Generator</div></header>
@@ -15,7 +15,7 @@
 <form class="card shadow-sm p-4" method="post" action="?action=<?= $install?'install':'login' ?>">
 <h1 class="h4"><?= $install?'Rider Generator einrichten':h($user['company']) ?></h1>
 <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
-<?php if($error): ?><div class="alert alert-danger"><?= h($error) ?></div><?php endif ?>
+<?php if($error): ?><div class="alert alert-danger" data-initial-toast data-type="danger"><?= h($error) ?></div><?php endif ?>
 <?php if($enabled): ?><a href="./" class="btn btn-primary">Mit Produktionsportal anmelden</a><h2 class="h6 mt-4">Lokaler Wartungszugang</h2><?php endif ?>
 <?php if($install): ?>
 <p class="text-success"><i class="bi bi-check-circle-fill"></i> PHP, SQLite und Speicherverzeichnis bereit</p>
@@ -30,4 +30,6 @@
 <button class="btn btn-primary"><?= $install?'Einrichtung abschließen':'Anmelden' ?></button>
 </form></main>
 <?php require __DIR__.'/portal-updater/footer.php'; PortalSuiteUi\footer('Rider Generator','Wiwaltill/rider-generator',null); ?>
-<script src="password-visibility.js"></script></body></html>
+<script src="toast.js?v=<?= filemtime(__DIR__.'/../public/toast.js') ?>"></script>
+<script src="theme.js?v=<?= filemtime(__DIR__.'/../public/theme.js') ?>"></script>
+<script src="password-visibility.js?v=<?= filemtime(__DIR__.'/../public/password-visibility.js') ?>"></script></body></html>

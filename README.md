@@ -62,7 +62,7 @@ Unter **Team** können Admins lokale Konten anlegen, Passwörter zurücksetzen, 
 
 ## Firmenauftritt
 
-Unter **System → Corporate Design** Firmenname, Logo (PNG, JPEG oder WebP bis 5 MB), Hauptfarbe, Headerfarbe und Standarddarstellung einstellen. Wie im Produktionsportal lassen sich beide Farben per Hex-Wert, Farbton, Sättigung, Helligkeit oder Farbvorschlag wählen. Kontrastwerte und Vorschau aktualisieren sich sofort. „Zurücksetzen“ stellt die jeweilige Farbe auf #0D6EFD. Bei der Portal-Kopplung werden die Designwerte einschließlich Logo abgerufen. Der Schalter im Bereich Corporate Design legt fest, ob sie verwendet werden. Die lokalen Werte bleiben in SQLite erhalten. Zum Aktualisieren des Portaldesigns die Verbindung erneut prüfen. Persönliche Darstellungswünsche haben Vorrang. Der Firmenauftritt gilt für die Weboberfläche.
+Unter **System → Corporate Design** Firmenname, Logo (PNG, JPEG oder WebP bis 5 MB), Hauptfarbe, Headerfarbe und Standarddarstellung einstellen. Wie im Produktionsportal lassen sich beide Farben per Hex-Wert, Farbton, Sättigung, Helligkeit oder Farbvorschlag wählen. Kontrastwerte und Vorschau aktualisieren sich sofort. „Zurücksetzen“ stellt die jeweilige Farbe auf #0D6EFD. Bei der Portal-Kopplung werden die Designwerte einschließlich Logo abgerufen. Der Schalter im Bereich Corporate Design legt fest, ob sie verwendet werden. Die lokalen Werte bleiben in SQLite erhalten. Bei aktiver Übernahme prüft der nächste angemeldete Seitenaufruf nach 15 Minuten das Portaldesign erneut. Bei einem Abruffehler bleibt der letzte gültige Stand erhalten. Nach fünf Minuten versucht der Generator den Abruf erneut. „Nur prüfen“ testet eingegebene Kopplungsdaten ohne sie zu speichern. Persönliche Darstellungswünsche haben Vorrang. Der Firmenauftritt gilt für die Weboberfläche.
 
 ## GitHub-Updates
 
@@ -74,7 +74,7 @@ PHP 8.2+, ZipArchive, ausgehendes HTTPS zu api.github.com und codeload.github.co
 
 Vor dem Update die SQLite-Datenbank sichern, offene Rider speichern und danach neu anmelden. Beim ersten Aufruf werden bestehende Rider automatisch aus den bisherigen Kontodaten in die Tabelle riders übernommen. Die erste lokale Anmeldung behält die Adminrolle. Bestehende Portalidentitäten starten als Freelancer. Bei doppelten alten Kennungen erhält der zweite Rider eine neue Adresse. Nach der Umstellung gelten die Teamrechte auch für bestehende Projekte. Ein Code-Rollback allein stellt den früheren Datenstand nicht wieder her.
 
-Jeder Rider wird einzeln gespeichert (maximal 4 MB je Anfrage). Parallel geänderte Stände werden abgewiesen. Bei einem Konflikt offene Änderungen manuell sichern und nach Neuladen erneut eintragen. Die Sitzung läuft nach spätestens zwei Stunden Inaktivität ab. Details siehe [SSO-Abgleich](SSO.md).
+Jeder Rider wird einzeln gespeichert (maximal 4 MB je Anfrage). Parallel geänderte Stände werden abgewiesen. Bei einem Konflikt offene Änderungen manuell sichern und nach Neuladen erneut eintragen. Die Sitzung läuft nach spätestens zwei Stunden Inaktivität ab. Nach der Anmeldung öffnet sich die zuvor angeforderte Seite mit Rider und Reiter oder dem gewählten Systemabschnitt. Bei einem abgelaufenen Zugang während der Bearbeitung über „Erneut anmelden“ ein neues Fenster öffnen. Das ursprüngliche Fenster mit dem Entwurf geöffnet lassen und dort nach der Anmeldung mit demselben Konto ausdrücklich erneut speichern. Ungespeicherte Eingaben bleiben nur im geöffneten Fenster. Details siehe [SSO-Abgleich](SSO.md).
 
 ## Test
 

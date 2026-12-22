@@ -26,7 +26,7 @@ natcasesort($categories);
     </select>
     <input type="search" class="form-control mb-3" id="textSearch" placeholder="Überschrift oder Inhalt suchen" aria-label="Bausteine suchen">
     <?php foreach($library as $entry): ?>
-    <details class="py-3 border-top" data-template data-category="<?= h($entry['category']) ?>">
+    <details class="py-3 border-top" data-template data-id="<?= $entry['id'] ?>" data-category="<?= h($entry['category']) ?>">
         <summary class="fw-semibold text-break"><?= h($entry['title']) ?> <span class="badge text-bg-secondary"><?= h($entry['category']) ?></span> <small class="fw-normal text-body-secondary"><?= $entry['shared']?'Team':'Privat' ?></small></summary>
         <?php if($entry['editable']): ?>
         <form class="vstack gap-3 mt-3" method="post" action="?action=template">
@@ -45,8 +45,5 @@ natcasesort($categories);
     </details>
     <?php endforeach ?>
 </section>
-<dialog class="bg-body text-body rounded border p-4"><form method="dialog">
-    <h2 class="h5">Textbaustein löschen?</h2><p></p><button class="btn btn-secondary">Abbrechen</button>
-    <button class="btn btn-danger" value="delete">Löschen</button>
-</form></dialog>
+<?php require __DIR__.'/confirmation.php'; ?>
 <script src="texts.js?v=<?= filemtime(__DIR__.'/../public/texts.js') ?>" defer></script>

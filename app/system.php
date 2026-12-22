@@ -6,10 +6,10 @@
         <a class="btn btn-sm btn-outline-secondary" href="?page=updates"><i class="bi bi-arrow-repeat me-1"></i>Updates</a>
     </nav>
     <?php if(isset($_SESSION['notice'])): ?>
-        <div class="alert alert-info alert-dismissible" role="status"><?= h($_SESSION['notice']) ?>
+        <div class="alert alert-<?= !empty($_SESSION['noticeError'])?'danger':'success' ?> alert-dismissible" role="status"><?= h($_SESSION['notice']) ?>
             <button class="btn-close" data-bs-dismiss="alert" aria-label="Schließen"></button>
         </div>
-    <?php unset($_SESSION['notice']); endif ?>
+    <?php unset($_SESSION['notice'],$_SESSION['noticeError']); endif ?>
     <div class="vstack gap-4">
         <section id="settings-brand" class="card card-body" tabindex="-1">
             <h2 class="h5 mb-3"><i class="bi bi-palette"></i> Corporate Design</h2>
@@ -111,6 +111,7 @@
                 <p class="form-text m-0">Die <a href="./?local=1">lokale Anmeldung</a> bleibt als Notfallzugang erreichbar.</p>
                 <div class="d-flex flex-wrap gap-2">
                     <button class="btn btn-primary"><i class="bi bi-link-45deg"></i> Verbindung prüfen und speichern</button>
+                    <button class="btn btn-outline-secondary" name="operation" value="test">Nur prüfen</button>
                     <?php if($enabled): ?><button class="btn btn-outline-danger" name="operation" value="disable" formnovalidate>Deaktivieren</button><?php endif ?>
                 </div>
             </form>

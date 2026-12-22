@@ -123,6 +123,13 @@ label > .form-control, label > .form-select { margin-top: .3rem; }
 }
 .brand-sample { color: var(--header-ink); background: var(--header); }
 .navbar-toggler{color:var(--header-ink)}
+@media(max-width:1199.98px){
+  .navbar-collapse.show {max-height:calc(100dvh - 4rem);overflow-y:auto}
+}
+@media(min-width:1200px){
+  .navbar-expand-xl .navbar-collapse {flex-shrink:0}
+  .navbar-brand {flex-shrink:1}
+}
 .account-name{max-width:12rem}
 .rider-search{flex:1 1 20rem;width:auto;min-width:0}
 .open-rider{flex:1 1 18rem;min-width:0}
@@ -209,7 +216,7 @@ label > .form-control, label > .form-select { margin-top: .3rem; }
 svg.plot{height:auto;max-width:100%;user-select:none}
 #board [data-item]{touch-action:none;cursor:grab;outline:none}
 #board [data-item]:active{cursor:grabbing}
-#board .chosen .handle,#board [data-item]:focus-visible .handle{stroke:#0d6efd;stroke-width:3;fill:#0d6efd12}
+#board .chosen .handle,#board [data-item]:focus-visible .handle{stroke:var(--brand);stroke-width:3;fill:rgba(var(--brand-rgb),.08)}
 #board [data-item]:hover .handle{stroke:#448ac8;stroke-width:3}
 #board svg{touch-action:none}
 #position{min-width:0}
@@ -223,3 +230,26 @@ svg.plot{height:auto;max-width:100%;user-select:none}
 }
 .style-dot{display:inline-block;width:.85rem;height:.85rem;border-radius:50%;margin-right:.45rem}
 #editor .form-control-color{width:3.3rem}
+
+.portal-toasts {
+    z-index: 2000;
+    inset: 0 auto auto 50%;
+    margin: 4rem 0 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    width: max-content;
+    max-width: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+.portal-toasts .toast { pointer-events: auto; max-width: calc(100vw - 2rem); box-shadow: var(--bs-box-shadow); }
+form[aria-busy=true] {opacity:.72;cursor:progress}
+dialog {width:32rem;max-width:min(32rem,calc(100vw - 2rem));overflow-wrap:anywhere}
+@media (prefers-reduced-motion:no-preference) {
+    dialog[open], .portal-toasts .toast, main {animation:rider-appear .15s ease-out}
+    @keyframes rider-appear {from{opacity:0}to{opacity:1}}
+}
+@media print {.portal-toasts .toast{display:none}}
+#resume {position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);z-index:2000;width:min(32rem,94vw)}
+#accountDialog {width:min(36rem,calc(100vw - 2rem))}

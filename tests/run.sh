@@ -10,6 +10,9 @@ sed -e "s|^\\\$base=.*|require __DIR__.'/mock.php'; \\\$base='https://rider.exam
 "${PHP:-php}"  -S 127.0.0.1:18946 -t "$tmp/public" >"$tmp/server.log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
+mkdir -p "$tmp/public/tools/rider"
+cp -R public/. "$tmp/public/tools/rider/"
+ln -sf "$tmp/public/index.php" "$tmp/public/tools/rider/index.php"
 sleep 1
 kill -0 "$server"
-node tests/editor.cjs
+RIDER_MOCK_SCENARIO="$tmp/app/scenario" node tests/editor.cjs
