@@ -86,6 +86,7 @@ function designEditor(style){
     ${sizePanel()}
     <fieldset class="border rounded p-3 mb-3">
       <legend class="float-none w-auto h6 px-1">Schriftfarben</legend>
+      ${style.logo?'<p class="form-text mt-0 mb-2" id="paletteHint" role="status">Logofarben werden ermittelt …</p>':''}
       <div class="row g-2">${colorFields(textColors,typeColors(active()))}</div>
       <button id="resetColors" class="btn btn-sm btn-outline-secondary mt-3">Schriftfarben zurücksetzen</button>
     </fieldset>
@@ -141,9 +142,16 @@ function logoPalette(image){
     while(luminance(hex(rgb))>limit)rgb=rgb.map(v=>v*.96)
     return hex(rgb)
   }
+  // Keep distinct original tones, including bright ones the automatic layout darkens.
+  const tones=[]
+  for(const {rgb,score} of colors){
+    if(tones.length===6 || score<colors[0].score*.015)break
+    if(tones.every(tone=>Math.hypot(...tone.map((v,i)=>v-rgb[i]))>=42))tones.push(rgb)
+  }
   const main=colors[0].rgb
   const dark=colors.find(c=>c.score>=colors[0].score*.05 && luminance(hex(c.rgb))<.08)
   return {
+    swatches:tones.map(hex),
     accent:darken(main,.18),
     ink:darken(dark?.rgb??main,.055),
     paper:hex(main.map(v=>255-(255-v)*.11))
@@ -220,6 +228,45 @@ function bindTemplates(kind,content,onLoad){
   remove.onclick=()=>confirmDelete(select.selectedOptions[0].textContent,()=>request('delete'))
   request('list')
 }
+async function showLogoSwatches(logo){
+  const hint=$('#paletteHint')
+  let palette
+  try{palette=await colorsFromLogo(logo)}
+  catch{hint.textContent='Die Logofarben konnten nicht ermittelt werden.';return}
+  if(!hint.isConnected)return
+  if(!palette){hint.textContent='Keine geeigneten Logofarben erkannt.';return}
+  hint.textContent='Klicke unter dem jeweiligen Feld auf eine Farbe aus dem Kundenlogo.'
+  for(const [key,label] of Object.entries(textColors)){
+    const input=$('[data-swatch="'+key+'"]')
+    const group=document.createElement('div')
+    group.className='d-flex flex-wrap gap-2 mt-2'
+    group.dataset.logoPalette=key
+    group.setAttribute('role','group')
+    group.setAttribute('aria-label','Logofarben für '+label)
+    for(const color of palette.swatches){
+      const button=document.createElement('button')
+      button.type='button'
+      button.className='logo-tone rounded-circle'
+      button.dataset.tone=color
+      button.style.backgroundColor=color
+      button.style.color=legibleText(color)
+      button.title=color.toUpperCase()
+      button.setAttribute('aria-label',label+' in '+button.title)
+      button.onclick=()=>{input.value=color;input.oninput()}
+      group.append(button)
+    }
+    const warning=document.createElement('small')
+    warning.className='form-text d-block'
+    warning.setAttribute('role','status')
+    input.closest('.input-group').after(group,warning)
+    function sync(){
+      for(const button of group.children)button.setAttribute('aria-pressed',String(button.dataset.tone===input.value))
+      warning.textContent=luminance(input.value)>.18?'Geringer Kontrast auf Weiß.':''
+    }
+    input.addEventListener('change',sync)
+    sync()
+  }
+}
 function bindDesign(style){
   bindFonts(style)
   bindTemplates('layout',style,result=>{
@@ -271,7 +318,9 @@ function bindDesign(style){
   function syncInheritedColors(){
     for(const [key,value] of Object.entries(typeColors(active()))){
       if(style[key])continue
-      $('[data-swatch="'+key+'"]').value=value
+      const input=$('[data-swatch="'+key+'"]')
+      input.value=value
+      input.dispatchEvent(new Event('change'))
       $('#hex-'+key).value=value.toUpperCase()
     }
   }
@@ -282,6 +331,7 @@ function bindDesign(style){
       style[key]=swatch.value
       if(key==='accent')syncInheritedColors()
       code.value=swatch.value.toUpperCase()
+      swatch.dispatchEvent(new Event('change'))
       changed()
     }
     code.oninput=()=>{
@@ -289,6 +339,7 @@ function bindDesign(style){
       if(code.validity.valid){
         style[key]=swatch.value=code.value.toLowerCase()
         if(key==='accent')syncInheritedColors()
+        swatch.dispatchEvent(new Event('change'))
         changed()
       }
     }
@@ -297,6 +348,7 @@ function bindDesign(style){
   $('#headerStyle').onchange=e=>{style.header=e.target.value;syncInheritedColors();syncSizes();changed()}
   $('#paired').onchange=e=>{style.columns=e.target.checked;changed()}
   if(style.logo){
+    showLogoSwatches(style.logo)
     $('#clearLogo').onclick=()=>{style.logo='';style.showName=true;refresh()}
     $('#showName').onchange=e=>{style.showName=e.target.checked;changed()}
     $('#logoHeight').oninput=e=>{
@@ -321,7 +373,10 @@ function bindDesign(style){
       const automatic=!file || $('#autoLogoColors').checked
       const palette=automatic?await colorsFromLogo(logo):null
       style.logo=logo
-      if(palette)Object.assign(style,palette)
+      if(palette){
+        const {accent,ink,paper}=palette
+        Object.assign(style,{accent,ink,paper})
+      }
       if(file && style.header!=='classic')style.showName=false
       refresh()
       $('#autoLogoColors').checked=automatic
