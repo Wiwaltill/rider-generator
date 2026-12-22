@@ -90,12 +90,31 @@ function sortTemplates(PDO $db,array $user,array $library): void {
     $category=$_POST['category']??null;
     $ids=json_decode((string)$_POST['order'],true);
     $expected=array_column(array_filter($library,fn($row)=>$row['category']===$category),'id');
-    if(!$expected || !is_array($ids) || !array_is_list($ids)) stopRequest(422,'Ungültige Reihenfolge.');
+    if(!is_string($category) || $category==='' || strlen($category)>480 || !is_array($ids) || !array_is_list($ids))
+        stopRequest(422,'Ungültige Reihenfolge.');
+    $move=(int)($_POST['move']??0);
+    if($move){
+        $item=array_column($library,null,'id')[$move]??null;
+        if(empty($item['editable'])) stopRequest(403,'Kein Zugriff auf diesen Textbaustein.');
+        if($item['category']===$category || $item['version']!==(int)($_POST['version']??-1))
+            stopRequest(409,'Der Baustein wurde inzwischen geändert.');
+        $expected[]=$move;
+    }
+    if(!$expected) stopRequest(422,'Ungültige Reihenfolge.');
     $check=$ids;
     sort($check);
     sort($expected);
     if($check!==$expected) stopRequest(409,'Die Kategorie wurde inzwischen geändert.');
     $db->beginTransaction();
+    if($move){
+        $update=sql($db,'UPDATE templates SET category=?,title=?,version=version+1 WHERE id=? AND version=?',
+            [$category,$item['title']===$item['category']?$category:$item['title'],$move,$item['version']]);
+        if(!$update->rowCount()){
+            $db->rollBack();
+            stopRequest(409,'Der Baustein wurde inzwischen geändert.');
+        }
+        sql($db,'DELETE FROM template_positions WHERE template=?',[$move]);
+    }
     $save=$db->prepare('INSERT OR REPLACE INTO template_positions(uid,template,position) VALUES(?,?,?)');
     foreach($ids as $position=>$id) $save->execute([$user['id'],$id,$position]);
     $db->commit();

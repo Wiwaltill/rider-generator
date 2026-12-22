@@ -36,7 +36,7 @@ $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','An
 <p class="text-body-secondary" id="noTexts" hidden>Keine passenden Textbausteine gefunden.</p>
 <div class="text-groups">
 <?php foreach($groups as $category=>$items): ?>
-<section class="text-group" data-group="<?= h((string)$category) ?>">
+<section class="text-group" data-icon="<?= $icons[$category]??'file-text-fill' ?>" data-group="<?= h((string)$category) ?>">
     <div class="d-flex align-items-center gap-2 mb-2">
         <h2 class="h6 mb-0 text-break"><?= h((string)$category) ?></h2>
         <span class="small text-body-secondary" data-count><?= count($items) ?></span>

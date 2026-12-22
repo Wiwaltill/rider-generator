@@ -49,8 +49,8 @@ for(const group of groups){
     category.value=group.dataset.group
     creation.elements.content.focus()
   }
-  setupTextOrder(group,creation.elements.csrf.value)
 }
+setupTextOrder(document.querySelector('.text-groups'),creation.elements.csrf.value,()=>filter.onchange())
 filter.onchange=search.oninput=()=>{
   const term=search.value.trim().toLocaleLowerCase('de')
   for(const entry of entries){
@@ -59,9 +59,13 @@ filter.onchange=search.oninput=()=>{
   }
   for(const group of groups){
     const count=group.querySelectorAll('[data-template]:not([hidden])').length
-    group.hidden=count===0
+    group.hidden=count===0 && (!!term || !!filter.value && filter.value!==group.dataset.group)
     group.querySelector('[data-count]').textContent=count
-    for(const grip of group.querySelectorAll('[data-grip]'))grip.hidden=count<2 || !!term
+    group.querySelectorAll('[data-grip]').forEach((grip,index)=>{
+      const editable=!!grip.closest('[data-template]').querySelector('form')
+      grip.hidden=!!term || (count<2 && (!editable || !!filter.value || groups.length<2))
+      grip.setAttribute('aria-label','Baustein '+(index+1)+' verschieben')
+    })
   }
   document.querySelector('#noTexts').hidden=[...entries].some(entry=>!entry.hidden)
 }
@@ -102,65 +106,112 @@ filter.onchange()
 }
 setupTexts()
 
-function setupTextOrder(group,csrf){
-  const rows=()=>[...group.querySelectorAll('[data-template]')]
+function setupTextOrder(board,csrf,update){
+  const rows=group=>[...group.querySelectorAll('[data-template]')]
   let busy=false,drag=null
-  async function persist(before,grip){
-    const order=rows()
-    if(order.every((item,i)=>item===before[i]))return
+  async function move(item,group,before){
+    const source=item.closest('[data-group]')
+    const cross=source!==group
+    const form=item.querySelector('form')
+    if(busy || (cross && !form) || before===item || (!cross && item.nextElementSibling===before))return
+    const order=rows(group).filter(row=>row!==item)
+    order.splice(before?order.indexOf(before):order.length,0,item)
+    const body=new URLSearchParams({csrf,category:group.dataset.group,order:JSON.stringify(order.map(row=>Number(row.dataset.id)))})
+    if(cross){
+      body.set('move',item.dataset.id)
+      body.set('version',form.elements.version.value)
+    }
     busy=true
+    board.inert=true
     try{
-      const body=new URLSearchParams({csrf,category:group.dataset.group,order:JSON.stringify(order.map(item=>Number(item.dataset.id)))})
       const response=await fetch('?action=template',{method:'POST',body})
       if(response.status===401)riderLoginRequired()
       if(response.status!==204)throw Error()
-      PortalToast('Reihenfolge gespeichert.')
+      group.insertBefore(item,before)
+      if(cross){
+        item.dataset.category=group.dataset.group
+        form.elements.version.value=Number(form.elements.version.value)+1
+        item.querySelector('.tile-icon').className='tile-icon bi bi-'+group.dataset.icon
+      }
+      update()
+      PortalToast(cross?'Baustein verschoben.':'Reihenfolge gespeichert.')
     }catch{
-      group.append(...before)
-      PortalToast('Reihenfolge konnte nicht gespeichert werden.','danger')
+      PortalToast('Verschieben fehlgeschlagen. Bitte die Bibliothek neu laden.','danger')
     }finally{
       busy=false
-      grip.focus({preventScroll:true})
+      board.inert=false
+      item.querySelector('[data-grip]').focus({preventScroll:true})
     }
   }
-  for(const grip of group.querySelectorAll('[data-grip]')){
+  for(const grip of board.querySelectorAll('[data-grip]')){
     const item=grip.closest('[data-template]')
     grip.onclick=e=>e.preventDefault()
     grip.onkeydown=e=>{
       if(!['ArrowUp','ArrowDown'].includes(e.key))return
       e.preventDefault()
       if(busy || drag)return
-      const before=rows(),index=before.indexOf(item)
-      if(e.key==='ArrowUp' && index>0)before[index-1].before(item)
-      if(e.key==='ArrowDown' && index<before.length-1)before[index+1].after(item)
-      grip.focus({preventScroll:true})
-      persist(before,grip)
+      const group=item.closest('[data-group]')
+      const items=rows(group),index=items.indexOf(item)
+      const up=e.key==='ArrowUp'
+      if(up && index>0)return move(item,group,items[index-1])
+      if(!up && index<items.length-1)return move(item,group,items[index+2]||null)
+      const groups=[...board.querySelectorAll('[data-group]:not([hidden])')]
+      const next=groups[groups.indexOf(group)+(up?-1:1)]
+      if(next)move(item,next,up?null:rows(next)[0]||null)
     }
     grip.onpointerdown=e=>{
       if(e.button!==0 || busy || drag)return
       e.preventDefault()
-      drag={before:rows(),item,grip,id:e.pointerId}
-      group.setPointerCapture(e.pointerId)
+      drag={item,id:e.pointerId,source:item.closest('[data-group]'),editable:!!item.querySelector('form')}
+      board.setPointerCapture(e.pointerId)
       item.classList.add('sorting')
     }
   }
-  group.onpointermove=e=>{
-    if(drag?.id!==e.pointerId)return
-    const {item}=drag
-    const target=rows().find(row=>{
-      if(row===item)return false
-      const rect=row.getBoundingClientRect()
-      return e.clientY<(rect.top+rect.bottom)/2
-    })
-    if(target && item.nextElementSibling!==target)target.before(item)
-    else if(!target && item.nextElementSibling)group.append(item)
+  function clearMarker(){
+    drag.marker?.classList.remove('insert-before','insert-after','empty-target')
   }
-  group.onpointerup=group.onlostpointercapture=group.onpointercancel=e=>{
+  function position(){
+    clearMarker()
+    const {x,y,item,source,editable}=drag
+    const group=document.elementFromPoint(x,y)?.closest('[data-group]')
+    drag.group=null
+    if(!group || !board.contains(group) || (group!==source && !editable))return
+    const others=rows(group).filter(row=>row!==item)
+    const before=others.find(row=>{
+      const rect=row.getBoundingClientRect()
+      return y<(rect.top+rect.bottom)/2
+    })||null
+    if(group===source && item.nextElementSibling===before)return
+    drag.group=group
+    drag.before=before
+    drag.marker=before||others.at(-1)||group
+    drag.marker.classList.add(before?'insert-before':others.length?'insert-after':'empty-target')
+  }
+  function scroll(){
+    if(!drag || !board.isConnected)return
+    const speed=drag.y<85?-10:drag.y>innerHeight-60?10:0
+    if(!speed)return
+    const previous=scrollY
+    window.scrollBy({top:speed,behavior:'instant'})
+    if(previous===scrollY)return
+    position()
+    drag.frame=requestAnimationFrame(scroll)
+  }
+  board.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return
-    const {item,before,grip}=drag
+    drag.x=e.clientX
+    drag.y=e.clientY
+    position()
+    cancelAnimationFrame(drag.frame)
+    drag.frame=requestAnimationFrame(scroll)
+  }
+  board.onpointerup=board.onlostpointercapture=board.onpointercancel=e=>{
+    if(drag?.id!==e.pointerId)return
+    cancelAnimationFrame(drag.frame)
+    clearMarker()
+    const {item,group,before}=drag
     drag=null
     item.classList.remove('sorting')
-    if(e.type==='pointerup')persist(before,grip)
-    else group.append(...before)
+    if(e.type==='pointerup' && group)move(item,group,before)
   }
 }

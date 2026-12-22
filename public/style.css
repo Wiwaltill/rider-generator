@@ -291,3 +291,6 @@ dialog {width:32rem;max-width:min(32rem,calc(100vw - 2rem));overflow-wrap:anywhe
 
 [data-part].insert-before{box-shadow:0 -4px 0 var(--brand)}
 [data-part].insert-after{box-shadow:0 4px 0 var(--brand)}
+.text-tile.insert-before{box-shadow:0 -4px 0 var(--brand)}
+.text-tile.insert-after{box-shadow:0 4px 0 var(--brand)}
+.text-group.empty-target{outline:2px dashed var(--brand);outline-offset:3px}
