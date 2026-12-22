@@ -560,7 +560,7 @@ function setupStage(items,pasted){
   function paint(i,output=$('article svg.plot [data-layer="'+i+'"]')){
     const item=items[i]
     const transform=`translate(${item.x} ${item.y})`
-    const symbol=stageSymbol(item,i,legibleText(active()[5].paper),floor)
+    const symbol=stageSymbol(item,i,legibleText(riderStyles.classic.paper),floor)
     nodes[i].setAttribute('transform',transform)
     nodes[i].innerHTML=hitArea(item,floor)+symbol
     if(output){

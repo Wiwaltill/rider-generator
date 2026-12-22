@@ -140,7 +140,7 @@ label > .form-control, label > .form-select { margin-top: .3rem; }
 #tabs .nav-link:not(.active){color:var(--bs-secondary-color)}
 #tabs .active{border-color:var(--brand)}
 @media screen and (min-width:992px){
-  #preview{position:sticky;top:5rem;max-height:calc(100dvh - 6rem);overflow:auto}
+  #preview{overflow-anchor:none;position:sticky;top:5rem;max-height:calc(100dvh - 6rem);overflow:auto}
 }
 @media print{#preview article.border{border:0!important}}
 @media(max-width:575.98px){

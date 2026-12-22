@@ -255,6 +255,8 @@ function bindChoices(){
   filter()
 }
 function preview(){
+  const viewport=$('#preview')
+  const scrollTop=viewport.scrollTop
   const style=riderDesign(active())
   const paper=$('article')
   previewFonts(paper,style)
@@ -296,7 +298,8 @@ function preview(){
       const classes=[group[0][3]?'new-page':'',group.length===2?'pair':''].join(' ')
       return `<section class="${classes}">${group.map(row=>'<div>'+section(row)+'</div>').join('')}</section>`
     }).join('')}`
-
+  // Replacing the paper can temporarily collapse its scrollable height.
+  viewport.scrollTop=scrollTop
 }
 function render(pasted){
   stageKeys?.abort()

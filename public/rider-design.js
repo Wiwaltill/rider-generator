@@ -1,8 +1,8 @@
 'use strict'
 const riderStyles={
   classic:{name:'Klassisch',header:'classic',accent:'#1059bd',ink:'#152b44',paper:'#f7fafc',columns:false},
-  lime:{name:'Limette',header:'inline',accent:'#809615',ink:'#242122',paper:'#ebefcf',columns:true},
-  ocean:{name:'Ozean',header:'center',accent:'#0085b5',ink:'#152b44',paper:'#e1e6f0',columns:true}
+  lime:{name:'Limette',header:'inline',accent:'#809615',ink:'#242122',paper:'#f7fafc',columns:true},
+  ocean:{name:'Ozean',header:'center',accent:'#0085b5',ink:'#152b44',paper:'#f7fafc',columns:true}
 }
 function riderDesign(project){
   if(!project[5]){
@@ -96,7 +96,7 @@ function designEditor(style){
     <label class="w-100">Kundenlogo<input class="form-control" id="customerLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
     <div class="form-text">PNG, JPEG oder WebP bis 5 MB. Transparente Logos am besten als PNG hochladen.</div>
     <label class="mt-2"><input class="form-check-input" id="autoLogoColors" type="checkbox" checked> Farben beim Hochladen aus dem Logo übernehmen</label>
-    <div class="form-text">Passt Akzent, Grundschrift und Bühnenhintergrund an. Eigene Schriftfarben bleiben erhalten.</div>
+    <div class="form-text">Passt Akzent und Grundschrift an. Bühnenhintergrund und eigene Schriftfarben bleiben erhalten.</div>
     <div id="logoMessage" role="status" class="small mt-1"></div>
     ${style.logo?`<div class="d-flex flex-wrap align-items-center gap-2 my-2"><img class="logo-preview bg-white rounded border p-1" src="${escapeText(style.logo)}" alt="Kundenlogo">
        <button class="btn btn-sm btn-outline-primary" id="logoColors">Logofarben übernehmen</button>
@@ -104,10 +104,12 @@ function designEditor(style){
        <label class="w-100">Maximale Logohöhe <output id="heightLabel">${style.size} mm</output>
        <input type="range" class="form-range" min="10" max="36" id="logoHeight" value="${style.size}"></label>
        <label><input id="showName" class="form-check-input" type="checkbox" ${style.showName?'checked':''}> Produktionsname zusätzlich zum Logo</label>`:''}
-    <label class="w-100 mt-3">Kopfzeile<select class="form-select" id="headerStyle">
+    <label class="w-100 mt-3">Kopfzeile der Kompaktfassung<select class="form-select" id="headerStyle" aria-describedby="headerHint" ${longEdition(active())?'disabled':''}>
        ${[['classic','Klassisch mit Linie'],['inline','Logo neben dem Titel'],['center','Logo über dem Titel']].map(([key,name])=>`<option value="${key}" ${style.header===key?'selected':''}>${name}</option>`).join('')}
     </select></label>
+    <div class="form-text" id="headerHint">${longEdition(active())?'Die Langfassung hat ein eigenes Deckblatt.':'Bestimmt die Anordnung von Logo und Titel auf der ersten Seite.'}</div>
     <div class="row g-3 my-1">${colorFields(layoutColors,style)}</div>
+    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="neutralStage">Bühnenhintergrund zurücksetzen</button>
     <label class="mt-3"><input type="checkbox" class="form-check-input" id="paired" ${longEdition(active())?'disabled':''} ${style.columns?'checked':''}> Kompakt · Kurze Textbausteine paarweise nebeneinander</label>
     <p class="form-text">Lange Texte und Bausteine mit Unterschriftszeile bleiben über die volle Breite.</p>`
 }
@@ -154,8 +156,7 @@ function logoPalette(image){
   return {
     swatches:tones.map(hex),
     accent:darken(main,.18),
-    ink:darken(dark?.rgb??main,.055),
-    paper:hex(main.map(v=>255-(255-v)*.11))
+    ink:darken(dark?.rgb??main,.055)
   }
 }
 async function colorsFromLogo(url){
@@ -362,6 +363,11 @@ function bindDesign(style){
     }
     code.onblur=()=>{code.value=swatch.value.toUpperCase();code.classList.remove('is-invalid')}
   }
+  $('#neutralStage').onclick=()=>{
+    const input=$('[data-swatch="paper"]')
+    input.value=riderStyles.classic.paper
+    input.oninput()
+  }
   $('#headerStyle').onchange=e=>{style.header=e.target.value;syncInheritedColors();syncSizes();changed()}
   $('#paired').onchange=e=>{style.columns=e.target.checked;changed()}
   if(style.logo){
@@ -391,8 +397,8 @@ function bindDesign(style){
       const palette=automatic?await colorsFromLogo(logo):null
       style.logo=logo
       if(palette){
-        const {accent,ink,paper}=palette
-        Object.assign(style,{accent,ink,paper})
+        const {accent,ink}=palette
+        Object.assign(style,{accent,ink})
       }
       if(file && style.header!=='classic')style.showName=false
       refresh()
