@@ -114,7 +114,7 @@ function pasteOffset(group,items){
 function stageEditor(items){
   const tools=Object.entries(instruments).map(([type,[name,shape]])=>
     `<button class="stage-tool" draggable="true" data-instrument="${type}"><svg viewBox="-55 -40 110 80" aria-hidden="true" fill="white" stroke="#20354b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${name}</button>`).join('')
-  return `<p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein. ⌘A wählt alle aus, ⌘D dupliziert die Auswahl. Kopieren und einfügen mit ⌘C / ⌘V. Unter Windows und Linux Strg statt ⌘ verwenden.</p>
+  return `<p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein. ⌘A wählt alle aus, ⌘D dupliziert die Auswahl. ⌘C kopiert, ⌘X schneidet aus, ⌘V fügt ein. Unter Windows und Linux Strg statt ⌘ verwenden.</p>
     <div class="instrument-bar mb-3">${tools}</div>
     <div id="board">${stageSvg(items,true)}</div><div class="audience mb-3">PUBLIKUM</div>
     <div class="row g-2 align-items-end">
@@ -301,11 +301,13 @@ function setupStage(items,pasted){
       else if(selection.size)duplicate(items.filter((_,i)=>selection.has(i)))
       return
     }
-    if(key==='c' && selection.size && window.getSelection().isCollapsed){
+    if((key==='c' || key==='x') && selection.size && window.getSelection().isCollapsed){
       e.preventDefault()
       if(e.repeat)return
       stageClipboard=items.filter((_,i)=>selection.has(i)).map(item=>({...item}))
-      PortalToast(selection.size===1?'Bühnenelement kopiert.':selection.size+' Bühnenelemente kopiert.')
+      const label=selection.size===1?'Bühnenelement':selection.size+' Bühnenelemente'
+      if(key==='x')removeSelection()
+      PortalToast(label+(key==='x'?' ausgeschnitten.':' kopiert.'))
     }else if(key==='v' && stageClipboard.length){
       e.preventDefault()
       if(e.repeat)return
@@ -413,14 +415,13 @@ function setupStage(items,pasted){
     const pos=point(e)
     insert(type,{x:clamp(Math.round(pos.x),95,905),y:clamp(Math.round(pos.y),55,466)})
   }
+  function removeSelection(){
+    remember()
+    for(const i of [...selection].sort((a,b)=>b-a))items.splice(i,1)
+    refresh([])
+  }
   $('#removeItem').onclick=()=>{
-    const indices=[...selection].sort((a,b)=>b-a)
-    confirmDelete(indices.length===1?items[selected].label:indices.length+' Bühnenelemente',()=>{
-      remember()
-      for(const i of indices)items.splice(i,1)
-      selected=-1
-      refresh()
-    })
+    confirmDelete(selection.size===1?items[selected].label:selection.size+' Bühnenelemente',removeSelection)
   }
   board.onpointerdown=e=>{
     if(e.button!==0 || drag)return
