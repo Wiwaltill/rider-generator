@@ -25,3 +25,9 @@ article.rider-paper{container-type:inline-size;color:var(--ink)}
 .rider-paper.compact{font-size:clamp(11px,1vw,13px)}
 .rider-paper.compact p{line-height:1.35}
 .rider-paper.compact section+section{border-top:1px dotted #acb6bd;margin-top:12px}
+
+.rider-cover{min-height:145cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;break-inside:avoid}
+.rider-cover img{max-width:79%;height:auto;max-height:calc(3 * var(--logo-height));object-position:center;margin:0 0 10cqw}
+.rider-cover strong{font-size:7cqw;line-height:1.2}
+.rider-cover strong::before{content:"";display:block;width:17cqw;height:.55cqw;background:var(--accent);margin:0 auto 3cqw}
+.rider-cover h1{font-size:4.5cqw;color:var(--accent);letter-spacing:normal}

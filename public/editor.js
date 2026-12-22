@@ -73,7 +73,12 @@ function preview(){
   }
   const groups=sectionGroups(active())
   const [, , , , , , ,intro,other]=active()[0]
-  paper.innerHTML=paperHeader(style,name,version)+`
+  const header=long?`<div class="rider-cover">
+    ${style.logo?'<img alt="Bandlogo" src="'+e(style.logo)+'">':''}
+    <strong>Technical Rider</strong>
+    ${!style.logo||style.showName?'<h1>'+e(name||'Neue Produktion')+'</h1>':''}
+    </div><div class="new-page kicker">${e(name||'Neue Produktion')}<span>${version?'Version '+e(version):''}</span></div>`:paperHeader(style,name,version)
+  paper.innerHTML=header+`
     <p>${[event,venue,date.split('-').reverse().join('.')].filter(Boolean).map(e).join(' · ')}</p>
     ${long && intro?'<p>'+e(intro)+'</p>':''}
     <div class="${long && contact && other?'pair':''}">${[contact,long?other:''].filter(Boolean).map(value=>'<p>'+e(value)+'</p>').join('')}</div>
@@ -105,14 +110,14 @@ function render(pasted){
     const long=longEdition(active())
     html=`<fieldset class="mb-3"><legend class="fs-6 fw-semibold">Rider-Fassung</legend>
       <div class="d-flex flex-wrap gap-2">
-      ${[['compact','Kompakt','Bühnenplan und kurze Texte auf möglichst einer Seite.'],['long','Langfassung','Einleitung, Inhaltsverzeichnis, Technik und Bühnenplan auf eigener Schlussseite.']].map(([value,label,hint])=>
+      ${[['compact','Kompakt','Bühnenplan und kurze Texte auf möglichst einer Seite.'],['long','Langfassung','Deckblatt, Einleitung und Inhaltsverzeichnis ab dem zweiten Blatt, Technik und separater Bühnenplan.']].map(([value,label,hint])=>
         `<label class="border rounded p-3 flex-fill"><input class="form-check-input me-2" type="radio" name="edition" value="${value}" ${long===(value==='long')?'checked':''}><strong>${label}</strong><span class="d-block form-text">${hint}</span></label>`).join('')}
       </div></fieldset>`
     html+='<div class="row gx-3">'+labels.map((label,i)=>{
       const size=i===3 || i===4?'col-sm-6':'col-12'
       return '<div class="'+size+'">'+field(label,i,null,i===3?'date':i===5?'area':'text')+'</div>'
     }).join('')+'</div>'
-    if(long)html+=field('Weitere Kontaktperson',8,null,'area')+field('Einleitung für die Titelseite',7,null,'area')
+    if(long)html+=field('Weitere Kontaktperson',8,null,'area')+field('Einleitung auf Seite 2',7,null,'area')
   }
   if(tab===1)html=stageEditor(data)
   if(tab===4) html = blockEditor(data)

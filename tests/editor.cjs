@@ -109,7 +109,9 @@ const assert=require('node:assert/strict')
    const doc=await riderDocument(active())
    return {pages:doc.getNumberOfPages(),pdf:doc.output('datauristring').split(',')[1]}
  })
- assert(extendedPdf.pages>=3)
+ assert.equal(extendedPdf.pages,4)
+ assert.equal(await p.locator('.rider-cover strong').textContent(),'Technical Rider')
+ assert.equal(await p.locator('.rider-cover ol').count(),0)
  if(process.env.PREVIEW)await require('node:fs/promises').writeFile(process.env.PREVIEW+'-long.pdf',Buffer.from(extendedPdf.pdf,'base64'))
  await p.check('[name=edition][value=compact]')
  assert.equal(await p.locator('article ol').count(),0)
@@ -131,6 +133,14 @@ const assert=require('node:assert/strict')
  })
  await p.setInputFiles('#customerLogo',{name:'Kunde.png',mimeType:'image/png',buffer:Buffer.from(logo,'base64')})
  await p.waitForSelector('article .inline img')
+ if(process.env.PREVIEW){
+   const cover=await p.evaluate(async()=>{
+     const sample=structuredClone(active())
+     sample[0][6]='long'
+     return (await riderDocument(sample)).output('datauristring').split(',')[1]
+   })
+   await require('node:fs/promises').writeFile(process.env.PREVIEW+'-cover.pdf',Buffer.from(cover,'base64'))
+ }
  await p.fill('#hex-accent','#779412')
  await p.locator('#logoHeight').fill('24')
  await saved()

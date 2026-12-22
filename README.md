@@ -5,7 +5,7 @@ Technical Rider mit frei platzierbaren Instrumenten und wiederverwendbaren Texte
 Unter **Projekt → Rider-Fassung** wählst du den Aufbau für den aktuellen Rider.
 
 - **Kompakt** ist die Voreinstellung. Bühnenplan und Texte folgen der Bausteinreihenfolge. Kurze Texte lassen sich unter PDF-Layout zweispaltig anordnen. Bei mehr Inhalt oder manuellen Seitenumbrüchen folgen weitere Seiten.
-- **Langfassung** bietet eine Einleitung und eine zweite Kontaktperson auf der Titelseite. Das PDF enthält ein verlinktes Inhaltsverzeichnis mit automatisch berechneten Seitenzahlen. Die Texte folgen einspaltig, der Bühnenplan kommt auf eine eigene Seite am Ende.
+- **Langfassung** beginnt mit einem unnummerierten Deckblatt mit Bandlogo und Titel. Auf dem zweiten Blatt beginnt die Zählung mit Seite 1. Dort folgen Einleitung, Kontakte und Inhaltsverzeichnis. Das PDF enthält ein verlinktes Inhaltsverzeichnis mit automatisch berechneten Seitenzahlen. Die Texte folgen einspaltig, der Bühnenplan kommt auf eine eigene Seite am Ende.
 
 Beim Wechsel bleiben Einleitung, zweite Kontaktperson, Layout und Bausteine gespeichert. Einleitung und zweite Kontaktperson erscheinen nur in der Langfassung. Bestehende Rider ohne Auswahl öffnen sich in der Kompaktfassung.
 

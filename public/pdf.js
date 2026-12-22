@@ -147,8 +147,28 @@ async function riderDocument(project){
     })
     y+=height
   }
-  startPage()
-  if(!logo || style.showName)write(production,compact?16:24,true,navy,compact?7:10)
+  // PDF links use physical pages. Printed page numbers exclude the cover.
+  const coverPages=compact?0:1
+  if(compact){
+    startPage()
+    if(!logo || style.showName)write(production,16,true,navy,7)
+  }else{
+    const logoHeight=picture?Math.min(style.size*3,140*picture.height/picture.width):0
+    const showName=!logo || style.showName
+    font(22,true)
+    const names=showName?doc.splitTextToSize(production,width):[]
+    const top=144-(logoHeight+(logo?18:0)+22+Math.min(names.length,6)*10)/2
+    y=top
+    if(logo)y+=placeLogo(105,top,140,logoHeight)+18
+    doc.setDrawColor(blue).setLineWidth(1).line(90,y,120,y)
+    font(34,true)
+    doc.text('Technical Rider',105,y+18,{align:'center'})
+    font(22,true,blue)
+    if(names.length>6)names.splice(5,Infinity,fit(names.slice(5).join(' '),width))
+    names.forEach((value,i)=>doc.text(value,105,y+32+i*10,{align:'center'}))
+    startPage(true)
+    if(version)write('Version '+version,10,true,blue)
+  }
   write([event,venue,date.split('-').reverse().join('.')].filter(Boolean).join('   ·   '),11,true,muted,5.5)
   const groups=sectionGroups(project)
   const [, , , , , , ,intro,other]=project[0]
@@ -200,16 +220,16 @@ async function riderDocument(project){
   for(const entry of contents){
     doc.setPage(entry.page)
     font(10,true,blue)
-    doc.text(String(entry.target),right,entry.y,{align:'right'})
+    doc.text(String(entry.target-coverPages),right,entry.y,{align:'right'})
     doc.link(left,entry.y-4,width,6,{pageNumber:entry.target})
   }
   const pages=doc.getNumberOfPages()
-  for(let page=1;page<=pages;page++){
+  for(let page=1+coverPages;page<=pages;page++){
     doc.setPage(page)
     doc.setDrawColor(line).setLineWidth(.3).line(left,281,right,281)
     font(8.5,false,muted)
     doc.text(fit(production,135),left,287)
-    doc.text('Seite '+page+' / '+pages,right,287,{align:'right'})
+    doc.text('Seite '+(page-coverPages)+' / '+(pages-coverPages),right,287,{align:'right'})
   }
   return doc
 }
