@@ -64,6 +64,26 @@ function blockEditor(rows){
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
     </div>`}).join('')
 }
+function insertSelectedTexts(rows){
+  const sections=new Map()
+  for(const [index,[kind,label]] of rows.entries()){
+    if(kind==='text' && !sections.has(label))sections.set(label,index)
+  }
+  let first
+  for(const i of chosenTexts){
+    const {category,content}=library[i]
+    if(!sections.has(category)){
+      sections.set(category,rows.length)
+      rows.push(['text',category,'',''])
+    }
+    const index=sections.get(category)
+    first??=index
+    const row=rows[index]
+    row[2]=row[2].trim()?row[2]+'\n\n'+content:content
+  }
+  chosenTexts.clear()
+  return first
+}
 function copiedBlock(){
   const [n,i]=$('#copyText').value.split(':')
   return [...blocks(projects[n])[i]]
@@ -216,11 +236,8 @@ $('#editor').onclick = ({target})=>{
   const data = active()[tab], d = button.dataset
   if('edit' in d){tab=Number(d.edit);render();return}
   if('insert' in d || 'empty' in d || 'copyText' in d){
-    const first=data.length
-    if('insert' in d){
-      for(const i of chosenTexts)data.push(['text',library[i].title,library[i].content,''])
-      chosenTexts.clear()
-    }else data.push('empty' in d?['text','','','']:copiedBlock())
+    const first='insert' in d?insertSelectedTexts(data):data.length
+    if(!('insert' in d))data.push('empty' in d?['text','','','']:copiedBlock())
     refresh()
     $('#editor textarea[data-row="'+first+'"]').focus()
     return

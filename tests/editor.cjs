@@ -362,8 +362,28 @@ const assert=require('node:assert/strict')
  await p.selectOption('#blockCategory',{label:'Licht'})
  assert.equal(await p.locator('[data-choice]:visible').count(),0)
  await p.click('[data-insert]')
- assert.deepEqual(await p.evaluate(()=>active()[4].slice(-2).map(row=>row[2])),['Zwei Stellplätze reservieren.','Bitte den rückwärtigen Bühneneingang öffnen.'])
- assert((await p.textContent('article')).includes('Bühneneingang'))
+ const logisticsText='Zwei Stellplätze reservieren.\n\nBitte den rückwärtigen Bühneneingang öffnen.'
+ assert.deepEqual(await p.evaluate(()=>active()[4].at(-1)),['text','Logistik',logisticsText,''])
+ assert.equal(await p.locator('article h3').filter({hasText:'Logistik'}).count(),1)
+ assert.equal(await p.locator('#editor textarea').last().inputValue(),logisticsText)
+ await saved()
+ await p.reload()
+ await p.waitForSelector('#blockChoices')
+ assert.equal(await p.locator('article p').filter({hasText:'Bühneneingang'}).textContent(),logisticsText)
+ if(process.env.PREVIEW){
+   for(const edition of ['compact','long']){
+     const output=await p.evaluate(async edition=>{
+       const sample=structuredClone(active())
+       sample[0][6]=edition
+       return (await riderDocument(sample)).output('datauristring').split(',')[1]
+     },edition)
+     await require('node:fs/promises').writeFile(process.env.PREVIEW+'-grouped-'+edition+'.pdf',Buffer.from(output,'base64'))
+   }
+ }
+ await p.locator('[data-choice]').filter({hasText:'Stellplätze'}).locator('input').check()
+ await p.click('[data-insert]')
+ assert.deepEqual(await p.evaluate(()=>active()[4].filter(row=>row[1]==='Logistik').map(row=>row[2])),[logisticsText+'\n\nZwei Stellplätze reservieren.'])
+ await p.locator('#editor textarea').last().fill(logisticsText)
  await saved()
  await p.click('#menu a[href="./"]')
  await p.click('#create')
