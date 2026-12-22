@@ -5,9 +5,9 @@ Technical Rider mit Projektdaten, technischem Kontakt, Bühnenraster, Inputliste
 ## Installation
 
 1. PHP 8.2 oder neuer mit PDO SQLite und Sessions bereitstellen. HTTPS aktivieren. Bei einem Proxy muss PHP den HTTPS-Status vom Webserver erhalten.
-2. Die Verzeichnisse app und public nebeneinander hochladen. **Nur public/ als Webroot der Domain festlegen.** Daneben storage/ anlegen und dem PHP-Prozess Schreibrechte geben. Bei schreibbarem Elternverzeichnis erstellt PHP den Ordner selbst. Keine Composer- oder npm-Installation nötig.
+2. Die Verzeichnisse app und public sowie portal-version.json nebeneinander hochladen. **Nur public/ als Webroot der Domain festlegen.** Daneben storage/ anlegen und dem PHP-Prozess Schreibrechte geben. Bei schreibbarem Elternverzeichnis erstellt PHP den Ordner selbst. Keine Composer- oder npm-Installation nötig.
 3. Zugriff bis zum Abschluss der Ersteinrichtung auf den Betreiber beschränken. Wer die Einrichtung zuerst abschließt, wird Administrator. Die Domain öffnen, Firmenname, Benutzername, E-Mail und Passwort eintragen. Der Assistent legt storage/rider.sqlite an. Nach der Einrichtung erscheint bei weiteren Aufrufen die Anmeldung.
-4. Zur Sicherung bei gestoppten Schreibzugriffen storage/ privat sichern. Bei Updates nur app und public ersetzen. Die Datenbank enthält Kundeninformationen und den Passwort-Hash.
+4. Zur Sicherung bei gestoppten Schreibzugriffen storage/ privat sichern. Bei manuellen Updates app, public und portal-version.json gemeinsam ersetzen. Die Datenbank enthält Kundeninformationen und den Passwort-Hash.
 
 Lokal im Projektordner mit `php -S 127.0.0.1:8080 -t public` starten und [im Browser öffnen](http://127.0.0.1:8080/). HTTP ist nur am lokalen PHP-Entwicklungsserver vorgesehen.
 
@@ -22,10 +22,20 @@ Unter „Bausteine“ Abschnitte anlegen, umbenennen und verschieben. Auch Bühn
 3. Im Rider Generator Portal-Adresse inklusive ggf. index.php, Dienst-ID und Kopplungsschlüssel eintragen. „Prüfen und aktivieren“ wählen. Vorhandene Schlüssel lassen sich ersetzen. Die SQLite-Datei enthält den Schlüssel und muss privat bleiben.
 4. Zum Test in einem zweiten Browser die Dienstekachel öffnen. Zum lokalen Wartungszugang nach Abmeldung die Startadresse mit ?local=1 öffnen. Dort kann der lokale Admin die Kopplung deaktivieren. Die App-Abmeldung beendet die Portalsitzung nicht.
 
+## Firmenauftritt
+
+Unter **System → Firmenauftritt** Firmenname, Logo (PNG, JPEG oder WebP bis 5 MB), Hauptfarbe, Headerfarbe und Standarddarstellung einstellen. Bei der Portal-Kopplung werden die Designwerte einschließlich Logo abgerufen. Der Schalter im Firmenauftritt legt fest, ob sie verwendet werden. Die lokalen Werte bleiben in SQLite erhalten. Zum Aktualisieren des Portaldesigns die Verbindung erneut prüfen. Persönliche Darstellungswünsche haben Vorrang. Der Firmenauftritt gilt für die Weboberfläche.
+
+## GitHub-Updates
+
+Als lokaler Administrator unter **System → Updates** die Prüfung manuell starten. Der Updater verwendet ausschließlich stabile Releases von Wiwaltill/rider-generator. Der Tag (z. B. v1.0.0) muss zur Version in portal-version.json passen. Ein Push allein löst keine Installation aus.
+
+PHP 8.2+, ZipArchive, ausgehendes HTTPS zu api.github.com und codeload.github.com sowie Schreibrechte auf die Programmdateien sind erforderlich. Vor der bestätigten Installation sichert der Updater den Programmcode unter storage/.portal-updater außerhalb des Webroots. Diese Sicherung enthält keine Kundendaten. Die SQLite-Datenbank separat sichern. Über den Updatebereich lässt sich die letzte Codeversion wiederherstellen. Datenbankänderungen bleiben bestehen. Bei unterbrochenen Installationen den lokalen Zugang über ?local=1 nutzen und ?page=system öffnen.
+
 ## Stand
 
 Ein lokales Administratorkonto und separate Projektbereiche pro Portalkonto. Keine gemeinsamen Projekte oder Teamrollen. Die Rider eines Kontos werden zusammen gespeichert (maximal 4 MB JSON). Parallel geänderte Stände werden abgewiesen. Bei einem Konflikt offene Änderungen manuell sichern und nach Neuladen erneut eintragen. Die Sitzung läuft nach spätestens zwei Stunden Inaktivität ab. Details siehe [SSO-Abgleich](SSO.md).
 
 ## Test
 
-Mit PHP, Node.js und lokal verfügbarem Playwright samt Chromium `sh tests/run.sh` ausführen. PHP und CHROME können als Umgebungsvariablen auf die jeweiligen Programme zeigen. Der Test verwendet eine temporäre Kopie, simulierte Portalantworten und Port 18946. Den API-Client separat mit `php tests/portal.php` prüfen.
+Mit PHP, Node.js und lokal verfügbarem Playwright samt Chromium `sh tests/run.sh` ausführen. PHP und CHROME können als Umgebungsvariablen auf die jeweiligen Programme zeigen. Der Test verwendet eine temporäre Kopie, simulierte Portalantworten und Port 18946. Den API-Client separat mit `php tests/portal.php` und die Update- und Wiederherstellungslogik mit `php tests/updater.php` prüfen.

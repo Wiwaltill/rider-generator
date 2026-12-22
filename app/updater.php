@@ -1,0 +1,20 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/portal-updater/controller.php';
+$updateState=PortalSuiteUpdater\run([
+    'root'=>dirname(__DIR__), 'webroot'=>dirname(__DIR__).'/public',
+    'state'=>$dir.'/.portal-updater','name'=>'Rider Generator',
+    'repository'=>'Wiwaltill/rider-generator','manifest'=>'portal-version.json',
+    'allowed'=>['app/','public/','portal-version.json','LICENSE','README.md','SSO.md'],
+    'protected'=>['storage/','private/','public/uploads/'],
+    'required'=>[
+        'portal-version.json','app/layout.php','app/editor.php','app/login.php','app/system.php',
+        'app/save.php','app/brand.php','app/design.php','app/sso.php','app/Portal.php','app/updater.php',
+        'public/index.php','public/.htaccess','public/portal-login.php','public/app.js','public/theme.js',
+        'public/system.js','public/style.css','public/paper.css','public/updater-ui.js',
+        'public/bootstrap/bootstrap.min.css','public/bootstrap/bootstrap.bundle.min.js',
+        'app/portal-updater/controller.php','app/portal-updater/engine.php','app/portal-updater/view.php',
+        'app/portal-updater/maintenance.php','app/portal-updater/footer.php','app/portal-updater/ui.js'
+    ],
+    'url'=>'?page=system','is_admin'=>$local,'csrf_name'=>'csrf','csrf'=>$_SESSION['csrf']
+]);

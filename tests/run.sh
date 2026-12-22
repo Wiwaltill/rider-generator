@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
-cp -R app public "$tmp/"
+cp -R app public portal-version.json "$tmp/"
 cp tests/mock.php "$tmp/app/"
 sed -e 's/\$this->https(...)/mockPortal(...)/' "$tmp/app/Portal.php" > "$tmp/app/injected.php"
 mv "$tmp/app/injected.php" "$tmp/app/Portal.php"

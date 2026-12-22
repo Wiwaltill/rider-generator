@@ -40,7 +40,11 @@ function configurePortal(PDO $db,array|false $config,string $callback): never {
         if(!$secret && $config && $config['issuer']===$issuer && $config['client']===$client)
             $secret=$config['secret'];
         try{
-            $brand=(new Portal($issuer,$client,$secret))->verify($callback);
+            $portal=new Portal($issuer,$client,$secret);
+            $brand=$portal->verify($callback);
+            if($brand['logo_url']){
+                $brand['logo']=logoData($portal->logo($brand['logo_url']));
+            }
             $db->prepare('INSERT OR REPLACE INTO portal_config VALUES(1,?,?,?,?,1,?)')
                ->execute([$issuer,$client,$secret,bin2hex(random_bytes(16)),json_encode($brand)]);
             $_SESSION['notice']='Verbindung geprüft. Portalanmeldung aktiv.';
@@ -109,9 +113,4 @@ elseif($admin && $enabled && $isGet && !isset($_GET['local'])){
     }catch(Throwable){
         portalFailure('Portal nicht erreichbar. Bitte später erneut versuchen.');
     }
-}
-
-if($enabled && $user){
-    $brand=json_decode($config['brand'],true);
-    if(trim($brand['company_name'])!=='') $user['company']=$brand['company_name'];
 }

@@ -6,7 +6,7 @@ Geprüft an [Portal v1.1.5](https://github.com/Wiwaltill/sso/tree/cff1c4f/integr
 
 Im Portal unter System → Dienste koppeln die Startadresse registrieren. Die App zeigt die vollständige Rücksprungadresse einschließlich Unterpfad an, beispielsweise https://rider.example.org/tool/portal-login. In der App unter System die Portaladresse, Dienst-ID und den Kopplungsschlüssel eintragen. Schlüssel ausschließlich im privaten Backend halten. Lokale Einstellungen bei fehlgeschlagener Prüfung erhalten.
 
-Das Portal verwendet ein eigenes HTTPS-Protokoll. Discovery über GET api=v1, vorhandene URL-Parameter erhalten. Endpunkte an die konfigurierte Instanz binden. Für POST den Schlüssel im Header X-Portal-Key und client_id im formularcodierten Body senden. TLS prüfen, öffentliche Ziele prüfen, DNS an geprüfte IP binden, Zeitlimits setzen und Weiterleitungen ausschließen. Bei connection Version, issuer, client_id und redirect_uri exakt prüfen. Firmenname, Farben und Standardmodus werden beim Koppeln übernommen. Logo und Avatar werden aktuell nicht angezeigt.
+Das Portal verwendet ein eigenes HTTPS-Protokoll. Discovery über GET api=v1, vorhandene URL-Parameter erhalten. Endpunkte an die konfigurierte Instanz binden. Für POST den Schlüssel im Header X-Portal-Key und client_id im formularcodierten Body senden. TLS prüfen, öffentliche Ziele prüfen, DNS an geprüfte IP binden, Zeitlimits setzen und Weiterleitungen ausschließen. Bei connection Version, issuer, client_id und redirect_uri exakt prüfen. Firmenname, Logo, Farben und Standardmodus werden beim Koppeln gespeichert. Über System → Firmenauftritt lässt sich das lokale Design wählen. Avatare werden aktuell nicht angezeigt.
 
 ## Anmeldung
 

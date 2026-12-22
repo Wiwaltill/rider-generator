@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="style.css">
 <?php require __DIR__.'/brand.php'; ?>
 <body class="bg-body-tertiary d-flex flex-column min-vh-100">
-<header class="bg-primary text-white py-3 shadow-sm"><div class="container-xxl fw-bold fs-5"><i class="bi bi-soundwave"></i> Rider Generator</div></header>
+<header class="bg-primary text-white py-3 shadow-sm"><div class="container-xxl fw-bold fs-5"><?php if($logo): ?><img src="<?= h($logo) ?>" class="brand-logo" alt="Firmenlogo"><?php else: ?><i class="bi bi-soundwave"></i><?php endif ?> Rider Generator</div></header>
 <main class="container py-5 login">
 <form class="card shadow-sm p-4" method="post" action="?action=<?= $install?'install':'login' ?>">
 <h1 class="h4"><?= $install?'Rider Generator einrichten':h($user['company']) ?></h1>
@@ -29,5 +29,5 @@
 <label class="mb-3">Passwort<input class="form-control" name="password" type="password" required autocomplete="<?= $install?'new':'current' ?>" <?= $install?'minlength="12" maxlength="72"':'' ?>><?= $install?'<small>Mindestens 12 Zeichen, maximal 72 Bytes</small>':'' ?></label>
 <button class="btn btn-primary"><?= $install?'Einrichtung abschließen':'Anmelden' ?></button>
 </form></main>
-<?php require __DIR__.'/footer.php'; PortalSuiteUi\footer('Rider Generator','Wiwaltill/rider-generator',null); ?>
+<?php require __DIR__.'/portal-updater/footer.php'; PortalSuiteUi\footer('Rider Generator','Wiwaltill/rider-generator',null); ?>
 <script src="password-visibility.js"></script></body></html>

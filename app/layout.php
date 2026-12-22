@@ -12,7 +12,7 @@
 <body class="bg-body-tertiary min-vh-100 d-flex flex-column">
 <nav class="navbar navbar-expand-xl shadow-sm sticky-top bg-primary d-print-none" data-bs-theme="dark">
 <div class="container-xxl">
-<a class="navbar-brand fw-bold text-truncate" href="./"><i class="bi bi-soundwave"></i> <?= h($user["company"]) ?> · Rider Generator</a>
+<a class="navbar-brand fw-bold text-truncate" href="./"><?php if($logo): ?><img src="<?= h($logo) ?>" class="brand-logo" alt="Firmenlogo"><?php else: ?><i class="bi bi-soundwave"></i><?php endif ?> <?= h($user["company"]) ?> · Rider Generator</a>
 <button class="navbar-toggler text-white" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Navigation"><i class="bi bi-list"></i></button>
 <div class="collapse navbar-collapse" id="menu">
 <a class="nav-link text-white me-auto py-2" href="./"><i class="bi bi-file-earmark-music"></i> Rider bearbeiten</a>
@@ -30,9 +30,9 @@
 <button class="btn text-white dropdown-toggle px-0" data-bs-toggle="dropdown" aria-expanded="false"><i id="mode" class="bi bi-circle-half"></i> Darstellung</button>
 <div class="dropdown-menu dropdown-menu-end" id="themes"></div></div></div></div></nav>
 <?php require __DIR__.($systemPage?'/system.php':'/editor.php'); ?>
-<?php require __DIR__.'/footer.php'; PortalSuiteUi\footer('Rider Generator','Wiwaltill/rider-generator',null); ?>
+<?php require __DIR__.'/portal-updater/footer.php'; PortalSuiteUi\footer('Rider Generator','Wiwaltill/rider-generator',$local?'?page=system#updates':null); ?>
 <script src="bootstrap/bootstrap.bundle.min.js"></script>
 <script src="password-visibility.js"></script>
 <script src="theme.js"></script>
-<?php if(!$systemPage): ?><script src="app.js"></script><?php endif ?>
+<?php if($systemPage): ?><script src="system.js"></script><script src="updater-ui.js"></script><?php else: ?><script src="app.js"></script><?php endif ?>
 </body></html>

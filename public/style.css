@@ -19,3 +19,6 @@ article td{white-space:pre-wrap}
 #system{max-width:1080px;overflow-wrap:anywhere}
 @media screen{article .new-page{border-top:2px dashed #9baabc;margin-top:24px}}
 @media print{article .new-page{break-before:page}}
+.brand-logo{object-fit:contain;max-width:110px;max-height:36px;margin-right:.4rem}
+#system :is(#design,#portal,#updates){scroll-margin-top:5rem}
+#design .form-control-color{width:3.25rem}

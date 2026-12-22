@@ -21,6 +21,9 @@ umask(0077);
 $dir=dirname(__DIR__).'/storage';
 if(!is_dir($dir) && !@mkdir($dir,0700) && !is_dir($dir) || !is_writable($dir))
     stopRequest(503,'Bitte Schreibrechte für storage prüfen.');
+require_once dirname(__DIR__).'/app/portal-updater/maintenance.php';
+$systemPage=($_GET['page']??'')==='system';
+PortalSuiteUpdater\maintenance($dir.'/.portal-updater',$systemPage || isset($_GET['local']) || ($_GET['action']??'')==='login','?page=system');
 set_exception_handler(static function(Throwable $e){
     stopRequest(500,'Serverfehler. Bitte SQLite und Schreibrechte in storage prüfen.');
 });
@@ -36,12 +39,20 @@ CREATE TABLE IF NOT EXISTS attempts(stamp INTEGER NOT NULL)');
 $user=$db->query('SELECT * FROM users WHERE id=1')->fetch(PDO::FETCH_ASSOC);
 $install=!$user;
 require dirname(__DIR__).'/app/sso.php';
-if($_SERVER['REQUEST_METHOD']==='POST'){
+require dirname(__DIR__).'/app/design.php';
+if($systemPage && $logged && !$local) stopRequest(403,'Nur für lokale Administratoren.');
+if($systemPage && $local) require dirname(__DIR__).'/app/updater.php';
+if($_SERVER['REQUEST_METHOD']==='POST' && !($systemPage && $local)){
+    if(($_GET['action']??'')==='design' && empty($_POST)) stopRequest(413,'Uploadlimit überschritten. Bitte ein kleineres Logo wählen.');
     if(!hash_equals($_SESSION['csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??$_POST['csrf']??'')))
         stopRequest(403,'Sitzung abgelaufen. Bitte erneut anmelden.');
     $action=$_GET['action']??'';
     if($action==='logout'){
         $_SESSION=[];session_destroy();header('Location: ./?local=1',true,303);exit;
+    }
+    if($action==='design'){
+        if(!$local) stopRequest(403,'Nur für lokale Administratoren.');
+        saveDesign($db,$personal);
     }
     if($action==='portal'){
         if(!$local) stopRequest(403,'Nur für lokale Administratoren.');
@@ -77,10 +88,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if(!$error){
         session_regenerate_id(true);
         $_SESSION=['uid'=>1,'seen'=>time()];
+        if(is_file($dir.'/.portal-updater/update-in-progress.json')){
+            header('Location: ./?page=system',true,303);
+            exit;
+        }
         redirectHome();
     }
 }
-$systemPage=($_GET['page']??'')==='system';
-if($logged && $systemPage && !$local) stopRequest(403,'Nur für lokale Administratoren.');
 if($logged) require dirname(__DIR__).'/app/layout.php';
 else require dirname(__DIR__).'/app/login.php';

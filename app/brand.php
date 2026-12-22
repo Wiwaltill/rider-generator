@@ -1,6 +1,5 @@
 <?php
-if(!$enabled) return;
-$design=json_decode($config['brand'],true);
+$design=$brand;
 function ink(string $hex): string {
     $rgb=array_map(static function($pair){
         $n=hexdec($pair)/255;
