@@ -2,8 +2,8 @@
 const $ = selector => document.querySelector(selector)
 const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 
-const tabs = ['Projekt','Bühne','Inputs','Monitore','Bausteine','PDF-Layout']
-const columns = {2:['Quelle','Mikrofon / DI','Hinweis'],3:['Position','System','Mix / Hinweis']}
+// Keep the stored project indices and existing editor links stable.
+const tabs = {0:'Projekt',1:'Bühne',4:'Bausteine',5:'PDF-Layout'}
 const blank = () => [
   ['','','','','',''],
   [],[],[],[['1','Bühnenplan','',''],['2','Inputliste','',''],['3','Monitorwege','','']]

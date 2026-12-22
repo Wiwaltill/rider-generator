@@ -15,6 +15,7 @@ function blocks(project){
   return project[4]
 }
 function blockEditor(rows){
+  const indices=rows.map((_,i)=>i).filter(i=>visibleBlock(rows[i]))
   const options=[...new Set(library.map(item=>item.category))].map(category=>{
     const entries=library.map((item,i)=>item.category===category?`<option value="${i}">${escapeText(item.title)}</option>`:'').join('')
     return entries?`<optgroup label="${escapeText(category)}">${entries}</optgroup>`:''
@@ -30,16 +31,18 @@ function blockEditor(rows){
     <select class="form-select" id="preset">${options.join('')}${copies.length?'<optgroup label="Aus Ridern">'+copies.join('')+'</optgroup>':''}</select>
     <p id="snippet" class="small text-body-secondary my-2 text-break"></p>
     <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" data-insert>Einfügen</button><button class="btn btn-outline-secondary" data-empty>Freitext</button></div></div>`+
-    rows.map(([kind,label,text,page],i)=>`<div class="border rounded p-2 mb-2">
+    indices.map((i,n)=>{
+      const [kind,label,text,page]=rows[i]
+      return `<div class="border rounded p-2 mb-2">
       <div class="d-flex align-items-center gap-1">
       <input class="form-control fw-semibold" aria-label="Überschrift" data-index="1" data-row="${i}" value="${escapeText(label)}">
-      <button class="btn btn-sm btn-outline-secondary" data-up="${i}" aria-label="Nach oben" ${i?'':'disabled'}><i class="bi bi-arrow-up"></i></button>
-      <button class="btn btn-sm btn-outline-secondary" data-down="${i}" aria-label="Nach unten" ${i===rows.length-1?'disabled':''}><i class="bi bi-arrow-down"></i></button>
+      <button class="btn btn-sm btn-outline-secondary" data-up="${i}" data-swap="${indices[n-1]}" aria-label="Nach oben" ${n?'':'disabled'}><i class="bi bi-arrow-up"></i></button>
+      <button class="btn btn-sm btn-outline-secondary" data-down="${i}" data-swap="${indices[n+1]}" aria-label="Nach unten" ${n===indices.length-1?'disabled':''}><i class="bi bi-arrow-down"></i></button>
       ${kind==='text'?`<button class="btn btn-sm btn-outline-danger" data-delete="${i}" aria-label="Entfernen"><i class="bi bi-trash-fill"></i></button>`:`<button class="btn btn-sm btn-outline-primary" data-edit="${kind}" aria-label="Bearbeiten"><i class="bi bi-pencil-fill"></i></button>`}
       </div>
       ${kind==='text'?`<textarea class="form-control mt-2" rows="3" aria-label="Inhalt" data-index="2" data-row="${i}">${escapeText(text)}</textarea>`:''}
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
-    </div>`).join('')
+    </div>`}).join('')
 }
 function selectedBlock(){
   const value=$('#preset').value
@@ -61,17 +64,10 @@ function preview(){
   paper.style.setProperty('--contrast',legibleText(style.paper))
   stageItems(active())
   blocks(active())
-  const [[name,event,venue,date,version,contact],stage,inputs,monitors] = active()
+  const [[name,event,venue,date,version,contact],stage] = active()
   const e = escapeText
-  function table(group,rows,label){
-    if (!rows.length) return ''
-    return `<h3>${e(label)}</h3><table><thead><tr><th>${group===2?'CH':'Mix'}</th>${columns[group].map(c=>'<th>'+c+'</th>').join('')}</tr></thead>
-    <tbody>${rows.map((row,i)=>`<tr><td>${group===3?'M':''}${i+1}</td>${row.map(c=>'<td>'+e(c)+'</td>').join('')}</tr>`).join('')}</tbody></table>`
-  }
   function section([kind,label,text]){
     if(kind==='1')return '<h3>'+e(label)+'</h3>'+stagePreview(stage,style)
-    if(kind==='2')return table(2,inputs,label)
-    if(kind==='3')return table(3,monitors,label)
     return '<h3>'+e(label)+'</h3><p>'+e(text)+'</p>'
   }
   paper.innerHTML=paperHeader(style,name,version)+`
@@ -91,7 +87,7 @@ function render(pasted){
   if(tab)url.searchParams.set('tab',tab)
   else url.searchParams.delete('tab')
   history.replaceState(null,'',url)
-  $('#tabs').innerHTML = tabs.map((t,i)=>`<button class="nav-link ${i===tab?'active':''}" aria-pressed="${i===tab}" data-tab="${i}">${t}</button>`).join('')
+  $('#tabs').innerHTML = Object.keys(tabs).map(Number).map(i=>`<button class="nav-link ${i===tab?'active':''}" aria-pressed="${i===tab}" data-tab="${i}">${tabs[i]}</button>`).join('')
   const data = active()[tab]
   function field(label,i,row,kind='text'){
     const value = escapeText(row==null?data[i]:data[row][i])
@@ -107,14 +103,9 @@ function render(pasted){
     }).join('')+'</div>'
   }
   if(tab===1)html=stageEditor(data)
-  if(columns[tab]) html = data.map((_,i)=>`
-    <div class="d-flex align-items-center gap-2 mb-2"><b class="me-auto">${tab===2?'Kanal ':'Mix M'}${i+1}</b>
-    <button class="btn btn-sm btn-outline-secondary" data-up="${i}" aria-label="Nach oben" ${i?'':'disabled'}><i class="bi bi-arrow-up"></i></button>
-    <button class="btn btn-sm btn-outline-danger" data-delete="${i}" aria-label="Entfernen"><i class="bi bi-trash-fill"></i></button></div>
-    <div class="row gx-2">${columns[tab].map((l,j)=>'<div class="col-sm-4">'+field(l,j,i)+'</div>').join('')}</div>`).join('')+'<button class="btn btn-outline-primary" data-add><i class="bi bi-plus-lg"></i> '+(tab===2?'Kanal':'Mix')+' hinzufügen</button>'
   if(tab===4) html = blockEditor(data)
   if(tab===5) html = designEditor(data)
-  $('#editor').innerHTML = '<h2 class="h5 mb-3">'+['Projektdaten','Bühnenplan','Inputliste','Monitorwege','Bausteine & Reihenfolge','PDF-Layout'][tab]+'</h2>'+html
+  $('#editor').innerHTML = '<h2 class="h5 mb-3">'+['Projektdaten','Bühnenplan',null,null,'Bausteine & Reihenfolge','PDF-Layout'][tab]+'</h2>'+html
   $('aside').className=(tab===1?'col-lg-8':'col-lg-6')+' d-print-none'
   $('#preview').className=tab===1?'col-lg-4':'col-lg-6'
   if(tab===1)setupStage(data,pasted)
@@ -153,12 +144,13 @@ $('#editor').onclick = ({target})=>{
     $('#editor textarea[data-row="'+(data.length-1)+'"]').focus()
     return
   }
-  if('down' in d)data.splice(Number(d.down)+1,0,...data.splice(d.down,1))
-  if('delete' in d) return confirmDelete(tab===4?data[d.delete][1]:(tab===2?'Kanal ':'Mix ')+(Number(d.delete)+1)+' · '+data[d.delete][0],()=>{data.splice(d.delete,1);refresh()})
-  if('up' in d) data.splice(d.up-1,0,...data.splice(d.up,1))
-  if('add' in d) data.push(['','',''])
-  refresh()
-  if('add' in d) $('#editor input[data-row="'+(data.length-1)+'"]').focus()
+  if('delete' in d) return confirmDelete(data[d.delete][1],()=>{data.splice(d.delete,1);refresh()})
+  if('swap' in d){
+    const i=d.up??d.down
+    const j=d.swap
+    ;[data[i],data[j]]=[data[j],data[i]]
+    refresh()
+  }
 }
 
 const requested=new URLSearchParams(location.search).get('id')
@@ -167,7 +159,7 @@ if(current<0){
   $('main').innerHTML='<div class="alert alert-warning">Dieser Rider ist nicht mehr verfügbar. <a href="./">Zur Übersicht</a></div>'
 }else{
   const requestedTab=new URLSearchParams(location.search).get('tab')
-  if(rights[requested]!=='read' && /^[0-5]$/.test(requestedTab))tab=Number(requestedTab)
+  if(rights[requested]!=='read' && Object.hasOwn(tabs,requestedTab))tab=Number(requestedTab)
   $('#copy').onclick=()=>addRider(current)
   $('#pdf').onclick=()=>downloadRider(structuredClone(active()))
   render()

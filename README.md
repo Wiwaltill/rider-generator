@@ -1,8 +1,8 @@
 # Rider Generator
 
-Technical Rider mit frei platzierbaren Instrumenten, Inputliste, Monitorwegen und wiederverwendbaren Texten erstellen. Der Editor speichert automatisch in SQLite. Vor dem Schließen „Gespeichert“ abwarten.
+Technical Rider mit frei platzierbaren Instrumenten und wiederverwendbaren Texten erstellen. Der Editor speichert automatisch in SQLite. Vor dem Schließen „Gespeichert“ abwarten.
 
-**PDF herunterladen** erstellt direkt im Browser eine A4-Datei. jsPDF und die Schriften liegen lokal unter public/jspdf. Der Export benötigt keinen externen Dienst. Texte und Tabellen sind auswählbar. Der Bühnenplan wird als hochauflösende Grafik eingebettet. Die HTML-Vorschau zeigt den Inhalt und markiert manuelle Seitenumbrüche. Automatische Umbrüche, Seitenzahlen und wiederholte Tabellenköpfe erscheinen im PDF.
+**PDF herunterladen** erstellt direkt im Browser eine A4-Datei. jsPDF und die Schriften liegen lokal unter public/jspdf. Der Export benötigt keinen externen Dienst. Texte sind auswählbar. Der Bühnenplan wird als hochauflösende Grafik eingebettet. Die HTML-Vorschau zeigt den Inhalt und markiert manuelle Seitenumbrüche. Automatische Umbrüche und Seitenzahlen erscheinen im PDF.
 
 ## Installation
 
@@ -25,7 +25,7 @@ Unter **Meine Layoutvorlagen** einen Kundennamen eintragen und „Vorlage speich
 
 Ein PNG, JPEG oder WebP bis 5 MB wählen. Der Browser verkleinert das Bild und speichert es mit dem Rider. Die maximale Logohöhe ist zwischen 10 und 36 mm einstellbar. Auf Folgeseiten steht eine verkleinerte Variante. Enthält das Logo schon den Bandnamen, lässt sich der zusätzliche Produktionsname in der Kopfzeile ausblenden. Ohne Logo bleibt er sichtbar. Kundenfarben und Logo werden beim Duplizieren kopiert. Der Firmenauftritt unter System bleibt unabhängig.
 
-Bei aktivierter Spaltenoption werden aufeinanderfolgende kurze Textbausteine paarweise gesetzt. Lange Abschnitte, Tabellen und Unterschriftslinien bleiben über die volle Breite. Manuelle Seitenumbrüche werden berücksichtigt. Die endgültige Aufteilung zeigt die heruntergeladene PDF-Datei.
+Bei aktivierter Spaltenoption werden aufeinanderfolgende kurze Textbausteine paarweise gesetzt. Lange Abschnitte und Unterschriftslinien bleiben über die volle Breite. Manuelle Seitenumbrüche werden berücksichtigt. Die endgültige Aufteilung zeigt die heruntergeladene PDF-Datei.
 
 ## Bühnenplan
 

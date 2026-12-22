@@ -19,7 +19,7 @@ function defaultTexts(): array {
         'Bühne & Backline'=>'Die Bühne muss bei Ankunft der Produktion frei, sauber und für den Aufbau zugänglich sein. Bitte die nutzbare Breite, Tiefe und lichte Höhe vorab bestätigen. Die Positionen der Instrumente sind im Bühnenplan eingezeichnet.',
         'Anschlüsse'=>'Wir übergeben dem Haustechniker ein Stereo-Summensignal auf zwei XLR-Leitungen (links und rechts). Bitte den Übergabepunkt und die benötigten Kabellängen vorab abstimmen.',
         'PA & FOH'=>'Bitte eine auf den Veranstaltungsraum abgestimmte Beschallungsanlage bereitstellen. Der Mischplatz soll mittig vor der Bühne im Publikumsbereich liegen und freie Sicht auf die gesamte Bühne bieten.',
-        'Monitoring'=>'Die benötigten Monitorwege sind in der Monitorliste aufgeführt. Bitte alle Wege unabhängig voneinander regelbar einrichten und vor dem Soundcheck prüfen.',
+        'Monitoring'=>'Bitte die Anforderungen an das Monitoring vorab mit der technischen Leitung abstimmen.',
         'Licht'=>'Bitte alle Spielpositionen gleichmäßig mit warmweißem Frontlicht ausleuchten. Farben und Lichtwechsel stimmen wir beim Soundcheck mit der Lichttechnik ab.',
         'Strom'=>'Bitte Lage und Ausführung der Stromanschlüsse vorab mit der technischen Leitung abstimmen. Die Anschlüsse müssen zum Aufbaubeginn an den vereinbarten Positionen verfügbar sein.',
         'Personal'=>'Für Aufbau, Soundcheck und Konzert benötigen wir eine mit der örtlichen Anlage vertraute Ansprechperson. Bitte Name und Mobilnummer vorab mitteilen.',

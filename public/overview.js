@@ -11,7 +11,7 @@ function renderList(){
   })
   $('#total').textContent=query?matches.length+' von '+projects.length:projects.length
   $('#projects').innerHTML=matches.map(i=>{
-    const [[,event,venue,date,version],,inputs,monitors]=projects[i]
+    const [[,event,venue,date,version]]=projects[i]
     const info=[event,venue,owners[ids[i]],date.split('-').reverse().join('.')].filter(Boolean).join(' · ')
     const access=rights[ids[i]]
     return `<div class="list-group-item rider-row d-flex flex-wrap gap-3 align-items-center p-3">
@@ -20,7 +20,6 @@ function renderList(){
         <div class="text-break">
           <div class="fw-semibold">${escapeText(title(i))} ${version?'<span class="badge text-bg-secondary ms-1">V'+escapeText(version)+'</span>':''}</div>
           ${info?'<div class="small text-body-secondary">'+escapeText(info)+'</div>':''}
-          <div class="small text-body-secondary">${inputs.length} Inputs · ${monitors.length} Monitorwege</div>
         </div>
       </a>
       <div class="d-flex gap-2 flex-wrap">

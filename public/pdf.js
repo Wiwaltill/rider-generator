@@ -25,7 +25,7 @@ async function stageImage(items,style){
   return canvas.toDataURL('image/png')
 }
 async function riderDocument(project){
-  const [[name,event,venue,date,version,contact],stage,inputs,monitors]=project
+  const [[name,event,venue,date,version,contact],stage]=project
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true})
   for(const style of ['Regular','Bold']){
     const file=style+'.ttf'
@@ -126,49 +126,6 @@ async function riderDocument(project){
     write(title,11,true,blue,5)
     y+=1
   }
-  function table(group,rows,label){
-    const widths=[15,53,52,58],pad=2.2,step=4.3
-    function head(){
-      doc.setFillColor(wash).rect(left,y,width,8,'F')
-      font(9,true,legibleText(wash))
-      let x=left
-      for(const [j,value] of [group===2?'CH':'Mix',...columns[group]].entries()){
-        doc.text(value,x+pad,y+5.4)
-        x+=widths[j]
-      }
-      y+=8
-    }
-    function continued(){
-      startPage(true)
-      font(10,true,blue)
-      doc.text(fit(label,145)+' (Fortsetzung)',left,y+5)
-      y+=8
-      head()
-    }
-    head()
-    rows.forEach((row,i)=>{
-      font(9.5)
-      const cells=[(group===3?'M':'')+(i+1),...row].map((cell,j)=>doc.splitTextToSize(cell,widths[j]-2*pad))
-      const total=Math.max(...cells.map(lines=>lines.length))
-      if(y+total*step+3>bottom && total*step+3<220)continued()
-      for(let offset=0;offset<total;){
-        if(y+step+3>bottom)continued()
-        const count=Math.min(total-offset,Math.floor((bottom-y-3)/step))
-        const height=count*step+3
-        if(i%2)doc.setFillColor('#f6f9fc').rect(left,y,width,height,'F')
-        let x=left
-        cells.forEach((lines,j)=>{
-          font(9.5,j===0)
-          lines.slice(offset,offset+count).forEach((text,k)=>doc.text(text,x+pad,y+4.9+k*step))
-          x+=widths[j]
-        })
-        y+=height
-        doc.setDrawColor(line).setLineWidth(.2).line(left,y,right,y)
-        offset+=count
-      }
-    })
-    y+=3
-  }
   function pair(group){
     const columnWidth=(width-9)/2
     const prepared=group.map(([,label,text])=>{
@@ -207,9 +164,6 @@ async function riderDocument(project){
       doc.text('P U B L I K U M',105,y,{align:'center'})
       y+=3
       for(const position of stageLegend(stage))write('#'+position.number+'  '+position.label)
-    }else if(kind==='2'||kind==='3'){
-      heading(label,17)
-      table(Number(kind),kind==='2'?inputs:monitors,label)
     }else{
       font(10)
       const lines=doc.splitTextToSize(text,width-1).length

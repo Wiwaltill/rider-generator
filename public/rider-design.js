@@ -55,7 +55,7 @@ function designEditor(style){
     </select></label>
     <div class="row g-3 my-1">${colors}</div>
     <label class="mt-3"><input type="checkbox" class="form-check-input" id="paired" ${style.columns?'checked':''}> Kurze Textbausteine paarweise nebeneinander</label>
-    <p class="form-text">Lange Texte, Tabellen und Bausteine mit Unterschriftszeile bleiben über die volle Breite.</p>`
+    <p class="form-text">Lange Texte und Bausteine mit Unterschriftszeile bleiben über die volle Breite.</p>`
 }
 async function resizeLogo(file){
   if(file.size>5*1024*1024 || !['image/png','image/jpeg','image/webp'].includes(file.type))
@@ -185,8 +185,12 @@ function bindDesign(style){
     }
   }
 }
+// Keep hidden list blocks in stored riders, including their custom titles.
+function visibleBlock([kind]){
+  return kind==='1' || kind==='text'
+}
 function sectionGroups(project){
-  const visible=project[4].filter(([kind,,text])=>kind==='text'?text.trim():project[Number(kind)].length)
+  const visible=project[4].filter(visibleBlock).filter(([kind,,text])=>kind==='text'?text.trim():project[Number(kind)].length)
   const short=([kind,label,text])=>kind==='text' && label.length<=34 && text.length<=440 && text.split('\n').length<=10 && !text.includes('___')
   const groups=[]
   for(let i=0;i<visible.length;i++){
