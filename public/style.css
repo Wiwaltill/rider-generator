@@ -281,7 +281,7 @@ dialog {width:32rem;max-width:min(32rem,calc(100vw - 2rem));overflow-wrap:anywhe
 .text-group:nth-child(4n+3) .tile-icon,.text-group .text-tile:nth-of-type(4n+3) .tile-icon{background:#7655cb}
 .text-group:nth-child(4n) .tile-icon,.text-group .text-tile:nth-of-type(4n) .tile-icon{background:#187fac}
 .tile-grip{touch-action:none;cursor:grab;padding:.5rem .3rem;font-size:1.2rem}
-.text-tile.sorting{outline:2px solid var(--brand);opacity:.75}
+.text-group.sorting,.text-tile.sorting{outline:2px solid var(--brand);opacity:.75}
 @media(max-width:767px){.text-groups{grid-template-columns:minmax(0,1fr)}}
 
 .text-tile:not([open]) .bi-chevron-up,.text-tile[open] [data-text]{display:none}
@@ -291,6 +291,6 @@ dialog {width:32rem;max-width:min(32rem,calc(100vw - 2rem));overflow-wrap:anywhe
 
 [data-part].insert-before{box-shadow:0 -4px 0 var(--brand)}
 [data-part].insert-after{box-shadow:0 4px 0 var(--brand)}
-.text-tile.insert-before{box-shadow:0 -4px 0 var(--brand)}
-.text-tile.insert-after{box-shadow:0 4px 0 var(--brand)}
+.text-group.insert-before,.text-tile.insert-before{box-shadow:0 -4px 0 var(--brand)}
+.text-group.insert-after,.text-tile.insert-after{box-shadow:0 4px 0 var(--brand)}
 .text-group.empty-target{outline:2px dashed var(--brand);outline-offset:3px}

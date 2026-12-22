@@ -38,6 +38,7 @@ $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','An
 <?php foreach($groups as $category=>$items): ?>
 <section class="text-group" data-icon="<?= $icons[$category]??'file-text-fill' ?>" data-group="<?= h((string)$category) ?>">
     <div class="d-flex align-items-center gap-2 mb-2">
+        <button type="button" class="btn text-body-secondary tile-grip" data-category-grip title="Kategorie verschieben" aria-label="Kategorie <?= h((string)$category) ?> verschieben"><i class="bi bi-grip-vertical"></i></button>
         <h2 class="h6 mb-0 text-break"><?= h((string)$category) ?></h2>
         <span class="small text-body-secondary" data-count><?= count($items) ?></span>
         <button class="btn btn-sm btn-outline-secondary ms-auto" data-new-in-group aria-label="Baustein hinzufügen – <?= h((string)$category) ?>" title="Baustein hinzufügen"><i class="bi bi-plus-lg"></i></button>

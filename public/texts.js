@@ -59,6 +59,7 @@ filter.onchange=search.oninput=()=>{
   }
   for(const group of groups){
     const count=group.querySelectorAll('[data-template]:not([hidden])').length
+    group.querySelector('[data-category-grip]').hidden=!!term || !!filter.value || groups.length<2 || !count
     group.hidden=count===0 && (!!term || !!filter.value && filter.value!==group.dataset.group)
     group.querySelector('[data-count]').textContent=count
     group.querySelectorAll('[data-grip]').forEach((grip,index)=>{
@@ -110,16 +111,23 @@ function setupTextOrder(board,csrf,update){
   const rows=group=>[...group.querySelectorAll('[data-template]')]
   let busy=false,drag=null
   async function move(item,group,before){
-    const source=item.closest('[data-group]')
-    const cross=source!==group
+    const categoryMove=group===board
+    const cross=!categoryMove && item.closest('[data-group]')!==group
     const form=item.querySelector('form')
-    if(busy || (cross && !form) || before===item || (!cross && item.nextElementSibling===before))return
-    const order=rows(group).filter(row=>row!==item)
+    if(busy || (cross && !form) || before===item || item.nextElementSibling===before && !cross)return
+    const order=[...group.children].filter(row=>row!==item && row.matches(categoryMove?'[data-group]':'[data-template]'))
     order.splice(before?order.indexOf(before):order.length,0,item)
-    const body=new URLSearchParams({csrf,category:group.dataset.group,order:JSON.stringify(order.map(row=>Number(row.dataset.id)))})
-    if(cross){
-      body.set('move',item.dataset.id)
-      body.set('version',form.elements.version.value)
+    const body=new URLSearchParams({csrf})
+    if(categoryMove){
+      body.set('scope','categories')
+      body.set('order',JSON.stringify(order.filter(section=>section.querySelector('[data-template]')).map(section=>section.dataset.group)))
+    }else{
+      body.set('category',group.dataset.group)
+      body.set('order',JSON.stringify(order.map(row=>Number(row.dataset.id))))
+      if(cross){
+        body.set('move',item.dataset.id)
+        body.set('version',form.elements.version.value)
+      }
     }
     busy=true
     board.inert=true
@@ -128,6 +136,11 @@ function setupTextOrder(board,csrf,update){
       if(response.status===401)riderLoginRequired()
       if(response.status!==204)throw Error()
       group.insertBefore(item,before)
+      if(categoryMove){
+        const filter=document.querySelector('#categoryFilter')
+        const options=new Map([...filter.options].map(option=>[option.value,option]))
+        for(const section of order)filter.append(options.get(section.dataset.group))
+      }
       if(cross){
         item.dataset.category=group.dataset.group
         form.elements.version.value=Number(form.elements.version.value)+1
@@ -140,21 +153,25 @@ function setupTextOrder(board,csrf,update){
     }finally{
       busy=false
       board.inert=false
-      item.querySelector('[data-grip]').focus({preventScroll:true})
+      const grip=item.querySelector(categoryMove?'[data-category-grip]':'[data-grip]')
+      grip.focus({preventScroll:true})
+      if(categoryMove)grip.scrollIntoView({block:'nearest'})
     }
   }
-  for(const grip of board.querySelectorAll('[data-grip]')){
-    const item=grip.closest('[data-template]')
+  for(const grip of board.querySelectorAll('[data-grip],[data-category-grip]')){
+    const categoryMove=grip.hasAttribute('data-category-grip')
+    const item=grip.closest(categoryMove?'[data-group]':'[data-template]')
     grip.onclick=e=>e.preventDefault()
     grip.onkeydown=e=>{
       if(!['ArrowUp','ArrowDown'].includes(e.key))return
       e.preventDefault()
       if(busy || drag)return
-      const group=item.closest('[data-group]')
-      const items=rows(group),index=items.indexOf(item)
+      const group=categoryMove?board:item.closest('[data-group]')
+      const items=categoryMove?[...board.children]:rows(group),index=items.indexOf(item)
       const up=e.key==='ArrowUp'
       if(up && index>0)return move(item,group,items[index-1])
       if(!up && index<items.length-1)return move(item,group,items[index+2]||null)
+      if(categoryMove)return
       const groups=[...board.querySelectorAll('[data-group]:not([hidden])')]
       const next=groups[groups.indexOf(group)+(up?-1:1)]
       if(next)move(item,next,up?null:rows(next)[0]||null)
@@ -162,7 +179,7 @@ function setupTextOrder(board,csrf,update){
     grip.onpointerdown=e=>{
       if(e.button!==0 || busy || drag)return
       e.preventDefault()
-      drag={item,id:e.pointerId,source:item.closest('[data-group]'),editable:!!item.querySelector('form')}
+      drag={item,categoryMove,id:e.pointerId,source:item.closest('[data-group]'),editable:!!item.querySelector('form')}
       board.setPointerCapture(e.pointerId)
       item.classList.add('sorting')
     }
@@ -175,7 +192,17 @@ function setupTextOrder(board,csrf,update){
     const {x,y,item,source,editable}=drag
     const group=document.elementFromPoint(x,y)?.closest('[data-group]')
     drag.group=null
-    if(!group || !board.contains(group) || (group!==source && !editable))return
+    if(!group || !board.contains(group))return
+    if(drag.categoryMove){
+      if(group===item)return
+      const after=!!(item.compareDocumentPosition(group)&Node.DOCUMENT_POSITION_FOLLOWING)
+      drag.group=board
+      drag.before=after?group.nextElementSibling:group
+      drag.marker=group
+      group.classList.add(after?'insert-after':'insert-before')
+      return
+    }
+    if(group!==source && !editable)return
     const others=rows(group).filter(row=>row!==item)
     const before=others.find(row=>{
       const rect=row.getBoundingClientRect()

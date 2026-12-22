@@ -37,9 +37,13 @@ function textLibrary(PDO $db,array $user): array {
         uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         template INTEGER NOT NULL REFERENCES templates(id) ON DELETE CASCADE,
         position INTEGER NOT NULL, PRIMARY KEY(uid,template))');
+    $db->exec('CREATE TABLE IF NOT EXISTS template_category_positions(
+        uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(uid,category))');
     $rows=sql($db,'SELECT t.* FROM templates t LEFT JOIN template_positions p ON p.template=t.id AND p.uid=?
-        WHERE t.owner=? OR t.shared=1 ORDER BY t.category COLLATE NOCASE,t.category,p.position IS NULL,p.position,t.id',
-        [$user['id'],$user['id']])->fetchAll(PDO::FETCH_ASSOC);
+        LEFT JOIN template_category_positions c ON c.category=t.category AND c.uid=?
+        WHERE t.owner=? OR t.shared=1 ORDER BY c.position IS NULL,c.position,t.category COLLATE NOCASE,t.category,p.position IS NULL,p.position,t.id',
+        [$user['id'],$user['id'],$user['id']])->fetchAll(PDO::FETCH_ASSOC);
     foreach($rows as &$row){
         $row['editable']=$row['shared']?$user['role']==='admin':$row['owner']===$user['id'];
     }
@@ -86,7 +90,26 @@ function changeTemplate(PDO $db,array $user,array $library): int {
     return 1;
 }
 
+function sortTemplateCategories(PDO $db,array $user,array $library): void {
+    $order=json_decode((string)$_POST['order'],true);
+    $expected=array_values(array_unique(array_column($library,'category')));
+    if(!is_array($order) || !array_is_list($order) || count(array_filter($order,'is_string'))!==count($order))
+        stopRequest(422,'Ungültige Reihenfolge.');
+    $check=$order;
+    sort($check,SORT_STRING);
+    sort($expected,SORT_STRING);
+    if($check!==$expected) stopRequest(409,'Die Kategorien wurden inzwischen geändert.');
+    $db->beginTransaction();
+    sql($db,'DELETE FROM template_category_positions WHERE uid=?',[$user['id']]);
+    $save=$db->prepare('INSERT INTO template_category_positions(uid,category,position) VALUES(?,?,?)');
+    foreach($order as $position=>$category) $save->execute([$user['id'],$category,$position]);
+    $db->commit();
+}
 function sortTemplates(PDO $db,array $user,array $library): void {
+    if(($_POST['scope']??'')==='categories'){
+        sortTemplateCategories($db,$user,$library);
+        return;
+    }
     $category=$_POST['category']??null;
     $ids=json_decode((string)$_POST['order'],true);
     $expected=array_column(array_filter($library,fn($row)=>$row['category']===$category),'id');
