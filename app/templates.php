@@ -39,7 +39,7 @@ function textLibrary(PDO $db,array $user): array {
     }
     return $rows;
 }
-function changeTemplate(PDO $db,array $user,array $library): void {
+function changeTemplate(PDO $db,array $user,array $library): int {
     $id=(int)($_POST['id']??0);
     $version=(int)($_POST['version']??-1);
     $existing=null;
@@ -48,17 +48,40 @@ function changeTemplate(PDO $db,array $user,array $library): void {
     if(isset($_POST['delete']) && $id){
         $result=sql($db,'DELETE FROM templates WHERE id=? AND version=?',[$id,$version]);
     }else{
-        $title=trim((string)($_POST['title']??''));
         $category=trim((string)($_POST['category']??''));
         if($category==='') $category='Allgemein';
         if(strlen($category)>480) throw new DomainException('Bitte Kategorie kürzen.');
-        $content=trim((string)($_POST['content']??''));
-        if($title==='' || $content==='' || strlen($title)>480 || strlen($content)>80000)
-            throw new DomainException('Bitte Überschrift und Text prüfen.');
+        $titles=$_POST['extraTitle']??[];
+        $texts=$_POST['extraContent']??[];
+        if(!is_array($titles) || !is_array($texts) || !array_is_list($titles) || !array_is_list($texts)
+            || count($titles)!==count($texts) || ($id && $titles))
+            throw new DomainException('Bitte alle Bausteine prüfen.');
+        array_unshift($titles,$_POST['title']??'');
+        array_unshift($texts,$_POST['content']??'');
+        $rows=[];
+        foreach($titles as $i=>$value){
+            $title=is_string($value)?trim($value):'';
+            $content=is_string($texts[$i])?trim($texts[$i]):'';
+            if($title==='' || $content==='' || strlen($title)>480 || strlen($content)>80000)
+                throw new DomainException('Bitte Überschrift und Text in Baustein '.($i+1).' prüfen.');
+            $rows[]=[$title,$content];
+        }
         $shared=(int)($user['role']==='admin' && isset($_POST['shared']));
         if($existing && $existing['owner']!==$user['id']) $shared=1;
-        $result=$id?sql($db,'UPDATE templates SET category=?,title=?,content=?,shared=?,version=version+1 WHERE id=? AND version=?',[$category,$title,$content,$shared,$id,$version]):
-            sql($db,'INSERT INTO templates(category,title,content,shared,owner) VALUES(?,?,?,?,?)',[$category,$title,$content,$shared,$user['id']]);
+        if(!$id){
+            $db->beginTransaction();
+            try{
+                $insert=$db->prepare('INSERT INTO templates(category,title,content,shared,owner) VALUES(?,?,?,?,?)');
+                foreach($rows as [$title,$content]) $insert->execute([$category,$title,$content,$shared,$user['id']]);
+                $db->commit();
+                return count($rows);
+            }catch(Throwable $error){
+                $db->rollBack();
+                throw $error;
+            }
+        }
+        $result=sql($db,'UPDATE templates SET category=?,title=?,content=?,shared=?,version=version+1 WHERE id=? AND version=?',[$category,$title,$content,$shared,$id,$version]);
     }
     if(!$result->rowCount()) throw new DomainException('Dieser Baustein wurde zwischenzeitlich geändert. Bitte neu laden.');
+    return 1;
 }

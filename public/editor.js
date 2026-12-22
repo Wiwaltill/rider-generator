@@ -14,12 +14,10 @@ function blocks(project){
   }
   return project[4]
 }
+const chosenTexts=new Set()
+const categories=[...new Set(library.map(item=>item.category))]
 function blockEditor(rows){
   const indices=rows.map((_,i)=>i).filter(i=>visibleBlock(rows[i]))
-  const options=[...new Set(library.map(item=>item.category))].map(category=>{
-    const entries=library.map((item,i)=>item.category===category?`<option value="${i}">${escapeText(item.title)}</option>`:'').join('')
-    return entries?`<optgroup label="${escapeText(category)}">${entries}</optgroup>`:''
-  })
   const copies=[]
   projects.forEach((project,n)=>{
     blocks(project).forEach(([kind,label,text],i)=>{
@@ -27,10 +25,32 @@ function blockEditor(rows){
     })
   })
   return `<div class="bg-body-tertiary rounded p-3 mb-3">
-    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><label for="preset" class="fw-semibold">Textbaustein</label><a href="?page=texts">Bibliothek verwalten</a></div>
-    <select class="form-select" id="preset">${options.join('')}${copies.length?'<optgroup label="Aus Ridern">'+copies.join('')+'</optgroup>':''}</select>
-    <p id="snippet" class="small text-body-secondary my-2 text-break"></p>
-    <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" data-insert>Einfügen</button><button class="btn btn-outline-secondary" data-empty>Freitext</button></div></div>`+
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><strong>Textbausteine</strong><a href="?page=texts">Bibliothek verwalten</a></div>
+    <div class="row g-2 mb-2">
+      <div class="col-sm-5"><select class="form-select" id="blockCategory" aria-label="Kategorie"><option value="">Alle Kategorien</option>
+      ${categories.map(category=>`<option>${escapeText(category)}</option>`).join('')}</select></div>
+      <div class="col-sm-7"><input class="form-control" type="search" id="blockSearch" placeholder="Überschrift oder Inhalt suchen" aria-label="Bausteine suchen"></div>
+    </div>
+    <div id="blockChoices" class="list-group overflow-auto">
+      ${library.map((item,i)=>`<div class="list-group-item p-2" data-choice="${i}">
+        <label class="d-flex align-items-start gap-2">
+          <input type="checkbox" class="form-check-input flex-shrink-0" ${chosenTexts.has(i)?'checked':''}>
+          <span class="text-break"><strong>${escapeText(item.title)}</strong> <small class="text-body-secondary">${escapeText(item.category)}</small></span>
+        </label>
+        <details class="small ms-4 text-break"><summary class="text-body-secondary">${escapeText(item.content.slice(0,82))}${item.content.length>82?'…':''}</summary>
+          <div class="template-content">${escapeText(item.content)}</div></details>
+      </div>`).join('')}
+      <p class="small mb-0" id="noChoices" hidden>Keine passenden Bausteine gefunden.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button class="btn btn-primary" data-insert disabled>Auswahl einfügen</button>
+      <button class="btn btn-outline-secondary" data-clear hidden>Auswahl aufheben</button>
+      <button class="btn btn-outline-secondary" data-empty>Freitext</button>
+    </div>
+    ${copies.length?`<details class="mt-3"><summary>Aus Ridern übernehmen</summary>
+      <select class="form-select my-2" id="copyText" aria-label="Text aus einem Rider">${copies.join('')}</select>
+      <p id="snippet" class="small text-break"></p><button class="btn btn-outline-primary" data-copy-text>Text einfügen</button></details>`:''}
+    </div>`+
     indices.map((i,n)=>{
       const [kind,label,text,page]=rows[i]
       return `<div class="border rounded p-2 mb-2">
@@ -44,14 +64,48 @@ function blockEditor(rows){
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
     </div>`}).join('')
 }
-function selectedBlock(){
-  const value=$('#preset').value
-  if(value.includes(':')){
-    const [n,i]=value.split(':')
-    return [...blocks(projects[n])[i]]
+function copiedBlock(){
+  const [n,i]=$('#copyText').value.split(':')
+  return [...blocks(projects[n])[i]]
+}
+function bindChoices(){
+  const choices=$('#blockChoices'),category=$('#blockCategory'),search=$('#blockSearch')
+  function updateSelection(){
+    const count=chosenTexts.size
+    $('[data-insert]').disabled=!count
+    $('[data-insert]').textContent=count?count+(count===1?' Baustein':' Bausteine')+' einfügen':'Auswahl einfügen'
+    $('[data-clear]').hidden=!count
   }
-  const {title,content}=library[value]
-  return ['text',title,content,'']
+  function filter(){
+    const term=search.value.trim().toLocaleLowerCase('de')
+    let matches=0
+    for(const row of choices.querySelectorAll('[data-choice]')){
+      const item=library[row.dataset.choice]
+      row.hidden=!!category.value && category.value!==item.category ||
+        ![item.title,item.content,item.category].some(value=>value.toLocaleLowerCase('de').includes(term))
+      if(!row.hidden)matches++
+    }
+    $('#noChoices').hidden=matches>0
+    choices.scrollTop=0
+  }
+  category.onchange=search.oninput=filter
+  choices.onchange=({target})=>{
+    const i=Number(target.closest('[data-choice]').dataset.choice)
+    if(target.checked)chosenTexts.add(i)
+    else chosenTexts.delete(i)
+    updateSelection()
+  }
+  $('[data-clear]').onclick=()=>{
+    chosenTexts.clear()
+    for(const input of choices.querySelectorAll('input'))input.checked=false
+    updateSelection()
+  }
+  if($('#copyText')){
+    $('#copyText').onchange=()=>{$('#snippet').textContent=copiedBlock()[2]}
+    $('#copyText').onchange()
+  }
+  filter()
+  updateSelection()
 }
 function preview(){
   const style=riderDesign(active())
@@ -141,15 +195,7 @@ function render(pasted){
   }
   if(tab===1)setupStage(data,pasted)
   if(tab===5)bindDesign(data)
-  if(tab===4){
-    if(!$('#preset').options.length){
-      $('#preset').disabled=$('[data-insert]').disabled=true
-      $('#snippet').textContent='Noch keine Textbausteine vorhanden.'
-      return
-    }
-    $('#preset').onchange=()=>{$('#snippet').textContent=selectedBlock()[2]}
-    $('#preset').onchange()
-  }
+  if(tab===4)bindChoices()
 }
 function refresh(pasted){save(); render(pasted)}
 $('#editor').oninput = ({target:t})=>{
@@ -169,10 +215,14 @@ $('#editor').onclick = ({target})=>{
   if(!button || tab===1 || tab===5) return
   const data = active()[tab], d = button.dataset
   if('edit' in d){tab=Number(d.edit);render();return}
-  if('insert' in d || 'empty' in d){
-    data.push('empty' in d?['text','','','']:selectedBlock())
+  if('insert' in d || 'empty' in d || 'copyText' in d){
+    const first=data.length
+    if('insert' in d){
+      for(const i of chosenTexts)data.push(['text',library[i].title,library[i].content,''])
+      chosenTexts.clear()
+    }else data.push('empty' in d?['text','','','']:copiedBlock())
     refresh()
-    $('#editor textarea[data-row="'+(data.length-1)+'"]').focus()
+    $('#editor textarea[data-row="'+first+'"]').focus()
     return
   }
   if('delete' in d) return confirmDelete(data[d.delete][1],()=>{data.splice(d.delete,1);refresh()})

@@ -79,6 +79,7 @@
       if(!next && find('form[data-edited]',row))find('#textSearch',page).parentElement.append(row)
     }
     if(form.id!=='newText')find('#newText',page).replaceWith(find('#newText'))
+    else find('#newText',page).elements.category.value=form.elements.category.value.trim()||'Allgemein'
     find('main').replaceWith(find('main',page))
     find('#textSearch').value=search
     const filter=find('#categoryFilter')

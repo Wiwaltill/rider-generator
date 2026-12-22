@@ -8,14 +8,18 @@ natcasesort($categories);
 <h1 class="h3 mb-2">Textbausteine</h1>
 <p class="text-body-secondary">Im Editor unter „Bausteine“ einfügen. Änderungen an Vorlagen lassen bereits erstellte Rider unverändert.</p>
 <section class="card card-body mb-4">
-    <h2 class="h5">Neuer Textbaustein</h2>
+    <h2 class="h5">Textbausteine anlegen</h2>
     <form method="post" action="?action=template" class="vstack gap-3" id="newText">
         <?php accountToken() ?>
         <label>Kategorie<input class="form-control" list="categories" name="category" maxlength="120" placeholder="Kategorie wählen oder neu eingeben"></label>
         <label>Überschrift<input class="form-control" name="title" required maxlength="120"></label>
         <label>Text<textarea class="form-control" rows="4" name="content" required maxlength="20000"></textarea></label>
+        <div id="moreTexts" class="vstack gap-3" hidden></div>
         <?php if($isAdmin): ?><label><input type="checkbox" class="form-check-input" name="shared"> Für das ganze Team bereitstellen</label><?php endif ?>
-        <button class="btn btn-primary align-self-start"><i class="bi bi-plus-lg"></i> Baustein anlegen</button>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">Baustein speichern</button>
+            <button type="button" class="btn btn-outline-primary" id="addText"><i class="bi bi-plus-lg"></i> Weiteren Baustein hinzufügen</button>
+        </div>
     </form>
 </section>
 <section class="card card-body">

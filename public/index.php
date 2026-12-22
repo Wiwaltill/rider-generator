@@ -63,8 +63,8 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
     if($action==='template'){
         if(!$logged) stopRequest(403,'Bitte anmelden.');
         try{
-            changeTemplate($db,$user,$library);
-            $_SESSION['feedback']=['success',isset($_POST['delete'])?'Baustein gelöscht.':'Baustein gespeichert.'];
+            $count=changeTemplate($db,$user,$library);
+            $_SESSION['feedback']=['success',isset($_POST['delete'])?'Baustein gelöscht.':($count>1?$count.' Bausteine gespeichert.':'Baustein gespeichert.')];
         }catch(DomainException $e){
             $_SESSION['feedback']=['danger',$e->getMessage()];
         }
