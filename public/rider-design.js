@@ -229,6 +229,13 @@ function bindTemplates(kind,content,onLoad){
   remove.onclick=()=>confirmDelete(select.selectedOptions[0].textContent,()=>request('delete'))
   request('list')
 }
+function logoShade(base,percent){
+  const target=percent<0?0:255
+  return '#'+base.slice(1).match(/../g).map(channel=>{
+    const value=parseInt(channel,16)
+    return Math.round(value+(target-value)*Math.abs(percent)/100).toString(16).padStart(2,'0')
+  }).join('')
+}
 async function showLogoSwatches(logo){
   const hint=$('#paletteHint')
   let palette
@@ -236,25 +243,34 @@ async function showLogoSwatches(logo){
   catch{hint.textContent='Die Logofarben konnten nicht ermittelt werden.';return}
   if(!hint.isConnected)return
   if(!palette){hint.textContent='Keine geeigneten Logofarben erkannt.';return}
-  hint.textContent='Klicke unter dem jeweiligen Feld auf eine Farbe aus dem Kundenlogo.'
+  hint.textContent='Jede Reihe zeigt eine Logofarbe in der Mitte, dunklere Töne links und hellere rechts.'
   for(const [key,label] of Object.entries({...textColors,...layoutColors})){
     const input=$('[data-swatch="'+key+'"]')
     const group=document.createElement('div')
-    group.className='d-flex flex-wrap gap-2 mt-2'
+    group.className='logo-palette mt-2'
     group.dataset.logoPalette=key
     group.setAttribute('role','group')
     group.setAttribute('aria-label','Logofarben für '+label)
-    for(const color of palette.swatches){
-      const button=document.createElement('button')
-      button.type='button'
-      button.className='logo-tone rounded-circle'
-      button.dataset.tone=color
-      button.style.backgroundColor=color
-      button.style.color=legibleText(color)
-      button.title=color.toUpperCase()
-      button.setAttribute('aria-label',label+' in '+button.title)
-      button.onclick=()=>{input.value=color;input.oninput()}
-      group.append(button)
+    const tones=new Map()
+    const originals=new Set(palette.swatches)
+    for(const [row,base] of palette.swatches.entries()){
+      for(const [column,percent] of [-65,-40,-20,0,35,65,90].entries()){
+        const color=logoShade(base,percent)
+        if(tones.has(color) || (percent && originals.has(color)))continue
+        const button=document.createElement('button')
+        button.type='button'
+        button.className=percent?'logo-tone rounded':'logo-tone rounded-circle'
+        button.dataset.tone=color
+        button.style.gridArea=(row+1)+' / '+(column+1)
+        button.style.backgroundColor=color
+        button.style.color=legibleText(color)
+        const variant=percent?Math.abs(percent)+' % '+(percent<0?'dunkler':'heller'):'Original'
+        button.title=base.toUpperCase()+' · '+variant+(percent?' · '+color.toUpperCase():'')
+        button.setAttribute('aria-label',label+' in '+button.title)
+        button.onclick=()=>{input.value=color;input.oninput()}
+        tones.set(color,button)
+        group.append(button)
+      }
     }
     const warning=document.createElement('small')
     warning.className='form-text d-block'
