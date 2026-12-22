@@ -68,5 +68,5 @@
 <script src="bootstrap/bootstrap.bundle.min.js"></script>
 <script src="password-visibility.js"></script>
 <script src="theme.js"></script>
-<?php if($systemPage): ?><script src="system.js"></script><?php elseif($updatesPage): ?><script src="updater-ui.js"></script><?php else: ?><script src="app.js?v=<?= filemtime(__DIR__ . '/../public/app.js') ?>"></script><script src="<?= $page ?>.js"></script><?php endif ?>
+<?php if($systemPage): ?><script src="system.js?v=<?= filemtime(__DIR__ . '/../public/system.js') ?>"></script><?php elseif($updatesPage): ?><script src="updater-ui.js"></script><?php else: ?><script src="app.js?v=<?= filemtime(__DIR__ . '/../public/app.js') ?>"></script><script src="<?= $page ?>.js"></script><?php endif ?>
 </body></html>

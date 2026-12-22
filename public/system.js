@@ -1,55 +1,169 @@
 'use strict'
-const form = document.querySelector('#design')
-const fields = form.elements
-const image = document.querySelector('#sampleLogo')
-const original = image.getAttribute('src')
-function paint(element,hex){
-  if(!/^#[a-f0-9]{6}$/i.test(hex)) return
-  const [r,g,b] = hex.slice(1).match(/../g).map(pair=>{
-    const v=parseInt(pair,16)/255
-    return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
-  })
-  element.style.backgroundColor=hex
-  element.style.color=1.05/(.2126*r+.7152*g+.0722*b+.05)>=4.5?'#ffffff':'#111111'
+const brandForm = document.getElementById('design');
+const preview = document.getElementById('brand-preview');
+const previewLogo = preview.querySelector('img');
+const savedLogo = previewLogo.getAttribute('src');
+const logoInput = brandForm.elements.logo;
+let previewUrl;
+
+const hexColor = /^#[0-9a-f]{6}$/i;
+
+function rgb(hex) {
+    return hex.slice(1).match(/../g).map(channel => parseInt(channel, 16) / 255);
 }
-function previewDesign(){
-  document.querySelector('#sampleHeader span').textContent=fields.company.value
-  paint(document.querySelector('#sampleHeader'),fields.header_color.value)
-  paint(document.querySelector('#sampleButton'),fields.primary_color.value)
+
+function luminance(hex) {
+    const [r, g, b] = rgb(hex).map(value =>
+        value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    );
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-for(const picker of form.querySelectorAll('[data-picker]')){
-  const text=fields[picker.dataset.picker]
-  picker.oninput=()=>{text.value=picker.value}
-  text.oninput=()=>{if(text.validity.valid) picker.value=text.value}
+
+function contrast(first, second) {
+    const a = luminance(first);
+    const b = luminance(second);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
-form.oninput=previewDesign
-previewDesign()
-function previewLogo(){
-  const file=fields.logo.files[0]
-  fields.logo.setCustomValidity(file?.size>5242880?'Maximal 5 MB erlaubt.':'')
-  if(file && fields.remove_logo) fields.remove_logo.checked=false
-  if(!file || !fields.logo.validity.valid){
-    image.hidden=!original || !!fields.remove_logo?.checked
-    if(original)image.src=original
-    return
-  }
-  const reader=new FileReader()
-  reader.onload=()=>{
-    if(fields.logo.files[0]===file){image.src=reader.result;image.hidden=false}
-  }
-  reader.readAsDataURL(file)
+
+function ink(hex) {
+    return contrast(hex, '#ffffff') >= 4.5 ? '#ffffff' : '#111111';
 }
-fields.logo.onchange=previewLogo
-if(fields.remove_logo) fields.remove_logo.onchange=()=>{
-  if(fields.remove_logo.checked) fields.logo.value=''
-  previewLogo()
+
+function toHsl(hex) {
+    const [r, g, b] = rgb(hex);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const delta = max - min;
+    const l = (max + min) / 2;
+    if (!delta) return {h: 0, s: 0, l: l * 100};
+    const hue = max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+    return {h: (hue * 60 + 360) % 360, s: delta / (1 - Math.abs(2 * l - 1)) * 100, l: l * 100};
 }
-function syncDesignSource(){
-  const central=fields.central.checked && fields.central.dataset.enabled==='1'
-  form.querySelector('fieldset').disabled=central
-  form.querySelector('#sampleHeader').hidden=central
-  const sample=form.querySelector('.brand-sample')
-  if(sample)sample.hidden=!central
+
+function toHex(h, s, l) {
+    const lightness = l / 100;
+    const amplitude = s / 100 * Math.min(lightness, 1 - lightness);
+    const channels = [0, 8, 4].map(offset => {
+        const k = (offset + h / 30) % 12;
+        const value = lightness - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+        return Math.round(255 * value).toString(16).padStart(2, '0');
+    });
+    return '#' + channels.join('').toUpperCase();
 }
-fields.central.onchange=syncDesignSource
-syncDesignSource()
+
+function updatePreview() {
+    const color = brandForm.elements.header_color.value;
+    if (/^#[0-9a-f]{6}$/i.test(color)) {
+        preview.style.setProperty('--portal-header', color);
+        preview.style.setProperty('--portal-header-ink', ink(color));
+    }
+    const primary = brandForm.elements.primary_color.value;
+    if (/^#[0-9a-f]{6}$/i.test(primary)) {
+        preview.style.setProperty('--portal-primary', primary);
+        preview.style.setProperty('--portal-primary-ink', ink(primary));
+    }
+    const name = brandForm.elements.company.value.trim();
+    preview.querySelector('strong').textContent = name ? name + ' · Rider Generator' : 'Rider Generator';
+    const logo = previewUrl || (brandForm.elements.remove_logo?.checked ? null : savedLogo);
+    previewLogo.hidden = !logo;
+    if (logo) previewLogo.setAttribute('src', logo);
+    else previewLogo.removeAttribute('src');
+}
+
+for (const field of brandForm.querySelectorAll('[data-color-field]')) {
+    const hex = field.querySelector('[data-color-hex]');
+    const details = field.querySelector('details');
+    const chip = field.querySelector('[data-color-chip]');
+    const label = field.querySelector('[data-color-label]');
+    const status = field.querySelector('[data-color-contrast]');
+    const sliders = [...field.querySelectorAll('[data-color-channel]')];
+
+    function syncPicker(syncSliders = true) {
+        const value = hex.value;
+        if (!hexColor.test(value)) return;
+        label.textContent = value.toUpperCase();
+        chip.style.backgroundColor = value;
+        status.replaceChildren();
+        if (syncSliders) {
+            const hsl = toHsl(value);
+            for (const slider of sliders) slider.value = Math.round(hsl[slider.dataset.colorChannel]);
+        }
+        const primary = hex.name === 'primary_color';
+        const textLabel = primary ? 'Buttontext' : 'Headertext';
+        const results = [[textLabel, contrast(value, ink(value))]];
+        if (primary) results.push(['Links auf Weiß', contrast(value, '#ffffff')], ['Links auf Dunkelgrau', contrast(value, '#212529')]);
+        for (const [name, ratio] of results) {
+            const readable = ratio >= 4.5;
+            const line = document.createElement('div');
+            line.className = readable ? 'text-body-secondary' : 'text-warning-emphasis';
+            line.textContent = `${name}: ${ratio.toFixed(2).replace('.', ',')}:1 – ${readable ? 'gut lesbar' : 'geringer Kontrast'}`;
+            const symbol = document.createElement('i');
+            symbol.className = `bi ${readable ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} me-1`;
+            symbol.setAttribute('aria-hidden', 'true');
+            line.prepend(symbol);
+            status.append(line);
+        }
+        if (results.some(([, ratio]) => ratio < 4.5)) {
+            const hint = document.createElement('div');
+            hint.className = 'text-body-secondary';
+            hint.textContent = 'Richtwert: 4,5:1 für normalen Text. Speichern bleibt möglich.';
+            status.append(hint);
+        }
+    }
+
+    function setColor(color) {
+        hex.value = color.toUpperCase();
+        syncPicker();
+        updatePreview();
+    }
+
+    hex.addEventListener('input', () => syncPicker());
+    hex.addEventListener('invalid', () => { details.open = true; });
+    for (const slider of sliders) {
+        slider.addEventListener('input', () => {
+            hex.value = toHex(...sliders.map(control => Number(control.value)));
+            syncPicker(false);
+        });
+    }
+    field.querySelector('[data-color-reset]').addEventListener('click', () => setColor(field.dataset.colorDefault));
+    for (const swatch of field.querySelectorAll('[data-color-swatch]')) {
+        swatch.style.backgroundColor = swatch.dataset.colorSwatch;
+        swatch.addEventListener('click', () => setColor(swatch.dataset.colorSwatch));
+    }
+    syncPicker();
+}
+brandForm.addEventListener('input', updatePreview);
+
+function readLogoFile() {
+    const file = logoInput.files[0];
+    const valid = !file || (file.size <= 5242880 && ['image/png','image/jpeg','image/webp'].includes(file.type));
+    logoInput.setCustomValidity(valid ? '' : 'Bitte PNG, JPEG oder WebP bis 5 MB auswählen.');
+    previewUrl = null;
+    updatePreview();
+    if (!file || !valid) return;
+    if (brandForm.elements.remove_logo) brandForm.elements.remove_logo.checked = false;
+    const reader = new FileReader();
+    reader.onload = () => {
+        if (logoInput.files[0] !== file) return;
+        previewUrl = reader.result;
+        updatePreview();
+    };
+    reader.readAsDataURL(file);
+}
+logoInput.addEventListener('change', readLogoFile);
+brandForm.elements.remove_logo?.addEventListener('change', event => {
+    if (event.target.checked) logoInput.value = '';
+    readLogoFile();
+});
+
+function syncDesignSource() {
+    const source = brandForm.elements.central;
+    const central = source.checked && source.dataset.enabled === '1';
+    brandForm.querySelector('fieldset').disabled = central;
+    preview.hidden = central;
+    const sample = brandForm.querySelector('.brand-sample');
+    if (sample) sample.hidden = !central;
+}
+brandForm.elements.central.addEventListener('change', syncDesignSource);
+syncDesignSource();
+updatePreview();

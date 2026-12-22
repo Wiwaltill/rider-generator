@@ -28,11 +28,11 @@ Unter „Bausteine“ Abschnitte anlegen, umbenennen und verschieben. Auch Bühn
 
 ## Firmenauftritt
 
-Unter **System → Corporate Design** Firmenname, Logo (PNG, JPEG oder WebP bis 5 MB), Hauptfarbe, Headerfarbe und Standarddarstellung einstellen. Bei der Portal-Kopplung werden die Designwerte einschließlich Logo abgerufen. Der Schalter im Bereich Corporate Design legt fest, ob sie verwendet werden. Die lokalen Werte bleiben in SQLite erhalten. Zum Aktualisieren des Portaldesigns die Verbindung erneut prüfen. Persönliche Darstellungswünsche haben Vorrang. Der Firmenauftritt gilt für die Weboberfläche.
+Unter **System → Corporate Design** Firmenname, Logo (PNG, JPEG oder WebP bis 5 MB), Hauptfarbe, Headerfarbe und Standarddarstellung einstellen. Wie im Produktionsportal lassen sich beide Farben per Hex-Wert, Farbton, Sättigung, Helligkeit oder Farbvorschlag wählen. Kontrastwerte und Vorschau aktualisieren sich sofort. „Zurücksetzen“ stellt die jeweilige Farbe auf #0D6EFD. Bei der Portal-Kopplung werden die Designwerte einschließlich Logo abgerufen. Der Schalter im Bereich Corporate Design legt fest, ob sie verwendet werden. Die lokalen Werte bleiben in SQLite erhalten. Zum Aktualisieren des Portaldesigns die Verbindung erneut prüfen. Persönliche Darstellungswünsche haben Vorrang. Der Firmenauftritt gilt für die Weboberfläche.
 
 ## GitHub-Updates
 
-Als lokaler Administrator unter **System → Updates öffnen** auf der eigenen Seite `?page=updates` die Prüfung manuell starten. Der Updater verwendet ausschließlich stabile Releases von Wiwaltill/rider-generator. Der Tag (z. B. v1.0.0) muss zur Version in portal-version.json passen. Ein Push allein löst keine Installation aus.
+Als lokaler Administrator unter **System → Updates** auf der eigenen Seite `?page=updates` die Prüfung manuell starten. Der Updater verwendet ausschließlich stabile Releases von Wiwaltill/rider-generator. Der Tag (z. B. v1.0.0) muss zur Version in portal-version.json passen. Ein Push allein löst keine Installation aus.
 
 PHP 8.2+, ZipArchive, ausgehendes HTTPS zu api.github.com und codeload.github.com sowie Schreibrechte auf die Programmdateien sind erforderlich. Vor der bestätigten Installation sichert der Updater den Programmcode unter storage/.portal-updater außerhalb des Webroots. Diese Sicherung enthält keine Kundendaten. Die SQLite-Datenbank separat sichern. Über den Updatebereich lässt sich die letzte Codeversion wiederherstellen. Datenbankänderungen bleiben bestehen. Bei unterbrochenen Installationen den lokalen Zugang über ?local=1 nutzen und ?page=updates öffnen.
 
