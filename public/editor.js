@@ -185,7 +185,8 @@ function blockEditor(rows){
       <p class="small mb-0" id="noChoices" hidden>Keine passenden Bausteine gefunden.</p>
     </div>
     <div class="d-flex align-items-center flex-wrap gap-2 mt-3">
-      <button class="btn btn-outline-secondary" data-empty>Freitext</button><small role="status" id="blockStatus"></small>
+      <button class="btn btn-outline-secondary" data-empty>Freitext</button>
+      <button class="btn btn-outline-primary" data-frequencies><i class="bi bi-broadcast"></i> Funkfrequenzen</button><small role="status" id="blockStatus"></small>
     </div>
     ${copies.length?`<details class="mt-3"><summary>Aus Ridern übernehmen</summary>
       <select class="form-select my-2" id="copyText" aria-label="Text aus einem Rider">${copies.join('')}</select>
@@ -203,6 +204,7 @@ function sectionCards(rows){
       ${kind==='text'?`<button class="btn btn-sm btn-outline-danger" data-delete="${i}" title="Ganzen Abschnitt entfernen" aria-label="Ganzen Abschnitt entfernen"><i class="bi bi-trash-fill"></i></button>`:`<button class="btn btn-sm btn-outline-primary" data-edit="${kind}" aria-label="Bearbeiten"><i class="bi bi-pencil-fill"></i></button>`}
       </div>
       ${kind==='text'?partEditor(text,i):''}
+      ${kind==='text' && label==='Funkfrequenzen'?frequencyImport():''}
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
     </div>`}).join('')
 }
@@ -227,6 +229,7 @@ function insertLibraryText(rows,button){
   }
 }
 function bindSectionCards(){
+  document.querySelectorAll('#riderSections [data-frequency-import]').forEach(bindFrequencyImport)
   document.querySelectorAll('#riderSections,[data-parts]').forEach(bindBlockOrder)
 }
 function copiedBlock(){
@@ -373,6 +376,16 @@ $('#editor').onclick = ({target})=>{
   if(!button || tab===1 || tab===5) return
   const data = active()[tab], d = button.dataset
   if('edit' in d){tab=Number(d.edit);render();return}
+  if('frequencies' in d){
+    const index=data.findIndex(([kind,label])=>kind==='text' && label==='Funkfrequenzen')
+    const row=index<0?data.push(['text','Funkfrequenzen',[''],''])-1:index
+    if(index<0 || !document.querySelector('[data-parts="'+row+'"]').closest('[data-section]').querySelector('[data-frequency-import]'))refresh()
+    const input=$('[data-parts="'+row+'"] textarea')
+    if(input.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').click()
+    input.focus({preventScroll:true})
+    input.scrollIntoView({block:'center'})
+    return
+  }
   if('choice' in d)return insertLibraryText(data,button)
   if('editPart' in d){
     const card=button.closest('[data-part]')

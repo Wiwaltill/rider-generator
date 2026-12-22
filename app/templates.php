@@ -1,17 +1,101 @@
 <?php
 declare(strict_types=1);
 function installTemplates(PDO $db): void {
-    if(in_array('category',$db->query('PRAGMA table_info(templates)')->fetchAll(PDO::FETCH_COLUMN,1),true)) return;
+    $db->exec('CREATE TABLE IF NOT EXISTS template_seeds(name TEXT PRIMARY KEY)');
+    $seed='production-requirements';
+    if(sql($db,'SELECT 1 FROM template_seeds WHERE name=?',[$seed])->fetchColumn())return;
     $db->exec('BEGIN IMMEDIATE');
-    $db->exec("CREATE TABLE IF NOT EXISTS templates(
-        id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users(id),
-        title TEXT NOT NULL, content TEXT NOT NULL, shared INTEGER NOT NULL, version INTEGER DEFAULT 0)");
-    if(!in_array('category',$db->query('PRAGMA table_info(templates)')->fetchAll(PDO::FETCH_COLUMN,1),true)){
-        $db->exec("ALTER TABLE templates ADD COLUMN category TEXT NOT NULL DEFAULT 'Allgemein'");
-        $insert=$db->prepare('INSERT INTO templates(owner,title,content,category,shared) VALUES(1,?,?,?,1)');
-        foreach(defaultTexts() as $title=>$content) $insert->execute([$title,$content,$title]);
+    try{
+        $db->exec("CREATE TABLE IF NOT EXISTS templates(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users(id),
+            title TEXT NOT NULL, content TEXT NOT NULL, shared INTEGER NOT NULL, version INTEGER DEFAULT 0)");
+        $initial=!in_array('category',$db->query('PRAGMA table_info(templates)')->fetchAll(PDO::FETCH_COLUMN,1),true);
+        if($initial)$db->exec("ALTER TABLE templates ADD COLUMN category TEXT NOT NULL DEFAULT 'Allgemein'");
+        $insert=$db->prepare('INSERT INTO templates(owner,title,content,category,shared)
+            SELECT 1,?1,?2,?1,1 WHERE NOT EXISTS(SELECT 1 FROM templates WHERE category=?1 AND content=?2 AND shared=1)');
+        if($initial){
+            foreach(defaultTexts() as $title=>$content)$insert->execute([$title,$content]);
+        }
+        // Keep the marker separate from editable suggestions so deletions stay permanent.
+        if(sql($db,'INSERT OR IGNORE INTO template_seeds(name) VALUES(?)',[$seed])->rowCount()){
+            foreach(productionTexts() as $category=>$texts){
+                foreach($texts as $text)$insert->execute([$category,$text]);
+            }
+        }
+        $db->exec('COMMIT');
+    }catch(Throwable $error){
+        $db->exec('ROLLBACK');
+        throw $error;
     }
-    $db->exec('COMMIT');
+}
+function productionTexts(): array {
+    return [
+        'Ablauf & Hinweise'=>[
+            'Dieser Technical Rider gehört zum Engagementvertrag. Bitte an die beauftragten Ton-, Licht- und Bühnenfirmen weitergeben. Änderungen vorab mit der Produktionsleitung vereinbaren.',
+            'Falls die vorgesehene Ausstattung vor Ort nicht verfügbar ist, bitte frühzeitig eine Alternative mit der technischen Leitung abstimmen.',
+            'Bitte den Zeitplan für Ankunft, Aufbau, Soundcheck und Auftritt spätestens eine Woche vor der Veranstaltung mit der Produktion abstimmen.',
+            'Bei Ankunft der Produktion müssen Bühne, Beschallung und Licht betriebsbereit sein. Bitte den ersten Linecheck vorher abschließen.'
+        ],
+        'Kontakt Management'=>['Management · [Name] · [Telefon] · [E-Mail]'],
+        'Kontakt Technik'=>['Technische Leitung · [Name] · [Mobilnummer] · [E-Mail]'],
+        'Zufahrt & Parken'=>[
+            'Bitte die Zufahrt bis zum Bühnenzugang ermöglichen und nötige Durchfahrtsgenehmigungen vor der Anreise bereitstellen.',
+            'Für [Anzahl] Transporter benötigen wir bühnennahe Stellplätze von [Zeit] vor bis [Zeit] nach dem Auftritt.'
+        ],
+        'Sicherheit'=>[
+            'Bitte die geltenden Anforderungen an Veranstaltungstechnik, Bühnenbau, Rigging, Hebezeuge, elektrische Anlagen und Brandschutz berücksichtigen und die Zuständigkeiten vor Ort klären.',
+            'Der Weg von der Ladezone zur Bühne muss eben, frei und beleuchtet sein. Bitte einen sicheren Bühnenaufgang vorsehen. Gestapelte Paletten sind als Aufgang ungeeignet.'
+        ],
+        'Personal'=>[
+            'Während der gesamten Produktion benötigen wir vor Ort eine Ansprechperson, die den Aufbau und die eingesetzte Technik kennt.',
+            'Bitte für das Be- und Entladen der Backline sowie die Kabelverlegung eine Hilfskraft zum Auf- und Abbau einplanen.',
+            'Die Produktion bringt eine eigene Person für den FOH-Mix mit. Bitte freien Zugang zum Mischplatz, zur Beschallungsanlage und zu allen benötigten Anschlüssen ermöglichen.',
+            'Bitte für die Show eine Fachkraft zur Bedienung der Lichtanlage einplanen. Falls das nicht möglich ist, vorab Rücksprache halten.',
+            'Wenn ein Verfolgerscheinwerfer eingesetzt wird, bitte auch die Bedienung dafür einplanen.'
+        ],
+        'Bühne & Backline'=>[
+            'Die nutzbare Spielfläche muss mindestens [Breite] m breit und [Tiefe] m tief sein. Bühnenhöhe über Gelände: [Höhe] m. Bitte einen mindestens [Breite] m breiten Zugang freihalten.',
+            'Bei Veranstaltungen im Freien benötigen wir eine überdachte Bühne mit seitlichem Wetterschutz. Auch die Geräte und Anschlüsse müssen gegen Regen geschützt sein.',
+            'Bitte die Vorderseiten der Bühne und der Podeste mit Bühnenmolton verkleiden.',
+            'Wir bringen die komplette Backline einschließlich Instrumenten, Mikrofonen, Stativen, In-Ear-Monitoring und Verkabelung mit und übernehmen den Aufbau.',
+            'Aufbau und Positionen der Instrumente, Racks und Podeste bitte dem Bühnenplan entnehmen.'
+        ],
+        'Riser'=>[
+            'Schlagzeugpodest · [Breite] × [Tiefe] m · Höhe [Höhe] cm',
+            'Keyboardpodest · [Breite] × [Tiefe] m · Höhe [Höhe] cm',
+            'Gemeinsames Podest für Bläser und Begleitgesang · [Breite] × [Tiefe] m · Höhe [Höhe] cm'
+        ],
+        'PA & FOH'=>[
+            'Wir reisen ohne eigene Beschallungsanlage an. Bitte eine professionelle PA für die Größe und Akustik des Veranstaltungsorts bereitstellen.',
+            'Bitte ein aktiv getrenntes Zweiwege-System mit Subwoofern vorsehen. Der vereinbarte Pegel am FOH muss verzerrungsfrei erreichbar sein. Bitte System und Modell vorab abstimmen. Keine Eigenbauten oder Clubsysteme.',
+            'Bitte die Subwoofer nach Möglichkeit getrennt von den Hauptlautsprechern ansteuern.',
+            'Der FOH-Platz soll mittig im Publikumsbereich mit etwa [Abstand] m Abstand zur Bühne liegen. Ein Platz auf der Bühne oder in einem Nebenraum ist ungeeignet.',
+            'Bei Open-Air-Veranstaltungen benötigt der FOH-Platz ein Dach und seitlichen Wetterschutz.'
+        ],
+        'Pausenmusik'=>['Bitte für die Pausenmusik ein Abspielgerät mit passendem Eingang am Mischplatz bereitstellen. Das Wiedergabeformat stimmen wir vorab ab.'],
+        'Mischpult'=>[
+            'Wir bringen das Mischpult und das Multicore mit und bauen beides selbst auf, sofern nichts anderes vereinbart wurde.',
+            'Bitte vor unserer Ankunft eine zum eingesetzten Mischpult kompatible CAT-Leitung von der Bühne zum FOH verlegen. Protokoll und Anschlüsse vorab abstimmen.'
+        ],
+        'Anschlüsse'=>[
+            'Für die Übergabe an die Hausanlage benötigen wir zwei symmetrische XLR-Eingänge mit Line-Pegel für die Stereosumme links und rechts.',
+            'Bitte XLR- und Stromleitungen mit mindestens [Länge] m Reserve mittig oder seitlich am Bühnenaufgang bereitlegen.'
+        ],
+        'Licht'=>[
+            'Bitte den gesamten vorderen Bühnenbereich bis zur Bühnenkante gleichmäßig ausleuchten. Der Gesang bewegt sich frei und ist nicht an feste Lichtpositionen gebunden.',
+            'Auch im hinteren Bühnenbereich benötigen Schlagzeug, Keyboard, Bläser und Begleitgesang eine gleichmäßige Ausleuchtung.'
+        ],
+        'Strom'=>[
+            'Bitte am Übergabepunkt eine separat abgesicherte Schutzkontaktsteckdose für das mitgebrachte Equipment bereitstellen.',
+            'Die Backline benötigt einen eigenen Stromkreis mit [Anzahl] Schutzkontaktsteckdosen, [Spannung] V und insgesamt [Stromstärke] A. Bitte die Absicherung und den Fehlerstromschutz mit der Elektrofachkraft vor Ort abstimmen.'
+        ],
+        'Funkkoordination'=>[
+            'Bitte die aufgeführten Mikrofon- und In-Ear-Frequenzen mit allen weiteren Funkstrecken vor Ort koordinieren. Mögliche Konflikte vor dem Soundcheck mit der technischen Leitung klären.',
+            'Bitte während des Auftritts nicht benötigte, störende Funkstrecken nach Absprache abschalten. Sicherheitsrelevante Kommunikation muss verfügbar bleiben.',
+            'Für die Steuerung nutzen wir WLAN im 2,4- und 5-GHz-Band. Bitte die Kanalbelegung mit der örtlichen Technik abstimmen.'
+        ],
+        'Bestätigung'=>["Die technischen Anforderungen wurden gelesen und bestätigt. Abweichungen sind mit der Produktion abgestimmt.\n\nDatum: ____________    Unterschrift: ________________________"]
+    ];
 }
 function defaultTexts(): array {
     return [

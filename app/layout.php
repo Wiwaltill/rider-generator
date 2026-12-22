@@ -104,6 +104,7 @@
 <script src="jspdf/jspdf.umd.min.js"></script>
 <script src="fonts.js?v=<?= filemtime(__DIR__.'/../public/fonts.js') ?>"></script>
 <script src="rider-design.js?v=<?= filemtime(__DIR__.'/../public/rider-design.js') ?>"></script>
+<script src="frequencies.js?v=<?= filemtime(__DIR__.'/../public/frequencies.js') ?>"></script>
 <script src="stage.js?v=<?= filemtime(__DIR__.'/../public/stage.js') ?>"></script>
 <script src="pdf.js?v=<?= filemtime(__DIR__.'/../public/pdf.js') ?>"></script>
 <?php endif ?>
