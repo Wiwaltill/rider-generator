@@ -124,6 +124,8 @@ function stageEditor(items){
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
       <output class="small text-body-secondary me-auto" id="selectionInfo"></output>
+      <button class="btn btn-sm btn-outline-secondary" id="groupStage" title="Gruppieren (⌘G / Strg+G)">Gruppieren</button>
+      <button class="btn btn-sm btn-outline-secondary" id="ungroupStage" title="Gruppierung aufheben (⌘⇧G / Strg+Umschalt+G)">Aufheben</button>
       <button class="btn btn-sm btn-outline-secondary" id="undoStage" title="Rückgängig (⌘Z / Strg+Z)" aria-label="Rückgängig"><i class="bi bi-arrow-counterclockwise"></i></button>
       <button class="btn btn-sm btn-outline-secondary" id="redoStage" title="Wiederherstellen (⌘⇧Z / Strg+Umschalt+Z)" aria-label="Wiederherstellen"><i class="bi bi-arrow-clockwise"></i></button>
       <button class="btn btn-sm btn-outline-secondary" id="selectAll">Alle auswählen</button>
@@ -182,7 +184,7 @@ function setupStage(items,pasted){
   function drawSelection(pointer){
     frame.style.display=turn.style.display=selection.size?'':'none'
     const item=items[selected]
-    $('#selectionInfo').textContent=selection.size>1?selection.size+' Elemente ausgewählt':
+    $('#selectionInfo').textContent=selection.size>1?selection.size+($('#groupStage').disabled?' Elemente gruppiert':' Elemente ausgewählt'):
       item?(item.sizePercent??100)+' % · '+(item.angle??0)+'°':'Keine Auswahl'
     if(!selection.size)return
     const box=bounds()
@@ -209,7 +211,17 @@ function setupStage(items,pasted){
   }
   function choose(indices){
     selection.clear()
-    for(const i of indices)selection.add(i)
+    const groups=new Set()
+    for(const i of indices){
+      selection.add(i)
+      if(items[i].groupId)groups.add(items[i].groupId)
+    }
+    if(groups.size)items.forEach((item,i)=>{
+      if(groups.has(item.groupId))selection.add(i)
+    })
+    const units=new Set([...selection].map(i=>items[i].groupId??i))
+    $('#groupStage').disabled=units.size<2
+    $('#ungroupStage').disabled=!groups.size
     selected=selection.size===1?[...selection][0]:-1
     nodes.forEach((node,i)=>{
       node.classList.toggle('chosen',selection.has(i))
@@ -229,16 +241,36 @@ function setupStage(items,pasted){
   }
   board.setAttribute('tabindex','-1')
   function toggle(i){
-    choose(selection.has(i)?[...selection].filter(j=>j!==i):[...selection,i])
+    const group=items[i].groupId
+    choose(selection.has(i)?[...selection].filter(j=>j!==i && (!group || items[j].groupId!==group)):[...selection,i])
+  }
+  function changeGroup(remove){
+    if(drag || $(remove?'#ungroupStage':'#groupStage').disabled)return
+    remember()
+    const id=remove?null:crypto.randomUUID()
+    for(const i of selection){
+      if(remove)delete items[i].groupId
+      else items[i].groupId=id
+    }
+    choose([...selection])
+    focusSelection()
+    save()
   }
   choose(pasted??(items.length?[items[selected]?selected:items.length-1]:[]))
   if(pasted)focusSelection()
+  $('#groupStage').onclick=()=>changeGroup(false)
+  $('#ungroupStage').onclick=()=>changeGroup(true)
   stageKeys=new AbortController()
   document.addEventListener('keydown',e=>{
     if(drag || e.defaultPrevented || e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey)return
     if(board.closest('[hidden],[inert]') || document.querySelector('dialog[open]'))return
     if(e.target.isContentEditable || e.target.closest('input,textarea,[role=textbox]'))return
     const key=e.key.toLowerCase()
+    if(key==='g' && selection.size>1){
+      e.preventDefault()
+      if(!e.repeat)changeGroup(e.shiftKey)
+      return
+    }
     if(key==='z'){
       e.preventDefault()
       if(!e.repeat){
@@ -258,7 +290,15 @@ function setupStage(items,pasted){
       if(e.repeat)return
       const {x,y}=pasteOffset(stageClipboard,items)
       remember()
-      const indices=stageClipboard.map(item=>items.push({...item,x:item.x+x,y:item.y+y})-1)
+      const copies=new Map()
+      const indices=stageClipboard.map(item=>{
+        const copy={...item,x:item.x+x,y:item.y+y}
+        if(item.groupId){
+          if(!copies.has(item.groupId))copies.set(item.groupId,crypto.randomUUID())
+          copy.groupId=copies.get(item.groupId)
+        }
+        return items.push(copy)-1
+      })
       refresh(indices)
     }
   },{signal:stageKeys.signal})
@@ -269,7 +309,7 @@ function setupStage(items,pasted){
   }
   selector.onchange=()=>{
     choose([Number(selector.value)])
-    board.insertBefore(nodes[selected],marquee)
+    for(const i of selection)board.insertBefore(nodes[i],marquee)
   }
   // Let the browser handle native text undo. Group a complete label edit.
   let labelStart
