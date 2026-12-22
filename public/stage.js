@@ -26,24 +26,26 @@ function stageItems(project){
 }
 const longLabel=label=>label.length>18 || label.includes('\n') || /[MWÄÖÜ]{10}/.test(label)
 const stageLegend=items=>items.flatMap(({label},i)=>longLabel(label)?[{number:i+1,label}]:[])
-function stageSymbol(item,i){
+function stageSymbol(item,i,labelColor='#132d46'){
   const short=!longLabel(item.label)
   const label=short?item.label:'#'+(i+1)+' '+instruments[item.type][0]
   return `<g stroke="#20354b" fill="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${instruments[item.type][1]}</g>
-    <text y="58" text-anchor="middle" fill="#132d46" font-family="Arial,sans-serif" font-weight="bold" font-size="${label.length>13?16:19}">${escapeText(label)}</text>`
+    <text y="58" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="${label.length>13?16:19}">${escapeText(label)}</text>`
 }
-function stageSvg(items,editable=false){
+function stageSvg(items,editable=false,style=null){
+  const background=style?.paper??'#f7fafc'
+  const grid=editable || style?.header==='classic'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540" class="plot" aria-label="Bühnenplan aus Sicht des Publikums">
     <defs><pattern id="${editable?'gridEdit':'gridPrint'}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" stroke="#dbe4ed" stroke-width="1.5" fill="none"/></pattern></defs>
-    <rect x="2" y="2" width="996" height="536" rx="9" fill="#f7fafc" stroke="#96adbf" stroke-width="3"/>
-    <rect width="1000" height="540" fill="url(#${editable?'gridEdit':'gridPrint'})"/>
+    <rect x="2" y="2" width="996" height="536" rx="9" fill="${background}" stroke="${grid?'#96adbf':background}" stroke-width="3"/>
+    <rect width="1000" height="540" opacity="${grid?1:0}" fill="url(#${editable?'gridEdit':'gridPrint'})"/>
     ${items.map((item,i)=>`<g transform="translate(${item.x} ${item.y})" ${editable?`data-item="${i}" tabindex="0" role="button" aria-label="${escapeText(item.label)}"`:''}>
       ${editable?'<rect class="handle" x="-80" y="-47" width="160" height="116" rx="10" fill="transparent"/>':''}
-      ${stageSymbol(item,i)}</g>`).join('')}
+      ${stageSymbol(item,i,legibleText(background))}</g>`).join('')}
   </svg>`
 }
-function stagePreview(items){
-  return stageSvg(items)+'<div class="audience">PUBLIKUM</div>'+stageLegend(items).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
+function stagePreview(items,style){
+  return stageSvg(items,false,style)+'<div class="audience">PUBLIKUM</div>'+stageLegend(items).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
 }
 let selected=-1
 function stageEditor(items){

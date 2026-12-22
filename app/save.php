@@ -5,6 +5,21 @@ $data=json_decode($raw,true,12);
 function validFields(mixed $row,int $count): bool {
     return is_array($row) && array_is_list($row) && count($row)===$count && count(array_filter($row,'is_string'))===$count;
 }
+function validRiderLayout(mixed $layout): bool {
+    if(!is_array($layout) || count($layout)!==8
+        || !in_array($layout['header']??null,['classic','inline','center'],true)
+        || !is_bool($layout['columns']??null) || !is_bool($layout['showName']??null)
+        || !is_int($layout['size']??null) || $layout['size']<10 || $layout['size']>36) return false;
+    foreach(['ink','accent','paper'] as $key){
+        if(!is_string($layout[$key]??null) || !preg_match('/^#[a-fA-F0-9]{6}$/D',$layout[$key])) return false;
+    }
+    $logo=$layout['logo']??null;
+    if($logo==='') return true;
+    if(!is_string($logo) || strlen($logo)>900000 || !preg_match('~^data:image/(png|jpeg);base64,~',$logo,$match)) return false;
+    $bytes=base64_decode(substr($logo,strlen($match[0])),true);
+    $info=$bytes===false?false:@getimagesizefromstring($bytes);
+    return $info && $info['mime']==='image/'.$match[1] && $info[0]<=1200 && $info[1]<=720;
+}
 function validStage(mixed $items): bool {
     if(validFields($items,9)) return true;
     if(!is_array($items) || !array_is_list($items)) return false;
@@ -35,7 +50,8 @@ if(!is_string($id) || !preg_match('/^[a-z0-9-]{1,48}$/D',$id) || !in_array($oper
     stopRequest(422,'Ungültiger Speichervorgang');
 if($operation!=='delete'){
     $p=$data['project']??null;
-    if(!is_array($p) || !array_is_list($p) || count($p)!==5 || !validFields($p[0],6)
+    if(!is_array($p) || !array_is_list($p) || !in_array(count($p),[5,6],true)
+        || (count($p)===6 && !validRiderLayout($p[5])) || !validFields($p[0],6)
         || !validStage($p[1]) || !validBlocks($p[4])) stopRequest(422,'Projekt ungültig');
     foreach([$p[2],$p[3]] as $rows){
         if(!is_array($rows) || !array_is_list($rows)) stopRequest(422,'Liste ungültig');

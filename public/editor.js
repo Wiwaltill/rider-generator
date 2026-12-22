@@ -51,26 +51,34 @@ function selectedBlock(){
   return ['text',title,content,'']
 }
 function preview(){
+  const style=riderDesign(active())
+  const paper=$('article')
+  paper.className='border rounded rider-paper'+(style.header==='classic'?'':' compact')
+  paper.style.setProperty('--ink',style.ink)
+  paper.style.setProperty('--accent',style.accent)
+  paper.style.setProperty('--wash',style.header==='classic' && style.paper==='#f7fafc'?'#e8eff7':style.paper)
+  paper.style.setProperty('--contrast',legibleText(style.paper))
   stageItems(active())
   blocks(active())
-  const [[name,event,venue,date,version,contact],stage,inputs,monitors,notes] = active()
+  const [[name,event,venue,date,version,contact],stage,inputs,monitors] = active()
   const e = escapeText
   function table(group,rows,label){
     if (!rows.length) return ''
     return `<h3>${e(label)}</h3><table><thead><tr><th>${group===2?'CH':'Mix'}</th>${columns[group].map(c=>'<th>'+c+'</th>').join('')}</tr></thead>
     <tbody>${rows.map((row,i)=>`<tr><td>${group===3?'M':''}${i+1}</td>${row.map(c=>'<td>'+e(c)+'</td>').join('')}</tr>`).join('')}</tbody></table>`
   }
-  $('article').innerHTML = `<div class="kicker">Technical Rider <span>${version?'Version '+e(version):''}</span></div>
-    <h1>${e(name||'Neue Produktion')}</h1>
+  function section([kind,label,text]){
+    if(kind==='1')return '<h3>'+e(label)+'</h3>'+stagePreview(stage,style)
+    if(kind==='2')return table(2,inputs,label)
+    if(kind==='3')return table(3,monitors,label)
+    return '<h3>'+e(label)+'</h3><p>'+e(text)+'</p>'
+  }
+  paper.innerHTML=paperHeader(style,name,version)+`
     <p>${[event,venue,date.split('-').reverse().join('.')].filter(Boolean).map(e).join(' · ')}</p>
     ${contact?'<p>'+e(contact)+'</p>':''}
-    ${notes.map(([kind,label,text,page])=>{
-      let body=''
-      if(kind==='1' && stage.length)body='<h3>'+e(label)+'</h3>'+stagePreview(stage)
-      if(kind==='2')body=table(2,inputs,label)
-      if(kind==='3')body=table(3,monitors,label)
-      if(kind==='text' && text.trim())body='<h3>'+e(label)+'</h3><p>'+e(text)+'</p>'
-      return body?`<section class="${page?'new-page':''}">${body}</section>`:''
+    ${sectionGroups(active()).map(group=>{
+      const classes=[group[0][3]?'new-page':'',group.length===2?'pair':''].join(' ')
+      return `<section class="${classes}">${group.map(row=>'<div>'+section(row)+'</div>').join('')}</section>`
     }).join('')}`
 
 }
@@ -99,10 +107,12 @@ function render(){
     <button class="btn btn-sm btn-outline-danger" data-delete="${i}" aria-label="Entfernen"><i class="bi bi-trash-fill"></i></button></div>
     <div class="row gx-2">${columns[tab].map((l,j)=>'<div class="col-sm-4">'+field(l,j,i)+'</div>').join('')}</div>`).join('')+'<button class="btn btn-outline-primary" data-add><i class="bi bi-plus-lg"></i> '+(tab===2?'Kanal':'Mix')+' hinzufügen</button>'
   if(tab===4) html = blockEditor(data)
-  $('#editor').innerHTML = '<h2 class="h5 mb-3">'+['Projektdaten','Bühnenplan','Inputliste','Monitorwege','Bausteine & Reihenfolge'][tab]+'</h2>'+html
+  if(tab===5) html = designEditor(data)
+  $('#editor').innerHTML = '<h2 class="h5 mb-3">'+['Projektdaten','Bühnenplan','Inputliste','Monitorwege','Bausteine & Reihenfolge','PDF-Layout'][tab]+'</h2>'+html
   $('aside').className=(tab===1?'col-lg-8':'col-lg-6')+' d-print-none'
   $('#preview').className=tab===1?'col-lg-4':'col-lg-6'
   if(tab===1)setupStage(data)
+  if(tab===5)bindDesign(data)
   if(tab===4){
     $('#preset').onchange=()=>{$('#snippet').textContent=selectedBlock()[2]}
     $('#preset').onchange()
@@ -123,7 +133,7 @@ $('#tabs').onclick = ({target})=>{
 }
 $('#editor').onclick = ({target})=>{
   const button = target.closest('button')
-  if(!button || tab===1) return
+  if(!button || tab===1 || tab===5) return
   const data = active()[tab], d = button.dataset
   if('edit' in d){tab=Number(d.edit);render();return}
   if('insert' in d || 'empty' in d){

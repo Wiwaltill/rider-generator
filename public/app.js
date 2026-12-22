@@ -2,7 +2,7 @@
 const $ = selector => document.querySelector(selector)
 const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 
-const tabs = ['Projekt','Bühne','Inputs','Monitore','Bausteine']
+const tabs = ['Projekt','Bühne','Inputs','Monitore','Bausteine','PDF-Layout']
 const columns = {2:['Quelle','Mikrofon / DI','Hinweis'],3:['Position','System','Mix / Hinweis']}
 const blank = () => [
   ['','','','','',''],

@@ -96,8 +96,9 @@
 <?php if($page==='editor'): ?>
 <div hidden id="library"><?= h(json_encode($library,JSON_THROW_ON_ERROR)) ?></div>
 <script src="jspdf/jspdf.umd.min.js"></script>
-<script src="stage.js"></script>
-<script src="pdf.js"></script>
+<script src="rider-design.js"></script>
+<script src="stage.js?v=<?= filemtime(__DIR__.'/../public/stage.js') ?>"></script>
+<script src="pdf.js?v=<?= filemtime(__DIR__.'/../public/pdf.js') ?>"></script>
 <?php endif ?>
 <?php if($page==='team' && $enabled): ?><script src="team.js"></script><?php elseif($systemPage): ?><script src="system.js?v=<?= filemtime(__DIR__ . '/../public/system.js') ?>"></script><?php elseif($updatesPage): ?><script src="updater-ui.js"></script><?php elseif($page==='editor' || $page==='overview'): ?><script src="app.js?v=<?= filemtime(__DIR__ . '/../public/app.js') ?>"></script><script src="<?= $page ?>.js?v=<?= filemtime(__DIR__ . '/../public/'.$page.'.js') ?>"></script><?php endif ?>
 </body></html>

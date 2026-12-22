@@ -43,6 +43,69 @@ const assert=require('node:assert/strict')
  await p.waitForSelector('article h1')
  assert.equal(await p.textContent('article h1'),'A & B <Live>')
  assert.equal(await p.textContent('tbody tr td:nth-child(2)'),'Snare')
+ await p.fill('#editor input','Nordlicht')
+ await saved()
+ await p.click('[data-tab="5"]')
+ await p.click('[data-style=lime]')
+ const logo=await p.evaluate(()=>{
+   const c=document.createElement('canvas')
+   c.width=900;c.height=160
+   const ctx=c.getContext('2d')
+   ctx.font='italic 900 126px Arial'
+   ctx.fillStyle='#15364a'
+   ctx.fillText('NORDLICHT',24,126)
+   return c.toDataURL().split(',')[1]
+ })
+ await p.setInputFiles('#customerLogo',{name:'Kunde.png',mimeType:'image/png',buffer:Buffer.from(logo,'base64')})
+ await p.waitForSelector('article .inline img')
+ await p.fill('#hex-accent','#779412')
+ await p.locator('#logoHeight').fill('24')
+ await saved()
+ await p.reload()
+ await p.waitForSelector('article .inline img')
+ assert.equal(await p.locator('article .inline img').evaluate(el=>el.naturalWidth),900)
+ assert.equal(await p.locator('article h3').first().evaluate(el=>getComputedStyle(el).color),'rgb(119, 148, 18)')
+ await p.click('[data-tab="5"]')
+ await capture('customer')
+ for(const variant of ['lime','ocean']){
+   if(variant==='ocean'){
+     await p.click('[data-style=ocean]')
+     await p.waitForSelector('article .center img')
+     await saved()
+   }
+   const pending=p.waitForEvent('download',{timeout:10000})
+   await p.click('#pdf')
+   const download=await pending
+   if(process.env.PREVIEW){
+     await download.saveAs(process.env.PREVIEW+'-'+variant+'.pdf')
+     const example=await p.evaluate(async()=>{
+       const sample=structuredClone(active())
+       sample[0]=['Nordlicht','','','','','']
+       sample[2]=[]
+       sample[3]=[]
+       sample[4]=[
+         ['1','Bühnenplan','',''],['2','Inputliste','',''],['3','Monitorwege','',''],
+         ['text','Anschlüsse','Wir übergeben dem Haustechniker ein Stereo-Summensignal auf zwei XLR-Leitungen. Bitte den Übergabepunkt und die benötigten Kabellängen vorab abstimmen.',''],
+         ['text','Funkstrecken','Wir bringen eigene Funkmikrofone und In-Ear-Systeme mit. Bitte schickt uns vorab eine Übersicht der vor Ort belegten Frequenzen.',''],
+         ['text','Zufahrt','Bitte die Zufahrt zum Ladebereich während des Auf- und Abbaus freihalten. Schickt uns vorab die genaue Anfahrtsadresse, die Durchfahrtshöhe und den Kontakt der Person, die uns vor Ort einweist.',''],
+         ['text','Technischer Kontakt','Alex · Produktion Nordlicht\nproduktion@example.org',''],
+         ['text','Bestätigung','Gelesen und bestätigt.\n\n_________________________     _________________________\nOrt, Datum                                     Unterschrift','']
+       ]
+       const example=await riderDocument(sample)
+       if(example.getNumberOfPages()!==1)throw Error('Beispiel nicht einseitig')
+       return example.output('datauristring').split(',')[1]
+     })
+     await require('node:fs/promises').writeFile(process.env.PREVIEW+'-example-'+variant+'.pdf',Buffer.from(example,'base64'))
+   }
+ }
+ await p.setViewportSize({width:375,height:800})
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await p.setViewportSize({width:1400,height:900})
+ await p.click('#clearLogo')
+ await saved()
+ await p.reload()
+ await p.waitForSelector('article h1')
+ assert.equal(await p.locator('article img').count(),0)
  await p.click('#menu a[href="./"]')
  await p.locator('.open-rider').last().click()
  await p.waitForSelector('article h1')

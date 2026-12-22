@@ -11,7 +11,7 @@ $updateState=PortalSuiteUpdater\run([
         'portal-version.json','app/layout.php','app/accounts.php','app/riders.php','app/profile.php','app/team.php','app/shares.php','app/example.json','app/overview.php','public/editor.js','public/overview.js','app/editor.php','app/login.php','app/system.php',
         'app/save.php','app/brand.php','app/design.php','app/sso.php','app/Portal.php','app/updater.php',
         'public/index.php','public/.htaccess','public/portal-login.php','public/app.js','public/theme.js',
-        'app/texts.php','app/templates.php','public/texts.js','public/stage.js','public/pdf.js',
+        'app/texts.php','app/templates.php','public/texts.js','public/stage.js','public/rider-design.js','public/pdf.js',
         'public/jspdf/jspdf.umd.min.js','public/jspdf/LiberationSans-Regular.ttf','public/jspdf/LiberationSans-Bold.ttf',
         'public/team.js','public/system.js','public/style.css','public/paper.css','public/updater-ui.js',
         'public/bootstrap/bootstrap.min.css','public/bootstrap/bootstrap.bundle.min.js',

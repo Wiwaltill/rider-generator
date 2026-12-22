@@ -1,0 +1,145 @@
+'use strict'
+const riderStyles={
+  classic:{name:'Klassisch',header:'classic',accent:'#1059bd',ink:'#152b44',paper:'#f7fafc',columns:false},
+  lime:{name:'Limette',header:'inline',accent:'#809615',ink:'#242122',paper:'#ebefcf',columns:true},
+  ocean:{name:'Ozean',header:'center',accent:'#0085b5',ink:'#152b44',paper:'#e1e6f0',columns:true}
+}
+function riderDesign(project){
+  if(!project[5]){
+    const {name,...defaults}=riderStyles.classic
+    project[5]={...defaults,logo:'',size:20,showName:true}
+  }
+  return project[5]
+}
+function legibleText(color){
+  const [r,g,b]=color.slice(1).match(/../g).map(channel=>{
+    const value=parseInt(channel,16)/255
+    return value<=.04045?value/12.92:((value+.055)/1.055)**2.4
+  })
+  return .2126*r+.7152*g+.0722*b>.18?'#152b44':'#ffffff'
+}
+function designEditor(style){
+  const presets=Object.entries(riderStyles).map(([key,item])=>
+    `<button class="btn btn-outline-secondary" data-style="${key}"><span class="style-dot" style="background:${item.accent}"></span>${item.name}</button>`).join('')
+  const colors=[['accent','Überschriften'],['ink','Text und Titel'],['paper','Bühne und Tabellen']].map(([key,label])=>
+    `<div class="col-sm-6"><label for="hex-${key}">${label}</label>
+    <div class="input-group mt-1">
+      <input type="color" class="form-control form-control-color flex-grow-0" aria-label="${label} auswählen" data-swatch="${key}" value="${style[key]}">
+      <input class="form-control" id="hex-${key}" value="${style[key].toUpperCase()}" maxlength="7" pattern="#[a-fA-F0-9]{6}" required>
+    </div></div>`).join('')
+  return `<p class="small text-body-secondary">Diese Einstellungen gelten für diesen Rider und seine Kopien.</p>
+    <div class="d-flex flex-wrap gap-2 mb-3">${presets}</div>
+    <label class="w-100">Kundenlogo<input class="form-control" id="customerLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <div class="form-text">PNG, JPEG oder WebP bis 5 MB. Transparente Logos am besten als PNG hochladen.</div>
+    <div id="logoMessage" role="status" class="small mt-1"></div>
+    ${style.logo?`<div class="d-flex align-items-center gap-3 my-2"><img class="logo-preview bg-white rounded border p-1" src="${escapeText(style.logo)}" alt="Kundenlogo">
+       <button class="btn btn-sm btn-outline-danger" id="clearLogo">Entfernen</button></div>
+       <label class="w-100">Maximale Logohöhe <output id="heightLabel">${style.size} mm</output>
+       <input type="range" class="form-range" min="10" max="36" id="logoHeight" value="${style.size}"></label>
+       <label><input id="showName" class="form-check-input" type="checkbox" ${style.showName?'checked':''}> Produktionsname zusätzlich zum Logo</label>`:''}
+    <label class="w-100 mt-3">Kopfzeile<select class="form-select" id="headerStyle">
+       ${[['classic','Klassisch mit Linie'],['inline','Logo neben dem Titel'],['center','Logo über dem Titel']].map(([key,name])=>`<option value="${key}" ${style.header===key?'selected':''}>${name}</option>`).join('')}
+    </select></label>
+    <div class="row g-3 my-1">${colors}</div>
+    <label class="mt-3"><input type="checkbox" class="form-check-input" id="paired" ${style.columns?'checked':''}> Kurze Textbausteine paarweise nebeneinander</label>
+    <p class="form-text">Lange Texte, Tabellen und Bausteine mit Unterschriftszeile bleiben über die volle Breite.</p>`
+}
+async function resizeLogo(file){
+  if(file.size>5*1024*1024 || !['image/png','image/jpeg','image/webp'].includes(file.type))
+    throw Error('Bitte PNG, JPEG oder WebP bis 5 MB auswählen.')
+  const bitmap=await createImageBitmap(file)
+  try{
+    const canvas=document.createElement('canvas')
+    for(const max of [1200,900,640]){
+      const scale=Math.min(1,max/bitmap.width,max*.6/bitmap.height)
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale))
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale))
+      canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
+      const url=canvas.toDataURL(file.type==='image/jpeg'?'image/jpeg':'image/png',.92)
+      if(url.length<=900000)return url
+    }
+    throw Error('Das Logo ist zu groß. Bitte ein kleineres Bild auswählen.')
+  }finally{bitmap.close()}
+}
+function bindDesign(style){
+  const changed=()=>{preview();save()}
+  for(const button of document.querySelectorAll('[data-style]')){
+    button.onclick=()=>{
+      const {name,...preset}=riderStyles[button.dataset.style]
+      if(style.logo && style.header==='classic' && preset.header!=='classic')style.showName=false
+      Object.assign(style,preset)
+      refresh()
+    }
+  }
+  for(const swatch of document.querySelectorAll('[data-swatch]')){
+    const key=swatch.dataset.swatch
+    const code=$('#hex-'+key)
+    swatch.oninput=()=>{
+      style[key]=swatch.value
+      code.value=swatch.value.toUpperCase()
+      changed()
+    }
+    code.oninput=()=>{
+      code.classList.toggle('is-invalid',!code.validity.valid)
+      if(code.validity.valid){
+        style[key]=swatch.value=code.value.toLowerCase()
+        changed()
+      }
+    }
+    code.onblur=()=>{code.value=style[key].toUpperCase();code.classList.remove('is-invalid')}
+  }
+  $('#headerStyle').onchange=e=>{style.header=e.target.value;changed()}
+  $('#paired').onchange=e=>{style.columns=e.target.checked;changed()}
+  if(style.logo){
+    $('#clearLogo').onclick=()=>{style.logo='';style.showName=true;refresh()}
+    $('#showName').onchange=e=>{style.showName=e.target.checked;changed()}
+    $('#logoHeight').oninput=e=>{
+      style.size=Number(e.target.value)
+      $('#heightLabel').textContent=style.size+' mm'
+      changed()
+    }
+  }
+  $('#customerLogo').onchange=async e=>{
+    const file=e.target.files[0]
+    if(!file)return
+    const message=$('#logoMessage')
+    message.textContent='Logo wird vorbereitet …'
+    $('#pdf').disabled=true
+    $('#copy').disabled=true
+    $('aside').inert=true
+    try{
+      style.logo=await resizeLogo(file)
+      if(style.header!=='classic')style.showName=false
+      refresh()
+    }catch(error){
+      message.classList.add('text-danger')
+      message.textContent=error instanceof DOMException?'Das Bild konnte nicht gelesen werden.':error.message
+      e.target.value=''
+    }finally{
+      $('aside').inert=false
+      $('#pdf').disabled=false
+      $('#copy').disabled=dirty||sending
+    }
+  }
+}
+function sectionGroups(project){
+  const visible=project[4].filter(([kind,,text])=>kind==='text'?text.trim():project[Number(kind)].length)
+  const short=([kind,label,text])=>kind==='text' && label.length<=34 && text.length<=440 && text.split('\n').length<=10 && !text.includes('___')
+  const groups=[]
+  for(let i=0;i<visible.length;i++){
+    const row=visible[i],next=visible[i+1]
+    if(project[5].columns && short(row) && next && !next[3] && short(next)){
+      groups.push([row,next])
+      i++
+    }else groups.push([row])
+  }
+  return groups
+}
+function paperHeader(style,name,version){
+  const logo=style.logo?`<img alt="Kundenlogo" src="${escapeText(style.logo)}" style="height:${style.size/1.78}cqw">`:''
+  const title='<h1>'+escapeText(name||'Neue Produktion')+'</h1>'
+  const annotation=version?'Version '+escapeText(version):''
+  if(style.header==='classic')return `<div class="kicker">Technical Rider <span>${annotation}</span></div>${logo}${!logo||style.showName?title:''}`
+  return `<div class="customer-heading ${style.header}">${logo}<strong>Technical Rider</strong></div>
+    ${!logo||style.showName?title:''}<div class="version">${annotation}</div>`
+}

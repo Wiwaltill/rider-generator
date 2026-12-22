@@ -1,7 +1,8 @@
 @import "paper.css";
 
 #editor{scroll-margin-top:6rem}
-#tabs button{padding:.5rem .7rem}
+#tabs button{padding:.5rem .3rem}
+#tabs.nav{column-gap:.7rem!important;row-gap:.2rem!important}
 dialog::backdrop{background:#0007}
 article{color:#15263a;min-height:0;line-height:1.45}
 article h1,article h3{font-weight:750}
@@ -220,3 +221,5 @@ svg.plot{height:auto;max-width:100%;user-select:none}
   .instrument-bar{display:flex;flex-wrap:nowrap;overflow-x:auto;padding-bottom:.4rem}
   .stage-tool{white-space:nowrap}
 }
+.style-dot{display:inline-block;width:.85rem;height:.85rem;border-radius:50%;margin-right:.45rem}
+#editor .form-control-color{width:3.3rem}

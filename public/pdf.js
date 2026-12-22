@@ -11,9 +11,9 @@ async function fontData(style){
   }
   return fontFiles.get(style)
 }
-async function stageImage(items){
+async function stageImage(items,style){
   const image=new Image()
-  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(stageSvg(items))
+  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(stageSvg(items,false,style))
   await image.decode()
   const canvas=document.createElement('canvas')
   canvas.width=2200
@@ -25,7 +25,7 @@ async function stageImage(items){
   return canvas.toDataURL('image/png')
 }
 async function riderDocument(project){
-  const [[name,event,venue,date,version,contact],stage,inputs,monitors,sections]=project
+  const [[name,event,venue,date,version,contact],stage,inputs,monitors]=project
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true})
   for(const style of ['Regular','Bold']){
     const file=style+'.ttf'
@@ -33,7 +33,19 @@ async function riderDocument(project){
     doc.addFont(file,'Rider',style==='Bold'?'bold':'normal')
   }
   const left=16,width=178,right=194,bottom=274
-  const navy='#152b44',blue='#1059bd',muted='#4a6078',line='#ccd8e5'
+  const style=riderDesign(project)
+  const compact=style.header!=='classic'
+  const {ink:navy,accent:blue,logo}=style
+  const muted=compact?navy:'#4a6078',line='#ccd8e5'
+  const wash=!compact && style.paper==='#f7fafc'?'#e8eff7':style.paper
+  const picture=logo?doc.getImageProperties(logo):null
+  function placeLogo(center,top,maxWidth,maxHeight){
+    if(!picture)return 0
+    const ratio=Math.min(maxWidth/picture.width,maxHeight/picture.height)
+    const w=picture.width*ratio,h=picture.height*ratio
+    doc.addImage(logo,picture.fileType,center-w/2,top,w,h,'customer','FAST')
+    return h
+  }
   let y=0
   const production=name.trim()||'Neue Produktion'
   doc.setProperties({title:production+' · Technical Rider',subject:event})
@@ -46,15 +58,50 @@ async function riderDocument(project){
   }
   function startPage(next=false){
     if(next)doc.addPage()
-    doc.setFillColor(navy).rect(left,12,width,1.3,'F')
-    font(9,true,blue)
-    doc.text('TECHNICAL RIDER',left,20)
-    if(version)doc.text(fit('Version '+version,90),right,20,{align:'right'})
-    y=next?29:33
     if(next){
-      font(13,true)
-      doc.text(fit(production,width),left,y)
-      y+=4
+      doc.setFillColor(blue).rect(left,12,width,1,'F')
+      font(12,true)
+      doc.text(fit(production,130),left,22)
+      if(logo)placeLogo(right-19,15,38,10)
+      else{
+        font(8,true,blue)
+        doc.text('TECHNICAL RIDER',right,22,{align:'right'})
+      }
+      y=31
+      return
+    }
+    if(!compact){
+      doc.setFillColor(navy).rect(left,12,width,1.3,'F')
+      font(9,true,blue)
+      doc.text('TECHNICAL RIDER',left,20)
+      if(version)doc.text(fit('Version '+version,90),right,20,{align:'right'})
+      y=33
+      if(logo){
+        const w=Math.min(110,picture.width*style.size/picture.height)
+        y=25+placeLogo(left+w/2,25,w,style.size)+(style.showName?11:6)
+      }
+    }else{
+      const inline=style.header==='inline' && logo
+      font(26,true)
+      const title='Technical Rider'
+      if(inline){
+        const labelWidth=doc.getTextWidth(title)
+        const w=Math.min(width-labelWidth-6,picture.width*style.size/picture.height)
+        const h=picture.height*w/picture.width
+        const x=(210-labelWidth-w-6)/2
+        placeLogo(x+w/2,14,w,style.size)
+        doc.text(title,x+w+6,14+h/2+3.1)
+        y=14+Math.max(10,h)+6
+      }else{
+        y=logo?13+placeLogo(105,13,116,style.size)+10:22
+        doc.text(title,105,y,{align:'center'})
+        y+=8
+      }
+      if(version){
+        font(8.5,true,blue)
+        doc.text(fit('Version '+version,width),right,y,{align:'right'})
+        y+=5
+      }
     }
   }
   function room(height){if(y+height>bottom)startPage(true)}
@@ -71,17 +118,19 @@ async function riderDocument(project){
   }
   function heading(label,minimum){
     font(11,true,blue)
-    const lines=doc.splitTextToSize(label.toUpperCase(),width)
+    const title=compact?label:label.toUpperCase()
+    const lines=doc.splitTextToSize(title,width)
     room(11+Math.min(4,lines.length)*5+minimum)
+    if(compact)doc.setDrawColor(line).setLineWidth(.25).line(left,y,right,y)
     y+=5
-    write(label.toUpperCase(),11,true,blue,5)
+    write(title,11,true,blue,5)
     y+=1
   }
   function table(group,rows,label){
     const widths=[15,53,52,58],pad=2.2,step=4.3
     function head(){
-      doc.setFillColor('#e8eff7').rect(left,y,width,8,'F')
-      font(9,true)
+      doc.setFillColor(wash).rect(left,y,width,8,'F')
+      font(9,true,legibleText(wash))
       let x=left
       for(const [j,value] of [group===2?'CH':'Mix',...columns[group]].entries()){
         doc.text(value,x+pad,y+5.4)
@@ -120,17 +169,39 @@ async function riderDocument(project){
     })
     y+=3
   }
+  function pair(group){
+    const columnWidth=(width-9)/2
+    const prepared=group.map(([,label,text])=>{
+      font(10.5,true)
+      const titles=doc.splitTextToSize(compact?label:label.toUpperCase(),columnWidth)
+      font(9.5)
+      const lines=doc.splitTextToSize(text,columnWidth)
+      return {titles,lines,height:titles.length*5+lines.length*4.25+8}
+    })
+    const height=Math.max(...prepared.map(col=>col.height))
+    room(height)
+    doc.setDrawColor(line).setLineWidth(.25).line(left,y,right,y)
+    prepared.forEach(({titles,lines},index)=>{
+      const x=left+(columnWidth+9)*index
+      font(10.5,true,blue)
+      titles.forEach((value,i)=>doc.text(value,x,y+5+i*5))
+      font(9.5)
+      lines.forEach((value,i)=>doc.text(value,x,y+6+titles.length*5+i*4.25))
+    })
+    y+=height
+  }
   startPage()
-  write(production,24,true,navy,10)
+  if(!logo || style.showName)write(production,compact?16:24,true,navy,compact?7:10)
   write([event,venue,date.split('-').reverse().join('.')].filter(Boolean).join('   ·   '),11,true,muted,5.5)
   write(contact,10,false,muted)
-  for(const [kind,label,text,page] of sections){
-    if(kind==='text'?!text.trim():!project[Number(kind)].length)continue
+  for(const group of sectionGroups(project)){
+    const [kind,label,text,page]=group[0]
     if(page)startPage(true)
+    if(group.length===2){pair(group);continue}
     if(kind==='1'){
       const height=width*.54
       heading(label,height+8)
-      doc.addImage(await stageImage(stage),'PNG',left,y,width,height,undefined,'FAST')
+      doc.addImage(await stageImage(stage,style),'PNG',left,y,width,height,undefined,'FAST')
       y+=height+5
       font(8,true,muted)
       doc.text('P U B L I K U M',105,y,{align:'center'})
@@ -143,7 +214,7 @@ async function riderDocument(project){
       font(10)
       const lines=doc.splitTextToSize(text,width-1).length
       heading(label,lines<12?lines*4.8:10)
-      write(text)
+      write(text,compact?9.5:10,false,navy,compact?4.25:4.8)
     }
   }
   const pages=doc.getNumberOfPages()

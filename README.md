@@ -17,6 +17,14 @@ Lokal im Projektordner mit `php -S 127.0.0.1:8080 -t public` starten und [im Bro
 
 Unter „Meine Rider“ nach Künstler, Kunde oder Spielstätte suchen und die Liste nach Name, Datum oder Reihenfolge der Erstellung sortieren. „Neuer Rider“ öffnet ein leeres Projekt. Bestehende Rider über ihren Namen öffnen, duplizieren oder nach Bestätigung löschen. Der Editor hat pro Rider eine eigene Adresse. Alte Daten erhalten beim ersten Speichern eine Kennung. Vor dem Update offene Editorfenster speichern und danach neu laden.
 
+## PDF-Layout je Rider
+
+Im Editor **PDF-Layout** öffnen. „Klassisch“ verwendet eine Linie über der Kopfzeile. „Limette“ stellt das Logo neben den Titel, „Ozean“ darüber. Die Vorlagen wählen Farben und Spaltenaufteilung vor. Alle Werte lassen sich danach einzeln anpassen. Das Kundenlogo bleibt beim Vorlagenwechsel erhalten.
+
+Ein PNG, JPEG oder WebP bis 5 MB wählen. Der Browser verkleinert das Bild und speichert es mit dem Rider. Die maximale Logohöhe ist zwischen 10 und 36 mm einstellbar. Auf Folgeseiten steht eine verkleinerte Variante. Enthält das Logo schon den Bandnamen, lässt sich der zusätzliche Produktionsname in der Kopfzeile ausblenden. Ohne Logo bleibt er sichtbar. Kundenfarben und Logo werden beim Duplizieren kopiert. Der Firmenauftritt unter System bleibt unabhängig.
+
+Bei aktivierter Spaltenoption werden aufeinanderfolgende kurze Textbausteine paarweise gesetzt. Lange Abschnitte, Tabellen und Unterschriftslinien bleiben über die volle Breite. Manuelle Seitenumbrüche werden berücksichtigt. Die endgültige Aufteilung zeigt die heruntergeladene PDF-Datei.
+
 ## Bühnenplan
 
 Unter **Bühne** ein Instrument antippen oder mit der Maus aus der Leiste auf die Fläche ziehen. Anschließend auf der Bühne frei verschieben. Die Pfeiltasten bewegen die ausgewählte Position in kleinen Schritten, mit Umschalt in größeren. Das Publikum befindet sich unten. Bei überlappenden Einträgen die gewünschte Position über die Liste auswählen. „Eigene Position“ eignet sich für zusätzliche Geräte. Längere Beschriftungen stehen in der nummerierten Legende.
