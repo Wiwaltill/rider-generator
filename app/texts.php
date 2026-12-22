@@ -17,7 +17,6 @@ $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','An
     <form method="post" action="?action=template" class="vstack gap-3 mt-3" id="newText">
         <?php accountToken() ?>
         <label>Kategorie<input class="form-control" list="categories" name="category" maxlength="120" placeholder="Kategorie wählen oder neu eingeben"></label>
-        <label>Überschrift<input class="form-control" name="title" required maxlength="120"></label>
         <label>Text<textarea class="form-control" rows="4" name="content" required maxlength="20000"></textarea></label>
         <div id="moreTexts" class="vstack gap-3" hidden></div>
         <?php if($isAdmin): ?><label><input type="checkbox" class="form-check-input" name="shared"> Für das ganze Team bereitstellen</label><?php endif ?>
@@ -28,7 +27,7 @@ $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','An
     </form>
 </details>
 <div class="row g-2 mb-4">
-    <div class="col-sm-8"><input type="search" class="form-control" id="textSearch" placeholder="Überschrift oder Inhalt suchen" aria-label="Bausteine suchen"></div>
+    <div class="col-sm-8"><input type="search" class="form-control" id="textSearch" placeholder="Kategorie oder Text suchen" aria-label="Bausteine suchen"></div>
     <div class="col-sm-4"><select id="categoryFilter" class="form-select" aria-label="Nach Kategorie filtern">
         <option value="">Alle Kategorien</option>
         <?php foreach(array_keys($groups) as $category): ?><option><?= h((string)$category) ?></option><?php endforeach ?>
@@ -43,22 +42,21 @@ $icons=['Zufahrt & Parken'=>'truck','Bühne & Backline'=>'music-note-beamed','An
         <span class="small text-body-secondary" data-count><?= count($items) ?></span>
         <button class="btn btn-sm btn-outline-secondary ms-auto" data-new-in-group aria-label="Baustein hinzufügen – <?= h((string)$category) ?>" title="Baustein hinzufügen"><i class="bi bi-plus-lg"></i></button>
     </div>
-    <?php foreach($items as $entry): ?>
+    <?php foreach($items as $index=>$entry): ?>
     <details class="text-tile" data-template data-id="<?= $entry['id'] ?>" data-category="<?= h($entry['category']) ?>">
-        <summary class="d-flex align-items-center gap-2">
+        <summary class="d-flex align-items-center gap-2" aria-label="Baustein bearbeiten oder anzeigen">
             <i aria-hidden="true" class="tile-icon bi bi-<?= $icons[$category]??'file-text-fill' ?>"></i>
-            <span class="fw-semibold text-break me-auto" data-title><?= h($entry['title']) ?></span>
+            <span class="template-content text-break me-auto py-3" data-text><?= h($entry['content']) ?></span>
+            <i class="bi bi-chevron-up me-auto" aria-hidden="true"></i>
             <small class="text-body-secondary"><?= $entry['shared']?'Team':'Privat' ?></small>
-            <button type="button" class="btn text-body-secondary tile-grip" title="Ziehen oder mit Pfeiltasten sortieren" aria-label="<?= h($entry['title']) ?> verschieben" data-grip><i class="bi bi-grip-vertical"></i></button>
+            <button type="button" class="btn text-body-secondary tile-grip" title="Ziehen oder mit Pfeiltasten sortieren" aria-label="Baustein <?= $index+1 ?> verschieben" data-grip><i class="bi bi-grip-vertical"></i></button>
         </summary>
         <?php if($entry['editable']): ?>
         <form class="vstack gap-3 mt-3" method="post" action="?action=template">
             <?php accountToken() ?>
             <input type="hidden" name="id" value="<?= $entry['id'] ?>">
             <input type="hidden" name="version" value="<?= $entry['version'] ?>">
-            <label>Kategorie<input class="form-control" list="categories" name="category" maxlength="120" value="<?= h($entry['category']) ?>"></label>
-            <label>Überschrift<input class="form-control" name="title" required maxlength="120" value="<?= h($entry['title']) ?>"></label>
-            <label>Text<textarea class="form-control" rows="5" name="content" required maxlength="20000"><?= h($entry['content']) ?></textarea></label>
+            <textarea class="form-control" rows="5" aria-label="Text" name="content" required maxlength="20000"><?= h($entry['content']) ?></textarea>
             <?php if($isAdmin && $entry['owner']===$user['id']): ?><label><input class="form-check-input" type="checkbox" name="shared" <?= $entry['shared']?'checked':'' ?>> Für das ganze Team bereitstellen</label><?php endif ?>
             <div class="d-flex gap-2"><button class="btn btn-primary">Speichern</button>
             <button type="button" class="btn btn-outline-danger" data-delete>Löschen</button></div>

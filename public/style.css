@@ -283,3 +283,6 @@ dialog {width:32rem;max-width:min(32rem,calc(100vw - 2rem));overflow-wrap:anywhe
 .tile-grip{touch-action:none;cursor:grab;padding:.5rem .3rem;font-size:1.2rem}
 .text-tile.sorting{outline:2px solid var(--brand);opacity:.75}
 @media(max-width:767px){.text-groups{grid-template-columns:minmax(0,1fr)}}
+
+.text-tile:not([open]) .bi-chevron-up,.text-tile[open] [data-text]{display:none}
+.text-tile [data-text]{min-width:0;line-height:1.45;overflow-wrap:anywhere}

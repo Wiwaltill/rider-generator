@@ -35,7 +35,7 @@ function blockEditor(rows){
       ${library.map((item,i)=>`<div class="list-group-item p-2" data-choice="${i}">
         <label class="d-flex align-items-start gap-2">
           <input type="checkbox" class="form-check-input flex-shrink-0" ${chosenTexts.has(i)?'checked':''}>
-          <span class="text-break"><strong>${escapeText(item.title)}</strong> <small class="text-body-secondary">${escapeText(item.category)}</small></span>
+          <span class="text-break"><strong>${escapeText(item.title)}</strong> ${item.title===item.category?'':'<small class="text-body-secondary">'+escapeText(item.category)+'</small>'}</span>
         </label>
         <details class="small ms-4 text-break"><summary class="text-body-secondary">${escapeText(item.content.slice(0,82))}${item.content.length>82?'…':''}</summary>
           <div class="template-content">${escapeText(item.content)}</div></details>

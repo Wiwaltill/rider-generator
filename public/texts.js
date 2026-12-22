@@ -9,13 +9,11 @@ function countTexts(){
 function addText(){
   const row=document.createElement('div')
   row.className='vstack gap-3 border-top pt-3'
-  for(const key of ['title','content']){
-    const label=creation.elements[key].closest('label').cloneNode(true)
-    const input=label.querySelector('input,textarea')
-    input.name=key==='title'?'extraTitle[]':'extraContent[]'
-    input.value=''
-    row.append(label)
-  }
+  const label=creation.elements.content.closest('label').cloneNode(true)
+  const input=label.querySelector('textarea')
+  input.name='extraContent[]'
+  input.value=''
+  row.append(label)
   const remove=document.createElement('button')
   remove.type='button'
   remove.className='btn btn-sm btn-outline-danger align-self-start'
@@ -23,7 +21,7 @@ function addText(){
   row.append(remove)
   extra.append(row)
   countTexts()
-  row.querySelector('input').focus()
+  input.focus()
   return row
 }
 creation.querySelector('#addText').onclick=addText
@@ -43,20 +41,20 @@ for(const group of groups){
   group.querySelector('[data-new-in-group]').onclick=()=>{
     creator.open=true
     const category=creation.elements.category
-    if(category.value!==group.dataset.group && (creation.elements.title.value || creation.elements.content.value || extra.childElementCount)){
+    if(category.value!==group.dataset.group && (creation.elements.content.value || extra.childElementCount)){
       category.focus()
       PortalToast('Bitte zuerst die angefangenen Bausteine speichern.','info')
       return
     }
     category.value=group.dataset.group
-    creation.elements.title.focus()
+    creation.elements.content.focus()
   }
   setupTextOrder(group,creation.elements.csrf.value)
 }
 filter.onchange=search.oninput=()=>{
   const term=search.value.trim().toLocaleLowerCase('de')
   for(const entry of entries){
-    const text=entry.querySelector('[data-title]').textContent+' '+(entry.querySelector('textarea')?.value??entry.querySelector('p')?.textContent)
+    const text=entry.dataset.category+' '+(entry.querySelector('textarea')?.value??entry.querySelector('p')?.textContent)
     entry.hidden=!!filter.value && filter.value!==entry.dataset.category || !text.toLocaleLowerCase('de').includes(term)
   }
   for(const group of groups){
@@ -69,22 +67,20 @@ filter.onchange=search.oninput=()=>{
 }
 for(const entry of entries){
   const form=entry.querySelector('form')
-  const title=()=>form?.elements.title.value ?? entry.querySelector('[data-title]').textContent
+  const content=()=>form?.elements.content.value ?? entry.querySelector('[data-text]').textContent
   entry.querySelector('[data-clone]').onclick=()=>{
     creator.open=true
-    if(creation.elements.title.value || creation.elements.content.value || extra.childElementCount){
+    if(creation.elements.content.value || extra.childElementCount){
       const row=addText()
-      row.querySelector('input').value=title()
-      row.querySelector('textarea').value=form?.elements.content.value ?? entry.querySelector('p').textContent
+      row.querySelector('textarea').value=content()
       return
     }
-    creation.elements.category.value=form?.elements.category.value ?? entry.dataset.category
-    creation.elements.title.value=title()
-    creation.elements.content.value=form?.elements.content.value ?? entry.querySelector('p').textContent
-    creation.elements.title.focus()
+    creation.elements.category.value=entry.dataset.category
+    creation.elements.content.value=content()
+    creation.elements.content.focus()
   }
   if(form)entry.querySelector('[data-delete]').onclick=()=>{
-    dialog.querySelector('p').textContent=title()
+    dialog.querySelector('p').textContent=content().slice(0,200)+(content().length>200?'…':'')
     dialog.returnValue=''
     dialog.onclose=()=>{
       if(dialog.returnValue!=='yes')return

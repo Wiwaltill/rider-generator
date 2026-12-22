@@ -38,7 +38,7 @@ function textLibrary(PDO $db,array $user): array {
         template INTEGER NOT NULL REFERENCES templates(id) ON DELETE CASCADE,
         position INTEGER NOT NULL, PRIMARY KEY(uid,template))');
     $rows=sql($db,'SELECT t.* FROM templates t LEFT JOIN template_positions p ON p.template=t.id AND p.uid=?
-        WHERE t.owner=? OR t.shared=1 ORDER BY t.category COLLATE NOCASE,t.category,p.position IS NULL,p.position,t.title COLLATE NOCASE,t.id',
+        WHERE t.owner=? OR t.shared=1 ORDER BY t.category COLLATE NOCASE,t.category,p.position IS NULL,p.position,t.id',
         [$user['id'],$user['id']])->fetchAll(PDO::FETCH_ASSOC);
     foreach($rows as &$row){
         $row['editable']=$row['shared']?$user['role']==='admin':$row['owner']===$user['id'];
@@ -54,23 +54,17 @@ function changeTemplate(PDO $db,array $user,array $library): int {
     if(isset($_POST['delete']) && $id){
         $result=sql($db,'DELETE FROM templates WHERE id=? AND version=?',[$id,$version]);
     }else{
-        $category=trim((string)($_POST['category']??''));
+        $category=$existing['category']??trim((string)($_POST['category']??''));
         if($category==='') $category='Allgemein';
         if(strlen($category)>480) throw new DomainException('Bitte Kategorie kürzen.');
-        $titles=$_POST['extraTitle']??[];
         $texts=$_POST['extraContent']??[];
-        if(!is_array($titles) || !is_array($texts) || !array_is_list($titles) || !array_is_list($texts)
-            || count($titles)!==count($texts) || ($id && $titles))
+        if(!is_array($texts) || !array_is_list($texts) || ($id && $texts))
             throw new DomainException('Bitte alle Bausteine prüfen.');
-        array_unshift($titles,$_POST['title']??'');
         array_unshift($texts,$_POST['content']??'');
-        $rows=[];
-        foreach($titles as $i=>$value){
-            $title=is_string($value)?trim($value):'';
-            $content=is_string($texts[$i])?trim($texts[$i]):'';
-            if($title==='' || $content==='' || strlen($title)>480 || strlen($content)>80000)
-                throw new DomainException('Bitte Überschrift und Text in Baustein '.($i+1).' prüfen.');
-            $rows[]=[$title,$content];
+        foreach($texts as $i=>$value){
+            $texts[$i]=is_string($value)?trim($value):'';
+            if($texts[$i]==='' || strlen($texts[$i])>80000)
+                throw new DomainException('Bitte den Text in Baustein '.($i+1).' prüfen.');
         }
         $shared=(int)($user['role']==='admin' && isset($_POST['shared']));
         if($existing && $existing['owner']!==$user['id']) $shared=1;
@@ -78,15 +72,15 @@ function changeTemplate(PDO $db,array $user,array $library): int {
             $db->beginTransaction();
             try{
                 $insert=$db->prepare('INSERT INTO templates(category,title,content,shared,owner) VALUES(?,?,?,?,?)');
-                foreach($rows as [$title,$content]) $insert->execute([$category,$title,$content,$shared,$user['id']]);
+                foreach($texts as $content) $insert->execute([$category,$category,$content,$shared,$user['id']]);
                 $db->commit();
-                return count($rows);
+                return count($texts);
             }catch(Throwable $error){
                 $db->rollBack();
                 throw $error;
             }
         }
-        $result=sql($db,'UPDATE templates SET category=?,title=?,content=?,shared=?,version=version+1 WHERE id=? AND version=?',[$category,$title,$content,$shared,$id,$version]);
+        $result=sql($db,'UPDATE templates SET content=?,shared=?,version=version+1 WHERE id=? AND version=?',[$texts[0],$shared,$id,$version]);
     }
     if(!$result->rowCount()) throw new DomainException('Dieser Baustein wurde zwischenzeitlich geändert. Bitte neu laden.');
     return 1;
