@@ -1,0 +1,4 @@
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule ^portal-login$ portal-login.php [L]

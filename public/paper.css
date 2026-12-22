@@ -1,0 +1,12 @@
+article{background:white;box-shadow:0 3px 16px #19355117;margin:auto;max-width:794px;min-height:90%;padding:7%;overflow-wrap:anywhere;font-size:13px}
+.kicker,h3{font-weight:750;text-transform:uppercase;letter-spacing:1.6px;font-size:11px;color:#095bcf}
+.kicker{border-top:5px solid #15263a;padding-top:15px;display:flex;justify-content:space-between;gap:12px}
+article h1{font-size:clamp(25px,3vw,40px);letter-spacing:-1.3px;margin:9px 0 3px}
+article p{white-space:pre-wrap;line-height:1.55}
+article h3{margin:22px 0 9px;break-after:avoid}
+.plot{width:100%;display:block;break-inside:avoid}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+th,td{text-align:left;padding:7px 5px;border-bottom:1px solid #dde4ea}
+th{background:#edf1f5}
+th:first-child{width:10%}
+tr{break-inside:avoid}

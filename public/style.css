@@ -1,0 +1,21 @@
+@import "paper.css";
+.container-xxl{max-width:1440px}
+#projects{max-width:min(100%,17rem)}
+#editor{scroll-margin-top:6rem}
+#tabs button{padding:.5rem .7rem}
+dialog::backdrop{background:#0007}
+article{color:#15263a;min-height:0;line-height:1.45}
+article h1,article h3{font-weight:750}
+article p{margin:0}
+article td{white-space:pre-wrap}
+.stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #8392a5;padding:2%;gap:6px;background:#f6f8fb;break-inside:avoid}
+.stage div{white-space:pre-wrap;text-align:center;padding:6px 2px;min-height:35px;font-weight:600;font-size:12px}
+.stage div:not(:empty){border:1px solid #bccde2;background:white;border-radius:4px}
+.audience{text-align:center;font-size:10px;letter-spacing:2px;margin-top:5px}
+@page{size:A4;margin:16mm}
+@media print{body,main.container-xxl,main>.row,#preview,article.shadow-sm{display:block!important;background:white!important;margin:0!important;padding:0!important;width:100%;max-width:none;box-shadow:none!important}article{font-size:10pt}article h1{font-size:28pt}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.login{max-width:30rem}
+.navbar-brand{max-width:calc(100% - 4rem)}
+#system{max-width:1080px;overflow-wrap:anywhere}
+@media screen{article .new-page{border-top:2px dashed #9baabc;margin-top:24px}}
+@media print{article .new-page{break-before:page}}

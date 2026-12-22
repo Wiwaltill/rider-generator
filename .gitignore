@@ -1,0 +1,5 @@
+storage/*
+!storage/.gitignore
+.DS_Store
+
+.DS_Store

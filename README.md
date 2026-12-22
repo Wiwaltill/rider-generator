@@ -1,1 +1,31 @@
-# rider-generator
+# Rider Generator
+
+Technical Rider mit Projektdaten, technischem Kontakt, Bühnenraster, Inputliste, Monitorwegen und Anforderungen erstellen. Ein Beispiel lässt sich duplizieren oder durch einen neuen Rider ersetzen. Der Editor speichert automatisch in SQLite. Vor dem Schließen „Gespeichert“ abwarten. Unter „PDF / Drucken“ im Browser A4 und „Als PDF speichern“ wählen und Browser-Kopf- und Fußzeilen ausschalten. Die Vorschau zeigt den Inhalt, die Seitenumbrüche zeigt der Druckdialog.
+
+## Installation
+
+1. PHP 8.2 oder neuer mit PDO SQLite und Sessions bereitstellen. HTTPS aktivieren. Bei einem Proxy muss PHP den HTTPS-Status vom Webserver erhalten.
+2. Die Verzeichnisse app und public nebeneinander hochladen. **Nur public/ als Webroot der Domain festlegen.** Daneben storage/ anlegen und dem PHP-Prozess Schreibrechte geben. Bei schreibbarem Elternverzeichnis erstellt PHP den Ordner selbst. Keine Composer- oder npm-Installation nötig.
+3. Zugriff bis zum Abschluss der Ersteinrichtung auf den Betreiber beschränken. Wer die Einrichtung zuerst abschließt, wird Administrator. Die Domain öffnen, Firmenname, Benutzername, E-Mail und Passwort eintragen. Der Assistent legt storage/rider.sqlite an. Nach der Einrichtung erscheint bei weiteren Aufrufen die Anmeldung.
+4. Zur Sicherung bei gestoppten Schreibzugriffen storage/ privat sichern. Bei Updates nur app und public ersetzen. Die Datenbank enthält Kundeninformationen und den Passwort-Hash.
+
+Lokal im Projektordner mit `php -S 127.0.0.1:8080 -t public` starten und [im Browser öffnen](http://127.0.0.1:8080/). HTTP ist nur am lokalen PHP-Entwicklungsserver vorgesehen.
+
+## Bausteine
+
+Unter „Bausteine“ Abschnitte anlegen, umbenennen und verschieben. Auch Bühnenplan, Inputliste und Monitorwege lassen sich verschieben. Leere Bereiche werden ausgelassen. Für einen Einseiter z. B. Zufahrt, Anschlüsse und Bestätigung einfügen. Für ausführliche Rider bei Bedarf „Auf neuer Seite beginnen“ setzen. Im Auswahlmenü unter den Vorlagen stehen ausgefüllte Textbausteine aller eigenen Projekte zum Kopieren. Spätere Änderungen betreffen nur die Kopie.
+
+## Produktionsportal
+
+1. Für SSO zusätzlich PHP-cURL, dns_get_record und ausgehendes HTTPS zu einem öffentlichen Portal auf Port 443 bereitstellen. Auf Apache mod_rewrite aktivieren und public/.htaccess mit übertragen. Bei Nginx den Pfad /portal-login intern auf portal-login.php umschreiben und Queryparameter erhalten. Unterpfade entsprechend ergänzen. Callback-Parameter von Zugriffslogs ausschließen.
+2. Als lokaler Admin **System** öffnen. Startadresse im Produktionsportal unter **System → Dienste koppeln** eintragen und die angezeigte Rücksprungadresse exakt vergleichen. Unter **Team → Freigegebene Konten** die gewünschten Konten einzeln freigeben.
+3. Im Rider Generator Portal-Adresse inklusive ggf. index.php, Dienst-ID und Kopplungsschlüssel eintragen. „Prüfen und aktivieren“ wählen. Vorhandene Schlüssel lassen sich ersetzen. Die SQLite-Datei enthält den Schlüssel und muss privat bleiben.
+4. Zum Test in einem zweiten Browser die Dienstekachel öffnen. Zum lokalen Wartungszugang nach Abmeldung die Startadresse mit ?local=1 öffnen. Dort kann der lokale Admin die Kopplung deaktivieren. Die App-Abmeldung beendet die Portalsitzung nicht.
+
+## Stand
+
+Ein lokales Administratorkonto und separate Projektbereiche pro Portalkonto. Keine gemeinsamen Projekte oder Teamrollen. Die Rider eines Kontos werden zusammen gespeichert (maximal 4 MB JSON). Parallel geänderte Stände werden abgewiesen. Bei einem Konflikt offene Änderungen manuell sichern und nach Neuladen erneut eintragen. Die Sitzung läuft nach spätestens zwei Stunden Inaktivität ab. Details siehe [SSO-Abgleich](SSO.md).
+
+## Test
+
+Mit PHP, Node.js und lokal verfügbarem Playwright samt Chromium `sh tests/run.sh` ausführen. PHP und CHROME können als Umgebungsvariablen auf die jeweiligen Programme zeigen. Der Test verwendet eine temporäre Kopie, simulierte Portalantworten und Port 18946. Den API-Client separat mit `php tests/portal.php` prüfen.

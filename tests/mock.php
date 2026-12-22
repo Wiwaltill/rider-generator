@@ -1,0 +1,24 @@
+<?php
+// Only loaded in the disposable test copy.
+function mockPortal(string $url,array $headers,?string $post): array {
+    $issuer='https://portal.example.org/index.php';
+    parse_str(parse_url($url,PHP_URL_QUERY),$query);
+    parse_str($post??'',$fields);
+    $client=str_repeat('a',64);
+    $base=['issuer'=>$issuer,'client_id'=>$client,'version'=>1];
+    if($query['api']==='v1'){
+        $reply=$base+['authorization_endpoint'=>$issuer];
+        foreach(['exchange','services','connection','avatar','accounts'] as $name)
+            $reply[$name.'_endpoint']=$issuer.'?api=v1/'.$name;
+        return [200,json_encode($reply)];
+    }
+    if(!in_array('X-Portal-Key: '.str_repeat('b',64),$headers,true) || $fields['client_id']!==$client) return [401,''];
+    $expires=time()+3600;
+    $reply=match($query['api']){
+        'v1/connection'=>$base+['redirect_uri'=>'https://rider.example.org/portal-login',
+            'branding'=>['company_name'=>'Test','theme'=>'system','header_color'=>'#123456','primary_color'=>'#123456','logo_url'=>null]],
+        'v1/exchange'=>['iss'=>$issuer,'sub'=>'007','name'=>'Anna Test','username'=>'anna','services_expires'=>$expires,'services_ticket'=>$expires.'.'.str_repeat('e',64)],
+        'v1/services'=>$base+['services'=>[['url'=>'https://cloud.example.org','name'=>'Cloud','icon'=>'cloud']]],
+    };
+    return [200,json_encode($reply)];
+}
