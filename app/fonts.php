@@ -62,7 +62,7 @@ function availableFont(PDO $db,array $user,string $id): bool {
     foreach($rows as $row){
         if(!riderAccess($user,$row)) continue;
         $layout=json_decode($row['body'],true,16)[5]??[];
-        if(in_array($id,[$layout['bodyFont']??null,$layout['titleFont']??null],true)) return true;
+        if(in_array($id,[$layout['bodyFont']??null,$layout['titleFont']??null,$layout['headingFont']??null],true)) return true;
     }
     return false;
 }

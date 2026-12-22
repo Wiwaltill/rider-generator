@@ -15,12 +15,12 @@ async function fontRequest(operation,fields={}){
   if(!response.ok)throw Error([409,422].includes(response.status)?await response.text():'Schrift nicht verfügbar.')
   return response.json()
 }
-function registerPdfFont(doc,content,bold){
-  const file=bold?'Bold.ttf':'Regular.ttf'
+function registerPdfFont(doc,content,bold,family='Rider'){
+  const file=family+(bold?'Bold.ttf':'Regular.ttf')
   const weight=bold?'bold':'normal'
   doc.addFileToVFS(file,content)
-  doc.addFont(file,'Rider',weight)
-  const metadata=doc.getFont('Rider',weight).metadata
+  doc.addFont(file,family,weight)
+  const metadata=doc.getFont(family,weight).metadata
   if(!metadata?.Unicode || !metadata.characterToGlyph(65))throw Error('Diese Schrift ist für den PDF-Export ungeeignet.')
 }
 function riderFont(id='Sans',bold=false){
@@ -46,12 +46,15 @@ function riderFont(id='Sans',bold=false){
   }
   return loadedFonts.get(key)
 }
-function weightKey(field){return field==='titleFont'?'titleWeight':'bodyWeight'}
+function weightKey(field){return field.replace('Font','Weight')}
+function usesBold(style,field){
+  return (style[weightKey(field)]??(field==='bodyFont'?400:700))>=550
+}
 function fontWeight(style,field,[min,max]){
-  return Math.max(min,Math.min(max,style[weightKey(field)]??(field==='titleFont'?700:400)))
+  return Math.max(min,Math.min(max,style[weightKey(field)]??(field==='bodyFont'?400:700)))
 }
 async function pdfFont(style,field){
-  const font=await riderFont(style[field],field==='titleFont')
+  const font=await riderFont(style[field],usesBold(style,field))
   if(!font.range)return font.content
   const bytes=Uint8Array.from(atob(font.content),c=>c.charCodeAt(0))
   const worker=new Worker('harfbuzz/instance.js')
@@ -67,9 +70,9 @@ async function pdfFont(style,field){
   }finally{clearTimeout(timer);worker.terminate()}
 }
 function previewFonts(paper,style){
-  for(const field of ['bodyFont','titleFont']){
+  for(const field of ['bodyFont','titleFont','headingFont']){
     const id=style[field]
-    riderFont(id,field==='titleFont').then(({key,range})=>{
+    riderFont(id,usesBold(style,field)).then(({key,range})=>{
       if(style[field]!==id || active()[5]!==style)return
       paper.style.setProperty('--'+field,key)
       paper.style.setProperty('--'+weightKey(field),range?String(fontWeight(style,field,range)):'400')
@@ -78,7 +81,7 @@ function previewFonts(paper,style){
 }
 function fontControl(field,label){
   const key=weightKey(field)
-  return `<div class="col-sm-6">
+  return `<div class="col-md-4">
     <label class="w-100">${label}<select class="form-select mt-1" id="${field}" disabled></select></label>
     <div hidden class="mt-2">
       <label for="${key}">Schriftstärke</label> <output for="${key}"></output>
@@ -90,7 +93,8 @@ function fontPanel(){
   return `<section class="border rounded p-3 mb-3" id="fontPanel">
     <h3 class="h6">Schriften</h3>
     <div class="row g-2">
-      ${fontControl('titleFont','Titel und Überschriften')}
+      ${fontControl('titleFont','Titel')}
+      ${fontControl('headingFont','Überschriften')}
       ${fontControl('bodyFont','Fließtext')}
     </div>
     <details class="mt-3"><summary>Eigene Schriften hochladen</summary>
@@ -98,20 +102,22 @@ function fontPanel(){
       <label class="w-100">Schriftdateien<input type="file" multiple id="fontFile" class="form-control" accept=".ttf,font/ttf"></label>
       <label class="w-100 mt-2">Familienname<input id="fontName" class="form-control" maxlength="60" placeholder="z. B. Beispiel Sans"></label>
       <button id="uploadFont" class="btn btn-outline-primary mt-2">Schriften hochladen</button>
-      <button id="applyWeights" class="btn btn-primary mt-2" hidden>Regular für Text und Bold für Titel übernehmen</button>
+      <button id="applyWeights" class="btn btn-primary mt-2" hidden>Regular für Text und Bold für Titel und Überschriften übernehmen</button>
     </details>
     <div id="fontStatus" class="small mt-2" role="status"></div>
   </section>`
 }
 function bindFonts(style){
   const panel=$('#fontPanel'),status=$('#fontStatus'),file=$('#fontFile'),name=$('#fontName')
-  const controls=[$('#titleFont'),$('#bodyFont')]
+  const controls=[$('#titleFont'),$('#headingFont'),$('#bodyFont')]
   async function updateWeight(select){
     const field=select.id,key=weightKey(field),id=select.value
     const input=panel.querySelector('#'+key)
     const container=input.parentElement,output=container.querySelector('output')
     container.hidden=true
-    const {range}=await riderFont(id,field==='titleFont')
+    const bundled=bundledFonts.includes(id)
+    const range=bundled?[400,700]:(await riderFont(id)).range
+    input.step=bundled?300:1
     if(!range || select.value!==id || !panel.isConnected)return
     input.min=range[0]
     input.max=range[1]
@@ -198,10 +204,13 @@ function bindFonts(style){
           apply.onclick=()=>{
             delete style.bodyWeight
             delete style.titleWeight
+            delete style.headingWeight
             style.bodyFont=regular.id
             style.titleFont=bold.id
+            style.headingFont=bold.id
             $('#bodyFont').value=regular.id
             $('#titleFont').value=bold.id
+            $('#headingFont').value=bold.id
             for(const select of controls)updateWeight(select).catch(error=>{status.textContent=error.message})
             preview()
             save()

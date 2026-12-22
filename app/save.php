@@ -19,12 +19,12 @@ function validRiderLayout(mixed $layout): bool {
         if(!(is_int($value) || is_float($value)) || $value<$min || $value>$max || floor(2*$value)!=2*$value) return false;
         unset($layout[$key]);
     }
-    foreach(['bodyWeight','titleWeight'] as $key){
+    foreach(['bodyWeight','titleWeight','headingWeight'] as $key){
         if(!array_key_exists($key,$layout)) continue;
         if(!is_int($layout[$key]) || $layout[$key]<1 || $layout[$key]>1000) return false;
         unset($layout[$key]);
     }
-    foreach(['bodyFont','titleFont'] as $key){
+    foreach(['bodyFont','titleFont','headingFont'] as $key){
         if(!array_key_exists($key,$layout)) continue;
         if(!is_string($layout[$key]) || !availableFont($db,$user,$layout[$key])) return false;
         unset($layout[$key]);

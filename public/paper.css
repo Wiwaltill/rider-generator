@@ -33,12 +33,12 @@ article.rider-paper{container-type:inline-size;color:var(--ink)}
 .rider-cover h1{font-size:4.5cqw;color:var(--accent);letter-spacing:normal}
 
 .rider-paper{font-family:var(--bodyFont,sans-serif);font-variation-settings:"wght" var(--bodyWeight,400);font-optical-sizing:none;font-synthesis:none}
-.rider-paper :is(h1,h3,strong,.kicker,.version,b){font-family:var(--titleFont,sans-serif);font-variation-settings:"wght" var(--titleWeight,700)}
+.rider-paper :is(h1,strong,.kicker,.version,b){font-family:var(--titleFont,sans-serif);font-variation-settings:"wght" var(--titleWeight,700)}
 
 .rider-paper :is(.customer-heading,.rider-cover,.kicker) strong{font-size:var(--titleSize);line-height:1.15}
 .rider-paper .customer-heading{flex-wrap:wrap}
 .rider-paper .kicker{flex-wrap:wrap;align-items:center}
-.rider-paper :is(h3,section h3){font-size:var(--headingSize);line-height:1.2}
+.rider-paper h3{font-family:var(--headingFont,sans-serif);font-variation-settings:"wght" var(--headingWeight,700);font-size:var(--headingSize);line-height:1.2}
 .rider-paper.compact h3{font-size:var(--headingSize)}
 .rider-paper :is(p,ol){font-size:var(--bodySize)}
 .rider-paper.classic-title h1{font-size:var(--titleSize)}

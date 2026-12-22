@@ -16,9 +16,14 @@ async function riderDocument(project){
   const [[name,event,venue,date,version,contact],stage]=project
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true})
   const style=riderDesign(project)
-  const [body,title]=await Promise.all([pdfFont(style,'bodyFont'),pdfFont(style,'titleFont')])
+  const sharedHeading=style.headingFont===(style.titleFont||'Sans') &&
+    (style.headingWeight??700)===(style.titleWeight??700)
+  const [body,title,headings]=await Promise.all([
+    pdfFont(style,'bodyFont'),pdfFont(style,'titleFont'),sharedHeading?null:pdfFont(style,'headingFont')
+  ])
   registerPdfFont(doc,body,false)
   registerPdfFont(doc,title,true)
+  if(headings)registerPdfFont(doc,headings,true,'Heading')
   const left=16,width=178,right=194,bottom=274
   const compact=!longEdition(project)
   const {titleSize,headingSize,bodySize}=typeSizes(project)
@@ -39,8 +44,8 @@ async function riderDocument(project){
   let y=0
   const production=name.trim()||'Neue Produktion'
   doc.setProperties({title:production+' · Technical Rider',subject:event})
-  function font(size,bold=false,color=navy){
-    doc.setFont('Rider',bold?'bold':'normal').setFontSize(size).setTextColor(color)
+  function font(size,bold=false,color=navy,family='Rider'){
+    doc.setFont(family,bold?'bold':'normal').setFontSize(size).setTextColor(color)
   }
   function fit(text,max){
     const first=doc.splitTextToSize(text,max-5)[0]||''
@@ -98,31 +103,32 @@ async function riderDocument(project){
     }
   }
   function room(height){if(y+height>bottom)startPage(true)}
-  function write(text,size=bodySize,bold=false,color=navy,spacing=leading){
+  function write(text,size=bodySize,bold=false,color=navy,spacing=leading,family='Rider'){
     if(!text)return
-    font(size,bold,color)
+    font(size,bold,color,family)
     const lines=doc.splitTextToSize(text.replace(/\r\n?/g,'\n').replaceAll('\t','    '),width-1)
     for(const row of lines){
       room(spacing)
-      font(size,bold,color)
+      font(size,bold,color,family)
       doc.text(row,left,y)
       y+=spacing
     }
   }
+  const headingFamily=headings?'Heading':'Rider'
   function heading(label,minimum){
-    font(headingSize,true,blue)
+    font(headingSize,true,blue,headingFamily)
     const title=compact?label:label.toUpperCase()
     const lines=doc.splitTextToSize(title,width)
     room(4+(lines.length+1)*headingStep+leading+minimum)
     if(compact)doc.setDrawColor(line).setLineWidth(.25).line(left,y,right,y)
     y+=headingStep
-    write(title,headingSize,true,blue,headingStep)
+    write(title,headingSize,true,blue,headingStep,headingFamily)
     y+=Math.max(1,leading-headingStep+1)
   }
   function pair(group){
     const columnWidth=(width-9)/2
     const prepared=group.map(([,label,text])=>{
-      font(headingSize,true)
+      font(headingSize,true,blue,headingFamily)
       const titles=doc.splitTextToSize(compact?label:label.toUpperCase(),columnWidth)
       font(bodySize)
       const lines=doc.splitTextToSize(text,columnWidth)
@@ -134,7 +140,7 @@ async function riderDocument(project){
     doc.setDrawColor(line).setLineWidth(.25).line(left,y,right,y)
     prepared.forEach(({titles,lines},index)=>{
       const x=left+(columnWidth+9)*index
-      font(headingSize,true,blue)
+      font(headingSize,true,blue,headingFamily)
       titles.forEach((value,i)=>doc.text(value,x,y+headingStep*(i+1)))
       font(bodySize)
       lines.forEach((value,i)=>doc.text(value,x,y+1+titles.length*headingStep+(i+1)*leading))

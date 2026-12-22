@@ -9,7 +9,13 @@ function riderDesign(project){
     const {name,...defaults}=riderStyles.classic
     project[5]={...defaults,columns:true,logo:'',size:20,showName:true}
   }
-  return project[5]
+  // Older layouts used the title settings for all section headings.
+  const style=project[5]
+  if(!style.headingFont){
+    style.headingFont=style.titleFont||'Sans'
+    if(style.titleWeight!=null)style.headingWeight=style.titleWeight
+  }
+  return style
 }
 function legibleText(color){
   const [r,g,b]=color.slice(1).match(/../g).map(channel=>{
@@ -151,6 +157,8 @@ function bindDesign(style){
   bindTemplates('layout',style,result=>{
     delete style.bodyFont
     delete style.titleFont
+    delete style.headingFont
+    delete style.headingWeight
     delete style.titleWeight
     delete style.bodyWeight
     for(const key of Object.keys(sizeControls))delete style[key]
