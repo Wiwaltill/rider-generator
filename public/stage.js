@@ -75,6 +75,8 @@ let selected=-1
 // Private to this open editor. Never read or replace the system clipboard.
 let stageClipboard=[]
 let stageKeys
+// Keep history across editor renders without storing it in the rider or PDF.
+const stageHistories=new WeakMap()
 function stageLimits(group){
   let minX=-Infinity,minY=-Infinity,maxX=Infinity,maxY=Infinity
   for(const item of group){
@@ -120,8 +122,10 @@ function stageEditor(items){
       <label class="col">Beschriftung<input class="form-control" id="instrumentLabel" maxlength="160" placeholder="z. B. Bass · M2"></label>
       <div class="col-auto"><button class="btn btn-outline-danger" id="removeItem" aria-label="Position entfernen"><i class="bi bi-trash"></i></button></div>
     </div>
-    <div class="d-flex align-items-center gap-2 mt-2">
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
       <output class="small text-body-secondary me-auto" id="selectionInfo"></output>
+      <button class="btn btn-sm btn-outline-secondary" id="undoStage" title="Rückgängig (⌘Z / Strg+Z)" aria-label="Rückgängig"><i class="bi bi-arrow-counterclockwise"></i></button>
+      <button class="btn btn-sm btn-outline-secondary" id="redoStage" title="Wiederherstellen (⌘⇧Z / Strg+Umschalt+Z)" aria-label="Wiederherstellen"><i class="bi bi-arrow-clockwise"></i></button>
       <button class="btn btn-sm btn-outline-secondary" id="selectAll">Alle auswählen</button>
     </div>`
 }
@@ -129,6 +133,29 @@ function setupStage(items,pasted){
   const board=$('#board svg'), selector=$('#position'), field=$('#instrumentLabel')
   const nodes=[...board.querySelectorAll('[data-item]')]
   const selection=new Set()
+  if(!stageHistories.has(items))stageHistories.set(items,{undo:[],redo:[]})
+  const {undo,redo}=stageHistories.get(items)
+  const captureStage=()=>({items:items.map(item=>({...item})),indices:[...selection]})
+  function updateHistoryButtons(){
+    $('#undoStage').disabled=!undo.length
+    $('#redoStage').disabled=!redo.length
+  }
+  function remember(before=captureStage()){
+    undo.push(before)
+    if(undo.length>100)undo.shift()
+    redo.length=0
+    updateHistoryButtons()
+  }
+  function restore(from,to){
+    if(drag || !from.length)return
+    to.push(captureStage())
+    const state=from.pop()
+    items.splice(0,items.length,...state.items)
+    refresh(state.indices)
+  }
+  $('#undoStage').onclick=()=>restore(undo,redo)
+  $('#redoStage').onclick=()=>restore(redo,undo)
+  updateHistoryButtons()
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
   const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse())
   board.insertAdjacentHTML('beforeend',`<rect class="marquee" visibility="hidden"/>
@@ -208,10 +235,19 @@ function setupStage(items,pasted){
   if(pasted)focusSelection()
   stageKeys=new AbortController()
   document.addEventListener('keydown',e=>{
-    if(drag || e.defaultPrevented || e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey)return
+    if(drag || e.defaultPrevented || e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey)return
     if(board.closest('[hidden],[inert]') || document.querySelector('dialog[open]'))return
     if(e.target.isContentEditable || e.target.closest('input,textarea,[role=textbox]'))return
     const key=e.key.toLowerCase()
+    if(key==='z'){
+      e.preventDefault()
+      if(!e.repeat){
+        if(e.shiftKey)restore(redo,undo)
+        else restore(undo,redo)
+      }
+      return
+    }
+    if(e.shiftKey)return
     if(key==='c' && selection.size && window.getSelection().isCollapsed){
       e.preventDefault()
       if(e.repeat)return
@@ -221,6 +257,7 @@ function setupStage(items,pasted){
       e.preventDefault()
       if(e.repeat)return
       const {x,y}=pasteOffset(stageClipboard,items)
+      remember()
       const indices=stageClipboard.map(item=>items.push({...item,x:item.x+x,y:item.y+y})-1)
       refresh(indices)
     }
@@ -234,12 +271,24 @@ function setupStage(items,pasted){
     choose([Number(selector.value)])
     board.insertBefore(nodes[selected],marquee)
   }
+  // Let the browser handle native text undo. Group a complete label edit.
+  let labelStart
   field.oninput=()=>{
+    labelStart??=captureStage()
+    const changed=field.value!==labelStart.items[selected].label
+    $('#undoStage').disabled=!changed && !undo.length
+    $('#redoStage').disabled=changed || !redo.length
     items[selected].label=field.value
     nodes[selected].setAttribute('aria-label',field.value)
     selector.options[selected].textContent=(selected+1)+'. '+field.value
     paint(selected)
     save()
+  }
+  field.onblur=()=>{
+    if(!labelStart)return
+    const index=labelStart.indices[0]
+    if(labelStart.items[index].label!==items[index].label)remember(labelStart)
+    labelStart=null
   }
   function paint(i,output=$('article svg.plot')?.querySelectorAll(':scope > g')[i]){
     const item=items[i]
@@ -251,6 +300,12 @@ function setupStage(items,pasted){
       output.setAttribute('transform',transform)
       output.innerHTML=symbol
     }
+  }
+  function stageChanged(before){
+    return before.indices.some(i=>{
+      const a=before.items[i],b=items[i]
+      return a.x!==b.x || a.y!==b.y || (a.angle??0)!==(b.angle??0) || (a.sizePercent??100)!==(b.sizePercent??100)
+    })
   }
   function snapshot(){
     return {box:bounds(),original:[...selection].map(i=>({...items[i],i}))}
@@ -285,6 +340,7 @@ function setupStage(items,pasted){
   function insert(type,position){
     const slots=[250,100,400].flatMap(y=>[500,300,700,110,890].map(x=>({x,y})))
     const spot=position??slots.find(pos=>items.every(a=>Math.abs(a.x-pos.x)>155 || Math.abs(a.y-pos.y)>115))??{x:500,y:250}
+    remember()
     selected=items.push({type,label:instruments[type][0],...spot})-1
     refresh()
     $('#board [data-item="'+selected+'"]').focus({preventScroll:true})
@@ -310,6 +366,7 @@ function setupStage(items,pasted){
   $('#removeItem').onclick=()=>{
     const indices=[...selection].sort((a,b)=>b-a)
     confirmDelete(indices.length===1?items[selected].label:indices.length+' Bühnenelemente',()=>{
+      remember()
       for(const i of indices)items.splice(i,1)
       selected=-1
       refresh()
@@ -318,6 +375,7 @@ function setupStage(items,pasted){
   board.onpointerdown=e=>{
     if(e.button!==0 || drag)return
     e.preventDefault()
+    field.blur()
     const node=e.target.closest('[data-item]')
     const turning=e.target.closest('[data-turn]')
     const corner=e.target.dataset.resize
@@ -335,7 +393,7 @@ function setupStage(items,pasted){
       choose(drag.base)
       return
     }
-    drag={pointer:e.pointerId,start,...snapshot()}
+    drag={pointer:e.pointerId,start,before:captureStage(),...snapshot()}
     if(turning){
       const {x,y}=drag.box
       drag.initial=Math.atan2(start.y-y,start.x-x)
@@ -374,6 +432,7 @@ function setupStage(items,pasted){
   board.onlostpointercapture=e=>{
     if(drag?.pointer!==e.pointerId)return
     if(drag.base)focusSelection()
+    else if(stageChanged(drag.before))remember(drag.before)
     drag=null
     marquee.setAttribute('visibility','hidden')
     board.classList.remove('turning')
@@ -402,6 +461,8 @@ function setupStage(items,pasted){
       return
     }
     const step=e.shiftKey?20:4
+    const before=captureStage()
     transform(snapshot(),step*direction[0],step*direction[1])
+    if(stageChanged(before))remember(before)
   }
 }
