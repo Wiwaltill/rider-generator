@@ -152,6 +152,29 @@ const assert=require('node:assert/strict')
  assert.equal(await p.locator('[data-style=lime] .style-dot').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(128, 150, 21)')
  assert(await p.locator('article img').evaluate(el=>el.offsetHeight>0 && el.closest('article').style.getPropertyValue('--logo-height')===24/1.78+'cqw'))
  await p.click('#fontPanel summary')
+ if(process.env.VARIABLE_TTF){
+   await p.setInputFiles('#fontFile',process.env.VARIABLE_TTF)
+   await p.fill('#fontName','Variable Test')
+   await p.click('#uploadFont')
+   await p.waitForFunction(()=>document.querySelector('#fontStatus').textContent.includes('gespeichert'))
+   const variable=await p.locator('#bodyFont option').filter({hasText:'Variable Test'}).getAttribute('value')
+   for(const field of ['body','title']){
+     await p.selectOption('#'+field+'Font',variable)
+     await p.locator('#'+field+'Weight').fill(field==='body'?'350':'785')
+   }
+   await saved()
+   await p.reload()
+   await p.waitForSelector('#titleWeight:visible')
+   for(const [field,selector,value] of [['body','article','350'],['title','article h3','785']]){
+     assert.equal(await p.inputValue('#'+field+'Weight'),value)
+     assert((await p.locator(selector).first().evaluate(el=>getComputedStyle(el).fontVariationSettings)).includes(value))
+   }
+   const variableDownload=p.waitForEvent('download',{timeout:10000})
+   await p.click('#pdf')
+   const download=await variableDownload
+   if(process.env.PREVIEW)await download.saveAs(process.env.PREVIEW+'-variable.pdf')
+   await p.click('#fontPanel summary')
+ }
  await p.setInputFiles('#fontFile',['public/jspdf/LiberationSerif-Regular.ttf','public/jspdf/LiberationSerif-Bold.ttf'])
  await p.fill('#fontName','Test Serif')
  await p.click('#uploadFont')

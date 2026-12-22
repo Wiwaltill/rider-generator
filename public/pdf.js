@@ -16,9 +16,9 @@ async function riderDocument(project){
   const [[name,event,venue,date,version,contact],stage]=project
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true})
   const style=riderDesign(project)
-  const [body,title]=await Promise.all([riderFont(style.bodyFont),riderFont(style.titleFont,true)])
-  registerPdfFont(doc,body.content,false)
-  registerPdfFont(doc,title.content,true)
+  const [body,title]=await Promise.all([pdfFont(style,'bodyFont'),pdfFont(style,'titleFont')])
+  registerPdfFont(doc,body,false)
+  registerPdfFont(doc,title,true)
   const left=16,width=178,right=194,bottom=274
   const compact=!longEdition(project)
   const {ink:navy,accent:blue,logo}=style

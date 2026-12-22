@@ -128,6 +128,8 @@ function bindDesign(style){
   bindTemplates('layout',style,result=>{
     delete style.bodyFont
     delete style.titleFont
+    delete style.titleWeight
+    delete style.bodyWeight
     Object.assign(style,result)
     refresh()
   })

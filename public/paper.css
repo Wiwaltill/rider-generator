@@ -32,5 +32,5 @@ article.rider-paper{container-type:inline-size;color:var(--ink)}
 .rider-cover strong::before{content:"";display:block;width:17cqw;height:.55cqw;background:var(--accent);margin:0 auto 3cqw}
 .rider-cover h1{font-size:4.5cqw;color:var(--accent);letter-spacing:normal}
 
-.rider-paper{font-family:var(--bodyFont,sans-serif);font-synthesis:none}
-.rider-paper :is(h1,h3,strong,.kicker,.version,b){font-family:var(--titleFont,sans-serif)}
+.rider-paper{font-family:var(--bodyFont,sans-serif);font-variation-settings:"wght" var(--bodyWeight,400);font-optical-sizing:none;font-synthesis:none}
+.rider-paper :is(h1,h3,strong,.kicker,.version,b){font-family:var(--titleFont,sans-serif);font-variation-settings:"wght" var(--titleWeight,700)}

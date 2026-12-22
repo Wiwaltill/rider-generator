@@ -28,41 +28,73 @@ function riderFont(id='Sans',bold=false){
   const key='Rider'+id+(bundled && bold?'Bold':'Regular')
   if(!loadedFonts.has(key)){
     const loading=(async()=>{
-      let content,name
+      let content,name,range
       if(bundled){
         const response=await fetch('jspdf/Liberation'+id+'-'+(bold?'Bold':'Regular')+'.ttf')
         if(!response.ok)throw Error('Schriftdatei fehlt.')
         content=fontBase64(new Uint8Array(await response.arrayBuffer()))
       }else{
-        ;({content,name}=await fontRequest('load',{id}))
+        ;({content,name,range}=await fontRequest('load',{id}))
       }
       const bytes=Uint8Array.from(atob(content),c=>c.charCodeAt(0))
       const face=await new FontFace(key,bytes).load()
       document.fonts.add(face)
-      return {content,key,name}
+      return {content,key,name,range}
     })()
     loadedFonts.set(key,loading)
     loading.catch(()=>loadedFonts.delete(key))
   }
   return loadedFonts.get(key)
 }
+function weightKey(field){return field==='titleFont'?'titleWeight':'bodyWeight'}
+function fontWeight(style,field,[min,max]){
+  return Math.max(min,Math.min(max,style[weightKey(field)]??(field==='titleFont'?700:400)))
+}
+async function pdfFont(style,field){
+  const font=await riderFont(style[field],field==='titleFont')
+  if(!font.range)return font.content
+  const bytes=Uint8Array.from(atob(font.content),c=>c.charCodeAt(0))
+  const worker=new Worker('harfbuzz/instance.js')
+  let timer
+  try{
+    const result=await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error('Zeitüberschreitung beim Erstellen der Schrift.')),30000)
+      worker.onmessage=({data})=>data?resolve(data):reject(Error('Schriftschnitt konnte nicht erstellt werden.'))
+      worker.onerror=()=>reject(Error('Schriftmodul konnte nicht geladen werden.'))
+      worker.postMessage({bytes,weight:fontWeight(style,field,font.range)},[bytes.buffer])
+    })
+    return fontBase64(result)
+  }finally{clearTimeout(timer);worker.terminate()}
+}
 function previewFonts(paper,style){
-  for(const [field,bold] of [['bodyFont',false],['titleFont',true]]){
+  for(const field of ['bodyFont','titleFont']){
     const id=style[field]
-    riderFont(id,bold).then(({key})=>{
-      if(style[field]===id && active()[5]===style)paper.style.setProperty('--'+field,key)
+    riderFont(id,field==='titleFont').then(({key,range})=>{
+      if(style[field]!==id || active()[5]!==style)return
+      paper.style.setProperty('--'+field,key)
+      paper.style.setProperty('--'+weightKey(field),range?String(fontWeight(style,field,range)):'400')
     }).catch(()=>PortalToast('Schrift konnte nicht geladen werden. Bitte PDF-Layout prüfen.','danger'))
   }
+}
+function fontControl(field,label){
+  const key=weightKey(field)
+  return `<div class="col-sm-6">
+    <label class="w-100">${label}<select class="form-select mt-1" id="${field}" disabled></select></label>
+    <div hidden class="mt-2">
+      <label for="${key}">Schriftstärke</label> <output for="${key}"></output>
+      <input id="${key}" aria-label="Schriftstärke ${label}" type="range" class="form-range" step="1">
+    </div>
+  </div>`
 }
 function fontPanel(){
   return `<section class="border rounded p-3 mb-3" id="fontPanel">
     <h3 class="h6">Schriften</h3>
     <div class="row g-2">
-      <label class="col-sm-6">Titel und Überschriften<select class="form-select mt-1" id="titleFont" disabled></select></label>
-      <label class="col-sm-6">Fließtext<select class="form-select mt-1" id="bodyFont" disabled></select></label>
+      ${fontControl('titleFont','Titel und Überschriften')}
+      ${fontControl('bodyFont','Fließtext')}
     </div>
     <details class="mt-3"><summary>Eigene Schriften hochladen</summary>
-      <p class="form-text">Wähle einen oder mehrere Schnitte derselben Familie aus. Statische TTF-Dateien bis 2 MB pro Schnitt. Nur Schriften mit Lizenz für Webnutzung, PDF-Einbettung und Weitergabe an berechtigte Rider-Nutzer hochladen.</p>
+      <p class="form-text">Wähle einen oder mehrere Schnitte derselben Familie aus. Statische oder variable TTF-Dateien mit Gewichtsachse (wght), je bis 2 MB. Nur Schriften mit Lizenz für Webnutzung, PDF-Einbettung und Weitergabe an berechtigte Rider-Nutzer hochladen.</p>
       <label class="w-100">Schriftdateien<input type="file" multiple id="fontFile" class="form-control" accept=".ttf,font/ttf"></label>
       <label class="w-100 mt-2">Familienname<input id="fontName" class="form-control" maxlength="60" placeholder="z. B. Beispiel Sans"></label>
       <button id="uploadFont" class="btn btn-outline-primary mt-2">Schriften hochladen</button>
@@ -74,13 +106,31 @@ function fontPanel(){
 function bindFonts(style){
   const panel=$('#fontPanel'),status=$('#fontStatus'),file=$('#fontFile'),name=$('#fontName')
   const controls=[$('#titleFont'),$('#bodyFont')]
+  async function updateWeight(select){
+    const field=select.id,key=weightKey(field),id=select.value
+    const input=panel.querySelector('#'+key)
+    const container=input.parentElement,output=container.querySelector('output')
+    container.hidden=true
+    const {range}=await riderFont(id,field==='titleFont')
+    if(!range || select.value!==id || !panel.isConnected)return
+    input.min=range[0]
+    input.max=range[1]
+    output.value=input.value=fontWeight(style,field,range)
+    input.oninput=()=>{
+      style[key]=Number(input.value)
+      output.value=input.value
+      previewFonts($('article'),style)
+      save()
+    }
+    container.hidden=false
+  }
   async function populate({items}){
     for(const select of controls){
       const id=style[select.id]||'Sans'
       const options=bundledFonts.map(key=>new Option('Liberation '+key,key))
       const families=new Map()
       for(const item of items){
-        const match=item.name.match(/^(.+) · (\d{1,4}\b.*)$/)
+        const match=item.name.match(/^(.+) · ((?:Variabel |\d{1,4}\b).*)$/)
         if(!match){options.push(new Option(item.name,item.id));continue}
         const family=match[1]
         if(!families.has(family)){
@@ -95,8 +145,11 @@ function bindFonts(style){
       select.replaceChildren(...options)
       select.value=id
       select.disabled=false
+      updateWeight(select).catch(error=>{status.textContent=error.message})
       select.onchange=()=>{
         style[select.id]=select.value
+        delete style[weightKey(select.id)]
+        updateWeight(select).catch(error=>{status.textContent=error.message})
         preview()
         save()
       }
@@ -143,10 +196,13 @@ function bindFonts(style){
         if(regular && bold){
           apply.hidden=false
           apply.onclick=()=>{
+            delete style.bodyWeight
+            delete style.titleWeight
             style.bodyFont=regular.id
             style.titleFont=bold.id
             $('#bodyFont').value=regular.id
             $('#titleFont').value=bold.id
+            for(const select of controls)updateWeight(select).catch(error=>{status.textContent=error.message})
             preview()
             save()
             apply.hidden=true

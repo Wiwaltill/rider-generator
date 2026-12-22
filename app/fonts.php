@@ -7,7 +7,7 @@ function fontTable(PDO $db): void {
         name TEXT NOT NULL COLLATE NOCASE, content TEXT NOT NULL, UNIQUE(owner,name))');
 }
 
-function validTrueType(string $bytes,?string &$cut): bool {
+function validTrueType(string $bytes,?string &$cut,?array &$range=null): bool {
     $size=strlen($bytes);
     if($size<12 || $size>2097152 || substr($bytes,0,4)!=="\x00\x01\x00\x00") return false;
     $count=unpack('n',$bytes,4)[1];
@@ -20,7 +20,7 @@ function validTrueType(string $bytes,?string &$cut): bool {
         if(isset($tables[$tag]) || $offset<12+16*$count || $offset+$length>$size) return false;
         $tables[$tag]=[$offset,$length];
     }
-    if(isset($tables['fvar']) || array_diff(['head','maxp','hhea','hmtx','cmap','glyf','loca','name','OS/2'],array_keys($tables))) return false;
+    if(array_diff(['head','maxp','hhea','hmtx','cmap','glyf','loca','name','OS/2'],array_keys($tables))) return false;
     if($tables['OS/2'][1]<10) return false;
     $os=$tables['OS/2'][0];
     $weight=unpack('n',$bytes,$os+4)[1];
@@ -29,6 +29,24 @@ function validTrueType(string $bytes,?string &$cut): bool {
         600=>'SemiBold',700=>'Bold',800=>'ExtraBold',900=>'Black'][$weight]??'';
     $italic=$tables['OS/2'][1]>=64 && (unpack('n',$bytes,$os+62)[1] & 0x201);
     $cut=trim($weight.' '.$label.($italic?' Italic':''));
+    $range=null;
+    if(isset($tables['fvar'])){
+        [$start,$length]=$tables['fvar'];
+        if($length<16 || !isset($tables['gvar'])) return false;
+        $axes=unpack('noffset/nreserved/ncount/nstride',$bytes,$start+4);
+        if($axes['offset']<16 || $axes['stride']<20 || $axes['offset']+$axes['count']*$axes['stride']>$length) return false;
+        for($i=0;$i<$axes['count'];$i++){
+            $axis=$start+$axes['offset']+$i*$axes['stride'];
+            if(substr($bytes,$axis,4)!=='wght') continue;
+            $values=unpack('Nmin/Ndefault/Nmax',$bytes,$axis+4);
+            $min=(int)ceil($values['min']/65536);
+            $max=(int)floor($values['max']/65536);
+            if($min<1 || $max>1000 || $min>=$max || $values['default']<$values['min'] || $values['default']>$values['max']) return false;
+            $range=[$min,$max];
+            $cut="Variabel $min–$max".($italic?' Italic':'');
+        }
+        if(!$range) return false;
+    }
     // Restricted, no subsetting, and bitmap-only licences are incompatible with this PDF export.
     return !(unpack('n',$bytes,$tables['OS/2'][0]+8)[1] & 0x302);
 }
@@ -59,6 +77,8 @@ function handleFonts(PDO $db,array $user,array $data): void {
         if(!is_string($id) || !availableFont($db,$user,$id)) stopRequest(404,'Schrift nicht gefunden.');
         $row=sql($db,'SELECT name,content FROM rider_fonts WHERE id=?',[$id])->fetch(PDO::FETCH_ASSOC);
         if(!$row) stopRequest(404,'Schrift nicht gefunden.');
+        validTrueType(base64_decode($row['content']),$cut,$range);
+        $row['range']=$range;
         echo json_encode($row,JSON_THROW_ON_ERROR);
         return;
     }
@@ -66,7 +86,7 @@ function handleFonts(PDO $db,array $user,array $data): void {
         $name=is_string($data['name']??null)?trim($data['name']):'';
         $bytes=is_string($data['content']??null)?base64_decode($data['content'],true):false;
         if(!$name || strlen($name)>240 || !$bytes || !validTrueType($bytes,$cut))
-            stopRequest(422,'Bitte eine statische TTF-Schrift bis 2 MB mit erlaubter PDF-Einbettung wählen.');
+            stopRequest(422,'Bitte eine TTF-Datei bis 2 MB mit erlaubter PDF-Einbettung (statisch oder variabel mit wght-Achse) wählen.');
         if(($data['family']??false)===true) $name.=' · '.$cut;
         $id=bin2hex(random_bytes(16));
         $result=sql($db,'INSERT OR IGNORE INTO rider_fonts(id,owner,name,content) VALUES(?,?,?,?)',
