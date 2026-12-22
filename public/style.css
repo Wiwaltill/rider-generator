@@ -287,4 +287,4 @@ dialog {width:32rem;max-width:min(32rem,calc(100vw - 2rem));overflow-wrap:anywhe
 .text-tile:not([open]) .bi-chevron-up,.text-tile[open] [data-text]{display:none}
 .text-tile [data-text]{min-width:0;line-height:1.45;overflow-wrap:anywhere}
 
-[data-part].sorting{background:var(--bs-primary-bg-subtle);outline:2px solid var(--brand);border-radius:.5rem}
+[data-section].sorting,[data-part].sorting{background:var(--bs-primary-bg-subtle);outline:2px solid var(--brand);border-radius:.5rem}

@@ -42,45 +42,74 @@ function partEditor(value,row){
       <button type="button" class="btn btn-sm btn-outline-danger" data-remove-part="${i}" aria-label="Baustein ${i+1} entfernen" title="Baustein entfernen"><i class="bi bi-trash"></i></button>
     </div>`).join('')}</div>`
 }
-function bindPartOrder(list){
-  const row=active()[4][list.dataset.parts]
+function bindBlockOrder(list){
+  const sections=list.id==='riderSections'
+  const handle=sections?'[data-move-section]':'[data-move-part]'
+  const itemSelector=sections?'[data-section]':'[data-part]'
+  const rows=active()[4]
+  const indices=sections?rows.map((_,i)=>i).filter(i=>visibleBlock(rows[i])):null
   let drag
   function move(from,to){
     if(from===to || to<0 || to>=list.children.length)return
-    const parts=textParts(row[2])
-    parts.splice(to,0,parts.splice(from,1)[0])
-    row[2]=parts
+    const row=rows[list.dataset.parts]
+    const items=sections?indices.map(i=>rows[i]):textParts(row[2])
+    items.splice(to,0,items.splice(from,1)[0])
+    // Keep hidden legacy sections in their original slots.
+    if(sections)indices.forEach((index,i)=>{rows[index]=items[i]})
+    else row[2]=items
+    const category=$('#blockCategory').value,search=$('#blockSearch').value
     refresh()
-    const next=$('[data-parts="'+list.dataset.parts+'"]').children[to]
-    next.querySelector('[data-move-part]').focus({preventScroll:true})
+    $('#blockCategory').value=category
+    $('#blockSearch').value=search
+    $('#blockSearch').oninput()
+    const next=$(sections?'#riderSections':'[data-parts="'+list.dataset.parts+'"]').children[to]
+    next.querySelector(handle).focus({preventScroll:true})
     next.scrollIntoView({block:'nearest'})
   }
   list.onkeydown=e=>{
-    if(!e.target.matches('[data-move-part]') || !['ArrowUp','ArrowDown'].includes(e.key))return
+    if(!e.target.matches(handle) || !['ArrowUp','ArrowDown'].includes(e.key))return
     e.preventDefault()
-    const from=[...list.children].indexOf(e.target.closest('[data-part]'))
+    const from=[...list.children].indexOf(e.target.closest(itemSelector))
     move(from,from+(e.key==='ArrowUp'?-1:1))
   }
   list.onpointerdown=e=>{
-    if(drag || e.button!==0 || !e.target.closest('[data-move-part]'))return
+    if(drag || e.button!==0 || !e.target.closest(handle))return
     e.preventDefault()
-    const item=e.target.closest('[data-part]')
+    const item=e.target.closest(itemSelector)
     drag={item,id:e.pointerId,from:[...list.children].indexOf(item)}
     list.setPointerCapture(e.pointerId)
     item.classList.add('sorting')
   }
-  list.onpointermove=e=>{
-    if(drag?.id!==e.pointerId)return
+  function position(y){
     const item=drag.item
     const target=[...list.children].find(other=>{
       const rect=other.getBoundingClientRect()
-      return other!==item && e.clientY<(rect.top+rect.bottom)/2
+      return other!==item && y<(rect.top+rect.bottom)/2
     })
     if(target && item.nextElementSibling!==target)target.before(item)
     else if(!target && item.nextElementSibling)list.append(item)
   }
+  function autoScroll(){
+    if(!drag || !list.isConnected)return
+    const y=drag.y
+    const speed=y<85?-10:y>innerHeight-60?10:0
+    if(!speed)return
+    const before=scrollY
+    window.scrollBy({top:speed,behavior:'instant'})
+    if(before===scrollY)return
+    position(y)
+    drag.frame=requestAnimationFrame(autoScroll)
+  }
+  list.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return
+    drag.y=e.clientY
+    position(drag.y)
+    cancelAnimationFrame(drag.frame)
+    drag.frame=requestAnimationFrame(autoScroll)
+  }
   list.onpointerup=list.onpointercancel=list.onlostpointercapture=e=>{
     if(drag?.id!==e.pointerId)return
+    cancelAnimationFrame(drag.frame)
     const {item,from}=drag
     drag=null
     item.classList.remove('sorting')
@@ -123,19 +152,18 @@ function blockEditor(rows){
     ${copies.length?`<details class="mt-3"><summary>Aus Ridern übernehmen</summary>
       <select class="form-select my-2" id="copyText" aria-label="Text aus einem Rider">${copies.join('')}</select>
       <p id="snippet" class="small text-break"></p><button class="btn btn-outline-primary" data-copy-text>Text einfügen</button></details>`:''}
-    </div>`+
-    indices.map((i,n)=>{
+    </div><div id="riderSections">`+
+    indices.map(i=>{
       const [kind,label,text,page]=rows[i]
-      return `<div class="border rounded p-2 mb-2">
+      return `<div class="border rounded p-2 mb-2" data-section>
       <div class="d-flex align-items-center gap-1">
+      ${indices.length>1?`<button type="button" class="btn tile-grip text-body-secondary" data-move-section title="Abschnitt verschieben" aria-label="Abschnitt verschieben"><i class="bi bi-grip-vertical"></i></button>`:''}
       <input class="form-control fw-semibold" aria-label="Überschrift" data-index="1" data-row="${i}" value="${escapeText(label)}">
-      <button class="btn btn-sm btn-outline-secondary" data-up="${i}" data-swap="${indices[n-1]}" aria-label="Nach oben" ${n?'':'disabled'}><i class="bi bi-arrow-up"></i></button>
-      <button class="btn btn-sm btn-outline-secondary" data-down="${i}" data-swap="${indices[n+1]}" aria-label="Nach unten" ${n===indices.length-1?'disabled':''}><i class="bi bi-arrow-down"></i></button>
       ${kind==='text'?`<button class="btn btn-sm btn-outline-danger" data-delete="${i}" title="Ganzen Abschnitt entfernen" aria-label="Ganzen Abschnitt entfernen"><i class="bi bi-trash-fill"></i></button>`:`<button class="btn btn-sm btn-outline-primary" data-edit="${kind}" aria-label="Bearbeiten"><i class="bi bi-pencil-fill"></i></button>`}
       </div>
       ${kind==='text'?partEditor(text,i):''}
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
-    </div>`}).join('')
+    </div>`}).join('')+'</div>'
 }
 function insertSelectedTexts(rows){
   const sections=new Map()
@@ -293,7 +321,7 @@ function render(pasted){
   if(tab===5)bindDesign(data)
   if(tab===4){
     bindChoices()
-    document.querySelectorAll('[data-parts]').forEach(bindPartOrder)
+    document.querySelectorAll('#riderSections,[data-parts]').forEach(bindBlockOrder)
   }
 }
 function refresh(pasted){save(); render(pasted)}
@@ -339,12 +367,7 @@ $('#editor').onclick = ({target})=>{
     },'Baustein entfernen?','Entfernen')
   }
   if('delete' in d) return confirmDelete(data[d.delete][1],()=>{data.splice(d.delete,1);refresh()},'Ganzen Abschnitt entfernen?','Entfernen')
-  if('swap' in d){
-    const i=d.up??d.down
-    const j=d.swap
-    ;[data[i],data[j]]=[data[j],data[i]]
-    refresh()
-  }
+
 }
 
 const requested=new URLSearchParams(location.search).get('id')
