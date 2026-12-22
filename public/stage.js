@@ -72,7 +72,7 @@ let selected=-1
 function stageEditor(items){
   const tools=Object.entries(instruments).map(([type,[name,shape]])=>
     `<button class="stage-tool" draggable="true" data-instrument="${type}"><svg viewBox="-55 -40 110 80" aria-hidden="true" fill="white" stroke="#20354b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${name}</button>`).join('')
-  return `<p class="small text-body-secondary">Instrument antippen oder auf die Bühne ziehen. Zum Verschieben das Symbol ziehen, zum Vergrößern oder Verkleinern einen Eckpunkt ziehen. Mit den Pfeiltasten kannst du die Position fein einstellen. Backspace oder Entf löscht die markierte Position nach Bestätigung.</p>
+  return `<p class="small text-body-secondary">Instrument antippen oder auf die Bühne ziehen. Zum Verschieben das Symbol ziehen, zum Vergrößern oder Verkleinern einen Eckpunkt ziehen. Zum Drehen den runden Pfeil um das Symbol ziehen. Umschalt rastet in 15°-Schritten ein. Mit den Pfeiltasten kannst du die Position fein einstellen. Backspace oder Entf löscht die markierte Position nach Bestätigung.</p>
     <div class="instrument-bar mb-3">${tools}</div>
     <div id="board">${stageSvg(items,true)}</div><div class="audience mb-3">PUBLIKUM</div>
     <div class="row g-2 align-items-end">
@@ -97,6 +97,36 @@ function setupStage(items){
   const board=$('#board svg'), selector=$('#position'), field=$('#instrumentLabel')
   const nodes=[...board.querySelectorAll('[data-item]')]
   const angle=$('#angle'),size=$('#sizePercent')
+  // Keep the grip above overlapping items and outside the printable stage.
+  board.insertAdjacentHTML('beforeend',`<g class="turn-tool">
+    <line stroke-width="3" pointer-events="none"/>
+    <g data-turn><title>Drehen · Umschalt für 15°-Schritte</title>
+      <circle r="16" stroke="white" stroke-width="2"/>
+      <path d="M7 -2A7.5 7.5 0 1 0 7 3M7 -8V-2H1" stroke-width="2.5" stroke="white" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </g></g>`)
+  const turn=board.querySelector('.turn-tool')
+  function placeTurnGrip(pointer){
+    const item=items[selected]
+    turn.style.display=item?'':'none'
+    if(!item)return
+    const top=frameY*symbolSize(item)
+    const side=frameX*symbolSize(item)
+    let x=0,y=-top-38
+    // At the upper edge use whichever side has more room.
+    if(item.y+y<18){
+      x=(item.x<500?1:-1)*(side+38)
+      y=0
+    }
+    if(pointer){x=pointer.x-item.x;y=pointer.y-item.y}
+    const edge=Math.max(1,Math.abs(x)/side,Math.abs(y)/top)
+    turn.setAttribute('transform',`translate(${item.x} ${item.y})`)
+    const line=turn.querySelector('line')
+    line.setAttribute('x1',x/edge)
+    line.setAttribute('y1',y/edge)
+    line.setAttribute('x2',x)
+    line.setAttribute('y2',y)
+    turn.querySelector('[data-turn]').setAttribute('transform',`translate(${x} ${y})`)
+  }
   function displaySize(percent){
     size.value=percent
     $('#sizeLabel').value=percent+' %'
@@ -122,10 +152,12 @@ function setupStage(items){
   }
   function rotate(value){
     const item=items[selected]
-    item.angle=(value+360)%360
+    item.angle=(Math.round(value)%360+360)%360
     displayAngle(item.angle)
-    nodes[selected].querySelector('g').setAttribute('transform',symbolTransform(item))
-    preview()
+    const transform=symbolTransform(item)
+    nodes[selected].querySelector('g').setAttribute('transform',transform)
+    const output=$('article svg.plot')
+    if(output)output.querySelectorAll(':scope > g')[selected].querySelector('g').setAttribute('transform',transform)
     save()
   }
   angle.oninput=()=>rotate(Number(angle.value))
@@ -135,6 +167,7 @@ function setupStage(items){
   }
   function choose(i){
     selected=i
+    placeTurnGrip()
     $('#sizing').disabled=$('#rotation').disabled=!items[i]
     displaySize(items[i]?.sizePercent??100)
     displayAngle(items[i]?.angle??0)
@@ -146,7 +179,7 @@ function setupStage(items){
   choose(items[selected]?selected:items.length-1)
   selector.onchange=()=>{
     choose(Number(selector.value))
-    board.append(nodes[selected])
+    board.insertBefore(nodes[selected],turn)
   }
   field.oninput=()=>{
     items[selected].label=field.value
@@ -196,6 +229,7 @@ function setupStage(items){
   function move(i,x,y){
     const item=items[i]
     Object.assign(item,bounded(x,y,symbolSize(item)))
+    placeTurnGrip()
     nodes[i].setAttribute('transform',`translate(${item.x} ${item.y})`)
     const output=$('article svg.plot')
     if(output)output.querySelectorAll(':scope > g')[i].setAttribute('transform',nodes[i].getAttribute('transform'))
@@ -203,7 +237,8 @@ function setupStage(items){
   }
   let drag
   board.onpointerdown=e=>{
-    const node=e.target.closest('[data-item]')
+    const turning=e.target.closest('[data-turn]')
+    const node=turning?nodes[selected]:e.target.closest('[data-item]')
     if(!node || e.button!==0 || drag)return
     e.preventDefault()
     const i=Number(node.dataset.item),p=point(e)
@@ -211,7 +246,10 @@ function setupStage(items){
     node.focus({preventScroll:true})
     board.setPointerCapture(e.pointerId)
     drag={i,pointer:e.pointerId,x:p.x-items[i].x,y:p.y-items[i].y}
-    if(e.target.hasAttribute('data-resize')){
+    if(turning){
+      drag.offset=(items[i].angle??0)-Math.atan2(drag.y,drag.x)*180/Math.PI
+      board.classList.add('turning')
+    }else if(e.target.hasAttribute('data-resize')){
       const [dx,dy]=e.target.dataset.resize.split(',').map(Number)
       drag.corner={dx,dy,start:p,origin:{...items[i]}}
     }
@@ -219,14 +257,26 @@ function setupStage(items){
   board.onpointermove=e=>{
     if(drag?.pointer!==e.pointerId)return
     const p=point(e)
-    if(drag.corner){
+    if(drag.offset!==undefined){
+      const item=items[drag.i]
+      const dx=p.x-item.x,dy=p.y-item.y
+      if(Math.hypot(dx,dy)<8)return
+      const value=drag.offset+Math.atan2(dy,dx)*180/Math.PI
+      rotate(e.shiftKey?Math.round(value/15)*15:value)
+      placeTurnGrip(p)
+    }else if(drag.corner){
       const {dx,dy,start,origin}=drag.corner
       // Project onto the corner diagonal in stage coordinates, independent of zoom.
       const distance=(p.x-start.x)*dx*frameX+(p.y-start.y)*dy*frameY
       resize((origin.sizePercent??100)+100*distance/(frameX**2+frameY**2),origin)
     }else move(drag.i,p.x-drag.x,p.y-drag.y)
   }
-  board.onlostpointercapture=()=>{drag=null}
+  board.onlostpointercapture=e=>{
+    if(drag?.pointer!==e.pointerId)return
+    drag=null
+    board.classList.remove('turning')
+    placeTurnGrip()
+  }
   board.onkeydown=e=>{
     if(e.key==='Backspace' || e.key==='Delete'){
       e.preventDefault()

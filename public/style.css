@@ -219,6 +219,10 @@ svg.plot{height:auto;max-width:100%;user-select:none}
 #board .chosen .handle,#board [data-item]:focus-visible .handle{stroke:var(--brand);stroke-width:3;fill:rgba(var(--brand-rgb),.08)}
 #board [data-item]:hover .handle{stroke:#448ac8;stroke-width:3}
 #board svg{touch-action:none}
+#board .turn-tool line{stroke:var(--brand)}
+#board [data-turn]{fill:var(--brand);cursor:grab}
+#board [data-turn] path{stroke:var(--brand-ink);pointer-events:none}
+#board svg.turning,#board svg.turning *{cursor:grabbing}
 #board [data-resize]{display:none;fill:var(--brand);stroke:white;stroke-width:2}
 #board .chosen [data-resize]{display:block}
 #board .nwse{cursor:nwse-resize}
