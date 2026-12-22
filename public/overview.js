@@ -12,7 +12,8 @@ function renderList(){
   $('#total').textContent=query?matches.length+' von '+projects.length:projects.length
   $('#projects').innerHTML=matches.map(i=>{
     const [[,event,venue,date,version],,inputs,monitors]=projects[i]
-    const info=[event,venue,date.split('-').reverse().join('.')].filter(Boolean).join(' · ')
+    const info=[event,venue,owners[ids[i]],date.split('-').reverse().join('.')].filter(Boolean).join(' · ')
+    const access=rights[ids[i]]
     return `<div class="list-group-item rider-row d-flex flex-wrap gap-3 align-items-center p-3">
       <a class="open-rider d-flex align-items-center gap-3 text-decoration-none text-body" href="${editorLink(i)}">
         <i class="bi bi-file-earmark-music-fill fs-3 text-primary"></i>
@@ -23,9 +24,10 @@ function renderList(){
         </div>
       </a>
       <div class="d-flex gap-2 flex-wrap">
-        <a class="btn btn-sm btn-outline-primary" href="${editorLink(i)}"><i class="bi bi-pencil"></i> Bearbeiten</a>
-        <button class="btn btn-sm btn-outline-secondary" data-copy="${i}" title="Duplizieren" aria-label="Duplizieren"><i class="bi bi-copy"></i></button>
-        <button class="btn btn-sm btn-outline-danger" data-remove="${i}" title="Löschen" aria-label="Löschen"><i class="bi bi-trash3"></i></button>
+        <a class="btn btn-sm btn-outline-primary" href="${editorLink(i)}"><i class="bi bi-pencil"></i> ${access==='read'?'Ansehen':'Bearbeiten'}</a>
+        ${access==='read'?'':`<button class="btn btn-sm btn-outline-secondary" data-copy="${i}" title="Duplizieren" aria-label="Duplizieren"><i class="bi bi-copy"></i></button>`}
+        ${access==='manage'?`<a href="?page=shares&id=${ids[i]}" class="btn btn-sm btn-outline-secondary" aria-label="Freigaben" title="Freigaben"><i class="bi bi-people"></i></a>
+        <button class="btn btn-sm btn-outline-danger"  data-remove="${i}" title="Löschen" aria-label="Löschen"><i class="bi bi-trash3"></i></button>`:''}
       </div>
     </div>`
   }).join('') || '<p class="text-center text-body-secondary p-4 mb-0">'+(projects.length?'Keine passenden Rider gefunden.':'Noch keine Rider. Lege deinen ersten Rider an.')+'</p>'
@@ -42,16 +44,12 @@ $('#projects').onclick=({target})=>{
   const i=Number(remove)
   confirmDelete(title(i),async()=>{
     $('#projects').inert=true
-    const [rider]=projects.splice(i,1)
-    const [id]=ids.splice(i,1)
-    current=0
     dirty=true
-    if(await flush())renderList()
-    else{
-      projects.splice(i,0,rider)
-      ids.splice(i,0,id)
-      dirty=false
-    }
+    if(await flush('delete',i)){
+      projects.splice(i,1)
+      ids.splice(i,1)
+      renderList()
+    }else dirty=false
     $('#projects').inert=false
   })
 }

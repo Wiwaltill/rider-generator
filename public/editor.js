@@ -131,5 +131,11 @@ if(current<0){
   $('#copy').onclick=()=>addRider(current)
   $('#pdf').onclick=()=>window.print()
   render()
-  $('#status').textContent = saved?'Gespeichert':'Beispielprojekt'
+  if(rights[requested]==='read'){
+    $('#status').textContent='Nur Lesen'
+    $('#copy').hidden=true
+    $('aside').hidden=true
+    $('#preview').classList.add('mx-auto')
+    $('#preview a').hidden=true
+  }else $('#status').textContent='Gespeichert'
 }

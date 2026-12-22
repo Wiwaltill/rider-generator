@@ -8,28 +8,23 @@ const blank = () => [
   ['','','','','',''],
   Array(9).fill(''),[],[],Array(5).fill('')
 ]
-const demo = [
-  ['Nordlicht · Beispiel','Sommerkonzert','Club West','','1.0','Alex · Technik · alex@example.org'],
-  ['','Drums · M1','','Bass · M2','','Gitarre · M3','','Gesang · M4',''],
-  [['Kick','Beta 52A','Kurzstativ'],['Snare','SM57','Klemme'],['Overhead L','KM 184','+48 V'],['Overhead R','KM 184','+48 V'],['Bass','DI','Aktiv'],['Gitarre','e906','Amp'],['Gesang','SM58','Galgenstativ']],
-  [['Drums','In-Ear','Klick separat'],['Bass','Wedge','Kick, Gesang'],['Gitarre','Wedge','Gesang'],['Gesang','Wedge','Gesang vorn']],
-  ['6 × 4 m freie Spielfläche. Drumriser 2 × 2 m.','FOH mittig im Publikumsbereich. Vier unabhängige Monitorwege.','Frontlicht warmweiß, Gegenlicht in Blau.','Stromanschlüsse an den drei Instrumentenpositionen.','Aufbau 45 min, Soundcheck 30 min. Änderungen bitte vorab abstimmen.']
-]
-const saved = JSON.parse($('#initial').textContent)
-let projects = saved?.projects ?? [demo], current = saved?.current ?? 0, tab = 0
-const ids=saved?.ids ?? projects.map((_,i)=>'legacy-'+i)
+const {projects,ids,rights,versions,owners}=JSON.parse($('#initial').textContent)
+let current=0, tab=0
 const editorLink=i=>'?page=editor&id='+encodeURIComponent(ids[i])
-let revision = Number($('#initial').dataset.revision), dirty=false, sending=false, timer
+let dirty=false, sending=false, timer
 const active = () => projects[current]
 const title = i => projects[i][0][0].trim() || 'Rider '+(i+1)
 function save(){
   dirty=true
+  if($('#copy')) $('#copy').disabled=true
   $('#status').textContent='Speichert …'
   clearTimeout(timer)
   timer=setTimeout(flush,250)
 }
-async function flush(){
+async function flush(operation='update',index=current){
   if(sending || !dirty)return
+  const id=ids[index]
+  const version=versions[id]
   sending=true
   dirty=false
   $('#logout').disabled=true
@@ -38,13 +33,15 @@ async function flush(){
   try {
     const response=await fetch('?action=save',{
       method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token':$('[name=csrf]').value},
-      body:JSON.stringify({projects,ids,current,revision})
+      body:JSON.stringify({operation,id,version,project:operation==='delete'?undefined:projects[index]})
     })
     if(response.status===409) message='In anderem Fenster geändert. Änderungen vor dem Neuladen sichern.'
-    if([401,403].includes(response.status)) message='Sitzung abgelaufen. Änderungen vor dem Neuladen sichern.'
+    if(response.status===403) message='Keine Berechtigung. Bitte die Seite neu laden.'
+    if(response.status===401) message='Sitzung abgelaufen. Änderungen vor dem Neuladen sichern.'
     if(response.status===413) message='Speicherlimit erreicht'
-    if(!response.ok || Number(await response.text())!==revision+1) throw Error()
-    revision++
+    const expected=operation==='create'?0:version+1
+    if(!response.ok || await response.text()!==String(expected)) throw Error()
+    versions[id]=expected
     sending=false
     $('#logout').disabled=false
     if($('#copy')) $('#copy').disabled=false
@@ -70,20 +67,19 @@ function confirmDelete(label, action){
   dlg.showModal()
 }
 async function addRider(source){
-  if(sending)return
+  if(sending || dirty)return
   const rider=source===undefined?blank():structuredClone(projects[source])
   if(source!==undefined) rider[0][0]=title(source)+' (Kopie)'
-  const previous=current, wasDirty=dirty
+  const wasDirty=dirty
   $('main').inert=true
-  current=projects.push(rider)-1
+  const index=projects.push(rider)-1
   ids.push(crypto.randomUUID())
   dirty=true
-  if(await flush()){
-    location.assign(editorLink(current))
+  if(await flush('create',index)){
+    location.assign(editorLink(index))
   }else{
     projects.pop()
     ids.pop()
-    current=previous
     dirty=wasDirty
     $('main').inert=false
   }

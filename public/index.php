@@ -23,7 +23,7 @@ if(!is_dir($dir) && !@mkdir($dir,0700) && !is_dir($dir) || !is_writable($dir))
     stopRequest(503,'Bitte Schreibrechte für storage prüfen.');
 require_once dirname(__DIR__).'/app/portal-updater/maintenance.php';
 $page=$_GET['page']??'overview';
-if(!in_array($page,['overview','editor','system','updates'],true)) stopRequest(404,'Seite nicht gefunden.');
+if(!in_array($page,['overview','editor','system','updates','profile','team','shares'],true)) stopRequest(404,'Seite nicht gefunden.');
 $systemPage=$page==='system';
 $updatesPage=$page==='updates';
 PortalSuiteUpdater\maintenance($dir.'/.portal-updater',$updatesPage || isset($_GET['local']) || ($_GET['action']??'')==='login','?page=updates');
@@ -39,13 +39,17 @@ $db=new PDO('sqlite:'.$dir.'/rider.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ER
 $db->exec('PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, company TEXT NOT NULL, username TEXT UNIQUE, email TEXT UNIQUE, password TEXT NOT NULL, projects TEXT, revision INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS attempts(stamp INTEGER NOT NULL)');
+require dirname(__DIR__).'/app/accounts.php';
+require dirname(__DIR__).'/app/riders.php';
+migrateAccounts($db);
 $user=$db->query('SELECT * FROM users WHERE id=1')->fetch(PDO::FETCH_ASSOC);
 $install=!$user;
 require dirname(__DIR__).'/app/sso.php';
 require dirname(__DIR__).'/app/design.php';
-if(($systemPage || $updatesPage) && $logged && !$local) stopRequest(403,'Nur für lokale Administratoren.');
-if($updatesPage && $local) require dirname(__DIR__).'/app/updater.php';
-if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $local)){
+$isAdmin=$logged && $user['role']==='admin';
+if(($systemPage || $updatesPage || $page==='team') && $logged && !$isAdmin) stopRequest(403,'Nur für Administratoren.');
+if($updatesPage && $isAdmin) require dirname(__DIR__).'/app/updater.php';
+if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
     if(($_GET['action']??'')==='design' && empty($_POST)) stopRequest(413,'Uploadlimit überschritten. Bitte ein kleineres Logo wählen.');
     if(!hash_equals($_SESSION['csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??$_POST['csrf']??'')))
         stopRequest(403,'Sitzung abgelaufen. Bitte erneut anmelden.');
@@ -54,12 +58,27 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $local)){
         $_SESSION=[];session_destroy();header('Location: ./?local=1',true,303);exit;
     }
     if($action==='design'){
-        if(!$local) stopRequest(403,'Nur für lokale Administratoren.');
+        if(!$isAdmin) stopRequest(403,'Nur für lokale Administratoren.');
         saveDesign($db,$personal);
     }
     if($action==='portal'){
-        if(!$local) stopRequest(403,'Nur für lokale Administratoren.');
+        if(!$isAdmin) stopRequest(403,'Nur für lokale Administratoren.');
         configurePortal($db,$config,$callback);
+    }
+    if(in_array($action,['profile','add_user','update_user','share'],true)){
+        if(!$logged || (!$isAdmin && !in_array($action,['profile','share'],true))) stopRequest(403,'Keine Berechtigung.');
+        $target=$action==='profile'?'profile':($action==='share'?'shares&id='.rawurlencode((string)($_POST['rider']??'')):'team');
+        try{
+            if($action==='share') changeShare($db,$user);
+            else changeAccount($db,$user,$action);
+            $_SESSION['feedback']=['success','Änderungen gespeichert.'];
+        }catch(DomainException|InvalidArgumentException $e){
+            $_SESSION['feedback']=['danger',$e->getMessage()];
+        }catch(Throwable $e){
+            $_SESSION['feedback']=['danger','Speichern fehlgeschlagen. Prüfe, ob E-Mail oder Benutzername bereits vergeben sind.'];
+        }
+        header('Location: ./?page='.$target,true,303);
+        exit;
     }
     if($action==='save'){
         if(!$logged) stopRequest(401,'Anmeldung erforderlich');
@@ -67,6 +86,8 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $local)){
         exit;
     }
     $password=(string)($_POST['password']??'');
+    $loginId=1;
+    $authVersion=0;
     if($install && $action==='install'){
         $company=trim((string)($_POST['company']??''));
         $email=strtolower(trim((string)($_POST['email']??'')));
@@ -75,22 +96,25 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $local)){
             || !preg_match('/^[a-zA-Z0-9._-]{2,64}$/D',$username) || strlen($password)<12 || strlen($password)>72){
             $error='Bitte Firma, E-Mail, Benutzernamen und Passwort prüfen.';
         }else{
-            $stmt=$db->prepare('INSERT OR IGNORE INTO users(id,company,username,email,password) VALUES(1,?,?,?,?)');
-            $stmt->execute([$company,$username,$email,password_hash($password,PASSWORD_DEFAULT)]);
+            $stmt=$db->prepare('INSERT OR IGNORE INTO users(id,company,username,email,password,name,role) VALUES(1,?,?,?,?,?,\'admin\')');
+            $stmt->execute([$company,$username,$email,password_hash($password,PASSWORD_DEFAULT),$username]);
             if(!$stmt->rowCount()) redirectHome();
+            insertExample($db,1);
         }
     }elseif(!$logged && $user && $action==='login'){
+        $login=strtolower(trim((string)($_POST['login']??'')));
+        $account=sql($db,'SELECT id,password,auth_version FROM users WHERE active=1 AND email IS NOT NULL AND (email=? COLLATE NOCASE OR username=? COLLATE NOCASE)',[$login,$login])->fetch();
+        $loginId=$account['id']??0;
+        $authVersion=$account['auth_version']??0;
         $db->exec('DELETE FROM attempts WHERE stamp < '.(time()-600));
-        $db->exec('INSERT INTO attempts SELECT '.time().' WHERE (SELECT COUNT(*) FROM attempts)<10');
-        $login=trim((string)($_POST['login']??''));
-        if(!$db->query('SELECT changes()')->fetchColumn()) $error='Zu viele Versuche. Bitte in zehn Minuten erneut versuchen.';
-        elseif(!password_verify($password,$user['password']) || !in_array(strtolower($login),[$user['email'],strtolower($user['username'])],true))
-            $error='Anmeldedaten ungültig.';
-        else $db->exec('DELETE FROM attempts');
+        $attempt=sql($db,'INSERT INTO attempts(stamp,uid) SELECT ?,? WHERE (SELECT COUNT(*) FROM attempts WHERE uid=?)<10',[time(),$loginId,$loginId]);
+        if(!$attempt->rowCount()) $error='Zu viele Versuche. Bitte in zehn Minuten erneut versuchen.';
+        elseif(!$account || !password_verify($password,$account['password'])) $error='Anmeldedaten ungültig.';
+        else sql($db,'DELETE FROM attempts WHERE uid=?',[$loginId]);
     }else redirectHome();
     if(!$error){
         session_regenerate_id(true);
-        $_SESSION=['uid'=>1,'seen'=>time()];
+        $_SESSION=['uid'=>$loginId,'auth_version'=>$authVersion,'seen'=>time()];
         if(is_file($dir.'/.portal-updater/update-in-progress.json')){
             header('Location: ./?page=updates',true,303);
             exit;
@@ -98,5 +122,6 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $local)){
         redirectHome();
     }
 }
+if($logged && $page==='shares') $sharedRider=managedRider($db,$user,(string)($_GET['id']??''));
 if($logged) require dirname(__DIR__).'/app/layout.php';
 else require dirname(__DIR__).'/app/login.php';

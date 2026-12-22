@@ -1,0 +1,87 @@
+[
+  [
+    "Nordlicht · Beispiel",
+    "Sommerkonzert",
+    "Club West",
+    "",
+    "1.0",
+    "Alex · Technik · alex@example.org"
+  ],
+  [
+    "",
+    "Drums · M1",
+    "",
+    "Bass · M2",
+    "",
+    "Gitarre · M3",
+    "",
+    "Gesang · M4",
+    ""
+  ],
+  [
+    [
+      "Kick",
+      "Beta 52A",
+      "Kurzstativ"
+    ],
+    [
+      "Snare",
+      "SM57",
+      "Klemme"
+    ],
+    [
+      "Overhead L",
+      "KM 184",
+      "+48 V"
+    ],
+    [
+      "Overhead R",
+      "KM 184",
+      "+48 V"
+    ],
+    [
+      "Bass",
+      "DI",
+      "Aktiv"
+    ],
+    [
+      "Gitarre",
+      "e906",
+      "Amp"
+    ],
+    [
+      "Gesang",
+      "SM58",
+      "Galgenstativ"
+    ]
+  ],
+  [
+    [
+      "Drums",
+      "In-Ear",
+      "Klick separat"
+    ],
+    [
+      "Bass",
+      "Wedge",
+      "Kick, Gesang"
+    ],
+    [
+      "Gitarre",
+      "Wedge",
+      "Gesang"
+    ],
+    [
+      "Gesang",
+      "Wedge",
+      "Gesang vorn"
+    ]
+  ],
+  [
+    "6 × 4 m freie Spielfläche. Drumriser 2 × 2 m.",
+    "FOH mittig im Publikumsbereich. Vier unabhängige Monitorwege.",
+    "Frontlicht warmweiß, Gegenlicht in Blau.",
+    "Stromanschlüsse an den drei Instrumentenpositionen.",
+    "Aufbau 45 min, Soundcheck 30 min. Änderungen bitte vorab abstimmen."
+  ]
+]

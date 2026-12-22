@@ -4,7 +4,7 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli' || !isset($argv[1])) exit(1);
 $dir=sys_get_temp_dir().'/rider-stage-'.bin2hex(random_bytes(8));
 mkdir($dir,0700);
-$local=true;
+$isAdmin=true;
 $_SESSION=['csrf'=>'test'];
 require __DIR__.'/../app/updater.php';
 try {

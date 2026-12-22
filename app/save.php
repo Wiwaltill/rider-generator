@@ -5,9 +5,6 @@ $data=json_decode($raw,true,12);
 function validFields(mixed $row,int $count): bool {
     return is_array($row) && array_is_list($row) && count($row)===$count && count(array_filter($row,'is_string'))===$count;
 }
-$projects=$data['projects']??null;
-if(!is_array($projects) || !array_is_list($projects) || !is_int($data['current']??null)
-    || ($projects ? !isset($projects[$data['current']]) : $data['current']!==0) || !is_int($data['revision']??null)) stopRequest(422,'Ungültige Projektdaten');
 function validBlocks(mixed $rows): bool {
     if(validFields($rows,5)) return true;
     if(!is_array($rows) || !array_is_list($rows)) return false;
@@ -21,11 +18,12 @@ function validBlocks(mixed $rows): bool {
     }
     return !$required;
 }
-$ids=$data['ids']??null;
-if(!is_array($ids) || !array_is_list($ids) || count($ids)!==count($projects) || count(array_filter($ids,'is_string'))!==count($ids)
-    || count(array_unique($ids))!==count($ids)) stopRequest(422,'Ungültige Rider-Kennungen');
-foreach($ids as $id) if(!preg_match('/^[a-z0-9-]{1,48}$/D',$id)) stopRequest(422,'Ungültige Rider-Kennung');
-foreach($projects as $p){
+$id=$data['id']??null;
+$operation=$data['operation']??'';
+if(!is_string($id) || !preg_match('/^[a-z0-9-]{1,48}$/D',$id) || !in_array($operation,['create','update','delete'],true))
+    stopRequest(422,'Ungültiger Speichervorgang');
+if($operation!=='delete'){
+    $p=$data['project']??null;
     if(!is_array($p) || !array_is_list($p) || count($p)!==5 || !validFields($p[0],6)
         || !validFields($p[1],9) || !validBlocks($p[4])) stopRequest(422,'Projekt ungültig');
     foreach([$p[2],$p[3]] as $rows){
@@ -33,7 +31,22 @@ foreach($projects as $p){
         foreach($rows as $row) if(!validFields($row,3)) stopRequest(422,'Zeile ungültig');
     }
 }
-$stmt=$db->prepare('UPDATE users SET projects=?,revision=revision+1 WHERE id=? AND revision=?');
-$stmt->execute([$raw,$_SESSION['uid'],$data['revision']]);
-if(!$stmt->rowCount()) stopRequest(409,'In anderem Fenster geändert');
-echo $data['revision']+1;
+$db->exec('BEGIN IMMEDIATE');
+if(!sql($db,'SELECT 1 FROM users WHERE id=? AND active=1 AND auth_version=?',[$user['id'],$user['auth_version']])->fetchColumn())
+    stopRequest(403,'Kontorechte geändert.');
+$body=json_encode($data['project']??null,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+if($operation==='create'){
+    $stmt=sql($db,'INSERT OR IGNORE INTO riders(id,owner,body) VALUES(?,?,?)',[$id,$user['id'],$body]);
+    $version=0;
+}else{
+    $row=sql($db,'SELECT r.*,s.access FROM riders r LEFT JOIN shares s ON s.rider=r.id AND s.uid=? WHERE r.id=?',[$user['id'],$id])->fetch();
+    $access=$row?riderAccess($user,$row):'';
+    if($access!=='manage' && !($operation==='update' && $access==='edit')) stopRequest(403,'Keine Berechtigung.');
+    if(($data['version']??null)!==$row['version']) stopRequest(409,'Rider wurde bereits geändert.');
+    $version=$row['version']+1;
+    $stmt=$operation==='delete'?sql($db,'DELETE FROM riders WHERE id=?',[$id]):
+        sql($db,'UPDATE riders SET version=?,body=? WHERE id=?',[$version,$body,$id]);
+}
+if(!$stmt->rowCount()) stopRequest(409,'Rider wurde geändert.');
+$db->exec('COMMIT');
+echo $version;

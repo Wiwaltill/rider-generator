@@ -15,20 +15,6 @@ function portalFailure(string $error): never {
     header('Location: ./?local=1',true,303);
     exit;
 }
-function portalAccount(PDO $db,array $identity,string $company): int {
-    $db->exec('BEGIN IMMEDIATE');
-    $query=$db->prepare('SELECT uid FROM identities WHERE issuer=? AND subject=?');
-    $keys=[$identity['iss'],$identity['sub']];
-    $query->execute($keys);
-    $uid=$query->fetchColumn();
-    if(!$uid){
-        $db->prepare("INSERT INTO users(company,password) VALUES(?,'!')")->execute([$company]);
-        $uid=$db->lastInsertId();
-        $db->prepare('INSERT INTO identities VALUES(?,?,?)')->execute([...$keys,$uid]);
-    }
-    $db->exec('COMMIT');
-    return (int)$uid;
-}
 function configurePortal(PDO $db,array|false $config,string $callback): never {
     if(($_POST['operation']??'')==='disable'){
         $db->exec('UPDATE portal_config SET enabled=0');
@@ -67,19 +53,32 @@ if(defined('PORTAL_CALLBACK')){
         $portal=portalClient($config);
         $id=$portal->exchange((string)($_GET['state']??''),(string)($_GET['code']??''));
         $services=$portal->services($id['sub'],$id['services_ticket']);
-        $uid=portalAccount($db,$id,$admin['company']);
+        $db->exec('BEGIN IMMEDIATE');
+        $uid=provision($db,$id);
+        $account=sql($db,'SELECT active,auth_version FROM users WHERE id=?',[$uid])->fetch();
+        $db->exec('COMMIT');
+        if(!$account['active']) portalFailure('Dieses Konto wurde im Rider Generator deaktiviert.');
         session_regenerate_id(true);
         $_SESSION=['uid'=>$uid,'seen'=>time(),'checked'=>time(),'identity'=>$id,
-            'generation'=>$config['generation'],'services'=>$services];
+            'generation'=>$config['generation'],'services'=>$services,'auth_version'=>$account['auth_version']];
+        try{
+            $bytes=$portal->avatar($id['sub'],$id['services_ticket']);
+            if($bytes) $_SESSION['avatar']=logoData($bytes);
+        }catch(Throwable){}
         redirectHome();
     }catch(Throwable){
         portalFailure('Portalanmeldung fehlgeschlagen. Bitte Freigabe prüfen und Anmeldung neu starten.');
     }
 }
 if($admin && ($_SESSION['seen']??0)>time()-7200){
-    $local=($_SESSION['uid']??null)===1;
-    $logged=$local;
-    if(!$local && isset($_SESSION['identity'])){
+    if(!isset($_SESSION['identity'])){
+        $account=sql($db,'SELECT * FROM users WHERE id=? AND email IS NOT NULL AND active=1 AND auth_version=?',
+            [$_SESSION['uid']??0,$_SESSION['auth_version']??-1])->fetch(PDO::FETCH_ASSOC);
+        if($account){
+            $user=$account;
+            $local=$logged=true;
+        }
+    }else{
         $id=$_SESSION['identity'];
         if($enabled && $_SESSION['generation']===$config['generation'] && $id['services_expires']>time()){
             try{
@@ -90,7 +89,7 @@ if($admin && ($_SESSION['seen']??0)>time()-7200){
                 $q=$db->prepare('SELECT u.* FROM users u JOIN identities i ON i.uid=u.id WHERE i.issuer=? AND i.subject=? AND u.id=?');
                 $q->execute([$config['issuer'],$id['sub'],$_SESSION['uid']]);
                 $account=$q->fetch(PDO::FETCH_ASSOC);
-                if($account){
+                if($account && $account['active'] && $account['auth_version']===($_SESSION['auth_version']??-1)){
                     $user=$account;
                     $user['company']=$admin['company'];
                     $logged=true;
@@ -104,7 +103,9 @@ if($admin && ($_SESSION['seen']??0)>time()-7200){
         }
     }
 }
-if($logged) $_SESSION['seen']=time();
+if($logged){
+    if(!isset($_SERVER['HTTP_X_DIRECTORY_REFRESH'])) $_SESSION['seen']=time();
+}
 elseif($admin && $enabled && $isGet && !isset($_GET['local'])){
     try{
         $url=portalClient($config)->begin();

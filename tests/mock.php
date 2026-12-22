@@ -17,6 +17,11 @@ function mockPortal(string $url,array $headers,?string $post): array {
     $reply=match($query['api']){
         'v1/connection'=>$base+['redirect_uri'=>'https://rider.example.org/portal-login',
             'branding'=>['company_name'=>'Test','theme'=>'system','header_color'=>'#123456','primary_color'=>'#123456','logo_url'=>null]],
+        'v1/accounts'=>$base+['accounts'=>[
+            ['sub'=>'007','name'=>'Anna Test','username'=>'anna','is_admin'=>true],
+            ['sub'=>'008','name'=>'Bert Beispiel','username'=>'bert']
+        ]],
+        'v1/avatar'=>$base+['sub'=>'007','avatar'=>null],
         'v1/exchange'=>['iss'=>$issuer,'sub'=>'007','name'=>'Anna Test','username'=>'anna','services_expires'=>$expires,'services_ticket'=>$expires.'.'.str_repeat('e',64)],
         'v1/services'=>$base+['services'=>[['url'=>'https://cloud.example.org','name'=>'Cloud','icon'=>'cloud']]],
     };
