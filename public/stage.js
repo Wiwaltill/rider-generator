@@ -32,25 +32,42 @@ function stageItems(project){
   return project[1]
 }
 const longLabel=label=>label.length>18 || label.includes('\n') || /[MWÄÖÜ]{10}/.test(label)
-const stageLegend=items=>items.flatMap(({label},i)=>longLabel(label)?[{number:i+1,label}]:[])
+function stageLegend(items,size){
+  return items.flatMap((item,i)=>{
+    const measured=size && item.type==='riser'
+    if(!measured && !longLabel(item.label))return []
+    const label=measured?(item.label||'Riser')+' · '+riserMeasures(item):item.label
+    return [{number:i+1,label}]
+  })
+}
 const symbolSize=item=>(item?.sizePercent??100)/100
 const frameX=60,frameY=45
+const metres=cm=>(cm/100).toLocaleString('de-DE',{maximumFractionDigits:2})
+function stageCaption(size){
+  return size?' · Bühne '+metres(size.widthCm)+' × '+metres(size.depthCm)+' m':''
+}
+// Fit a physical stage inside the shared drawing, reserving space for labels.
+function stageFloor(size){
+  if(!size)return null
+  const unit=Math.min(960/size.widthCm,450/size.depthCm)
+  const width=size.widthCm*unit,height=size.depthCm*unit
+  return {unit,width,height,left:500-width/2,top:250-height/2}
+}
 function riserMeasures(item){
-  const metres=cm=>(cm/100).toLocaleString('de-DE',{maximumFractionDigits:2})
   return metres(item.widthCm)+' × '+metres(item.depthCm)+' m · H '+item.heightCm+' cm'
 }
-function symbolBounds(item){
+function symbolBounds(item,floor){
   const size=symbolSize(item)
   if(item.type!=='riser')return {x:frameX*size,y:frameY*size}
   // Preserve the footprint ratio while leaving space for the caption at any angle.
-  const scale=Math.min(.42,82/Math.hypot(item.widthCm,item.depthCm))*size
+  const scale=floor?floor.unit/2:Math.min(.42,82/Math.hypot(item.widthCm,item.depthCm))*size
   const w=item.widthCm*scale,h=item.depthCm*scale
   const angle=(item.angle??0)*Math.PI/180
   const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle))
   return {w,h,x:w*c+h*s,y:w*s+h*c}
 }
-function hitArea(item){
-  const {x,y}=symbolBounds(item)
+function hitArea(item,floor){
+  const {x,y}=symbolBounds(item,floor)
   return `<rect class="handle" x="-${x}" y="-${y}" width="${2*x}" height="${2*y}" rx="7" fill="transparent"/>`
 }
 function resizeFrame(x,y){
@@ -65,37 +82,43 @@ function symbolTransform(item){
   const scale=wide?1-.22*Math.abs(Math.sin(angle*Math.PI/180)):1
   return `rotate(${angle}) scale(${scale*symbolSize(item)})`
 }
-function stageSymbol(item,i,labelColor='#132d46'){
+function stageSymbol(item,i,labelColor='#132d46',floor){
   const short=!longLabel(item.label)
   const label=short?item.label:'#'+(i+1)+' '+instruments[item.type][0]
   if(item.type==='riser'){
-    const {w,h,y}=symbolBounds(item)
+    const {w,h,x,y}=symbolBounds(item,floor)
+    const inside=floor && (item.angle??0)%90===0 && x>=105 && y>=50
+    const caption=floor && short?'#'+(i+1)+' '+(label||'Riser'):label
     const dimensions=riserMeasures(item)
+    const offset=Math.max(110-item.x,Math.min(0,890-item.x))
     return `<g transform="rotate(${item.angle??0})">
       <rect x="${-w}" y="${-h}" width="${2*w}" height="${2*h}" fill="#b9cddd" fill-opacity=".52" stroke="#486580" stroke-width="3"/>
       <path d="M${-w} ${-h}L${w} ${h}M${w} ${-h}L${-w} ${h}" stroke="#728da5" stroke-dasharray="6 5" fill="none"/>
-      </g><g text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="16">
-      <text y="${y+18}">${escapeText(label)}</text>
+      </g><g transform="translate(${offset} ${inside?-46:0})" text-anchor="middle" fill="${inside?'#132d46':labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="16">
+      <text y="${y+18}">${escapeText(caption)}</text>
       <text y="${y+37}" textLength="198" lengthAdjust="spacingAndGlyphs">${dimensions}</text></g>`
   }
   return `<g transform="${symbolTransform(item)}" stroke="#20354b" fill="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${instruments[item.type][1]}</g>
     <text y="${frameY*symbolSize(item)+20}" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="${label.length>13?16:19}">${escapeText(label)}</text>`
 }
-function stageSvg(items,editable=false,style=null){
+function stageSvg(items,editable=false,style=null,size){
+  const floor=stageFloor(size)
+  const area=floor?`x="${floor.left}" y="${floor.top}" width="${floor.width}" height="${floor.height}"`:'x="2" y="2" width="996" height="536" rx="9"'
+  const step=floor?floor.unit*100:50
   const background=style?.paper??'#f7fafc'
   const layers=items.map((item,i)=>({item,i})).sort((a,b)=>Number(b.item.type==='riser')-Number(a.item.type==='riser'))
-  const grid=editable || style?.header==='classic'
+  const grid=!!floor || editable || style?.header==='classic'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540" class="plot" aria-label="Bühnenplan aus Sicht des Publikums">
-    <defs><pattern id="${editable?'gridEdit':'gridPrint'}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" stroke="#dbe4ed" stroke-width="1.5" fill="none"/></pattern></defs>
-    <rect x="2" y="2" width="996" height="536" rx="9" fill="${background}" stroke="${grid?'#96adbf':background}" stroke-width="3"/>
-    <rect width="1000" height="540" opacity="${grid?1:0}" fill="url(#${editable?'gridEdit':'gridPrint'})"/>
+    <defs><pattern id="${editable?'gridEdit':'gridPrint'}" x="${floor?.left??0}" y="${floor?.top??0}" width="${step}" height="${step}" patternUnits="userSpaceOnUse"><path d="M${step} 0H0V${step}" stroke="#dbe4ed" stroke-width="1.5" fill="none"/></pattern></defs>
+    <rect ${area} fill="${background}" stroke="${grid?'#96adbf':background}" stroke-width="3"/>
+    <rect ${area} opacity="${grid?1:0}" fill="url(#${editable?'gridEdit':'gridPrint'})"/>
     ${layers.map(({item,i})=>`<g data-layer="${i}" transform="translate(${item.x} ${item.y})" ${editable?`data-item="${i}" tabindex="0" role="button" aria-label="${escapeText(item.label)}"`:''}>
-      ${editable?hitArea(item):''}
-      ${stageSymbol(item,i,legibleText(background))}</g>`).join('')}
+      ${editable?hitArea(item,floor):''}
+      ${stageSymbol(item,i,legibleText(background),floor)}</g>`).join('')}
   </svg>`
 }
-function stagePreview(items,style){
-  return stageSvg(items,false,style)+'<div class="audience">PUBLIKUM</div>'+stageLegend(items).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
+function stagePreview(items,style,size){
+  return stageSvg(items,false,style,size)+'<div class="audience">PUBLIKUM'+stageCaption(size)+'</div>'+stageLegend(items,size).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
 }
 let selected=-1
 // The clipboard belongs to the authenticated session, including other open tabs.
@@ -103,11 +126,21 @@ let clipboardBusy=false
 let stageKeys
 // Keep history across editor renders without storing it in the rider or PDF.
 const stageHistories=new WeakMap()
-function stageLimits(group){
+function stageLimits(group,floor){
   let minX=-Infinity,minY=-Infinity,maxX=Infinity,maxY=Infinity
   for(const item of group){
-    const {x,y}=symbolBounds(item)
+    const {x,y}=symbolBounds(item,floor)
     const riser=item.type==='riser'
+    if(floor){
+      const marginX=Math.min(floor.width/2,riser?x:Math.min(x,60))
+      const marginY=Math.min(floor.height/2,riser?y:Math.min(y,45))
+      const left=Math.ceil(floor.left+marginX-1e-8),top=Math.ceil(floor.top+marginY-1e-8)
+      minX=Math.max(minX,left-item.x)
+      maxX=Math.min(maxX,1000-left-item.x)
+      minY=Math.max(minY,top-item.y)
+      maxY=Math.min(maxY,500-top-item.y)
+      if(riser)continue
+    }
     const side=Math.max(riser?112:95,Math.ceil(x)+10)
     const height=Math.ceil(y)
     minX=Math.max(minX,side-item.x)
@@ -117,8 +150,8 @@ function stageLimits(group){
   }
   return {minX,maxX,minY,maxY}
 }
-function pasteOffset(group,items){
-  const {minX,maxX,minY,maxY}=stageLimits(group)
+function pasteOffset(group,items,floor){
+  const {minX,maxX,minY,maxY}=stageLimits(group,floor)
   // Prefer a free space. On crowded stages keep the group intact and offset it.
   const occupied=new Set(items.map(item=>item.x+','+item.y))
   let fallback
@@ -139,7 +172,7 @@ function pasteOffset(group,items){
   }
   return fallback??{x:0,y:0}
 }
-function stageEditor(items){
+function stageEditor(items,size){
   const tools=Object.entries(instruments).map(([type,[name,shape]])=>
     `<button class="stage-tool" draggable="true" data-instrument="${type}"><svg viewBox="-55 -40 110 80" aria-hidden="true" fill="white" stroke="#20354b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${name}</button>`).join('')
   return `<details class="bg-body-tertiary rounded p-3 mb-3" id="stagePanel">
@@ -156,8 +189,16 @@ function stageEditor(items){
     ${items.length?'':'<div class="form-text">Zum Speichern zuerst ein Element auf die Bühne ziehen.</div>'}
     </details>
     <p class="small text-body-secondary">Für mehrere Elemente auf der freien Bühne einen Rahmen ziehen oder mit Umschalt-Klick auswählen. Am Symbol verschieben, an den Ecken skalieren und am runden Pfeil drehen. Umschalt rastet beim Drehen in 15°-Schritten ein. ⌘A wählt alle aus, ⌘D dupliziert die Auswahl. ⌘C kopiert, ⌘X schneidet aus, ⌘V fügt ein. Unter Windows und Linux Strg statt ⌘ verwenden.</p>
+    <form id="stageSize" class="mb-3">
+      <div class="row g-2 align-items-end">
+        <label class="col-6 col-md">Bühnenbreite (m)<input id="stageWidth" class="form-control" type="number" min="0.01" max="1000" step="0.01" required placeholder="z. B. 10" value="${size?size.widthCm/100:''}"></label>
+        <label class="col-6 col-md">Bühnentiefe (m)<input id="stageDepth" class="form-control" type="number" min="0.01" max="1000" step="0.01" required placeholder="z. B. 6" value="${size?size.depthCm/100:''}"></label>
+        <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Maße übernehmen</button></div>
+      </div>
+      ${size?'<div class="form-text">Raster 1 × 1 m · Riser maßstabsgetreu, Instrumente symbolisch. <button type="button" class="btn btn-link btn-sm p-0" id="clearStageSize">Maße entfernen</button></div><div class="text-danger small" id="stageOverflow" role="status"></div>':''}
+    </form>
     <div class="instrument-bar mb-3">${tools}</div>
-    <div id="board">${stageSvg(items,true)}</div><div class="audience mb-3">PUBLIKUM</div>
+    <div id="board">${stageSvg(items,true,null,size)}</div><div class="audience mb-3">PUBLIKUM${stageCaption(size)}</div>
     <div class="row g-2 align-items-end">
       <label class="col-sm-4">Position<select class="form-select" id="position">${items.map((item,i)=>`<option value="${i}">${i+1}. ${escapeText(item.label)}</option>`).join('')}</select></label>
       <label class="col">Beschriftung<input class="form-control" id="instrumentLabel" maxlength="160" placeholder="z. B. Bass · M2"></label>
@@ -169,7 +210,7 @@ function stageEditor(items){
         ${[['widthCm','Breite'],['depthCm','Tiefe'],['heightCm','Höhe']].map(([key,title])=>
           `<label class="col-sm-4">${title} (cm)<input type="number" class="form-control" data-dimension="${key}" min="1" max="9999" step="1" required></label>`).join('')}
       </div>
-      <div class="form-text">Die Eckgriffe ändern nur die Darstellung im Plan. Die Maße bleiben gleich.</div>
+      <div class="form-text">${size?'Breite und Tiefe bestimmen die Größe im Bühnenmaßstab.':'Die Eckgriffe ändern nur die Darstellung im Plan. Die Maße bleiben gleich.'}</div>
     </fieldset>
     <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
       <output class="small text-body-secondary me-auto" id="selectionInfo"></output>
@@ -181,13 +222,35 @@ function stageEditor(items){
     </div>`
 }
 function setupStage(items,pasted){
+  const project=active(),floor=stageFloor(project[6])
+  function setSize(size){
+    if(size)project[6]=size
+    else project.splice(6,1)
+  }
+  function changeSize(size){
+    if(size && size.widthCm===project[6]?.widthCm && size.depthCm===project[6]?.depthCm)return
+    remember()
+    const next=stageFloor(size)
+    for(const item of items){
+      item.x=Math.round((next?.left??0)+(item.x-(floor?.left??0))*(next?.width??1000)/(floor?.width??1000))
+      item.y=Math.round((next?.top??0)+(item.y-(floor?.top??0))*(next?.height??540)/(floor?.height??540))
+      fitItem(item,next)
+    }
+    setSize(size)
+    refresh([...selection])
+  }
+  $('#stageSize').onsubmit=e=>{
+    e.preventDefault()
+    changeSize({widthCm:Math.round($('#stageWidth').valueAsNumber*100),depthCm:Math.round($('#stageDepth').valueAsNumber*100)})
+  }
+  if(floor)$('#clearStageSize').onclick=()=>changeSize(null)
   const board=$('#board svg'), selector=$('#position'), field=$('#instrumentLabel')
   const nodes=items.map((_,i)=>board.querySelector('[data-item="'+i+'"]'))
   const dimensions=$('#riserDimensions')
   const selection=new Set()
   if(!stageHistories.has(items))stageHistories.set(items,{undo:[],redo:[]})
   const {undo,redo}=stageHistories.get(items)
-  const captureStage=()=>({items:items.map(item=>({...item})),indices:[...selection]})
+  const captureStage=()=>({size:project[6],items:items.map(item=>({...item})),indices:[...selection]})
   function updateHistoryButtons(){
     $('#undoStage').disabled=!undo.length
     $('#redoStage').disabled=!redo.length
@@ -202,6 +265,7 @@ function setupStage(items,pasted){
     if(drag || !from.length)return
     to.push(captureStage())
     const state=from.pop()
+    setSize(state.size)
     items.splice(0,items.length,...state.items)
     refresh(state.indices)
   }
@@ -211,7 +275,8 @@ function setupStage(items,pasted){
     panel.ontoggle=null
     bindTemplates('stage',items,plan=>{
       remember()
-      items.splice(0,items.length,...plan)
+      setSize(plan.size)
+      items.splice(0,items.length,...(plan.items??plan))
       refresh([])
       PortalToast('Bühnenplan übernommen.')
     })
@@ -234,7 +299,7 @@ function setupStage(items,pasted){
   function bounds(){
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
     for(const i of selection){
-      const item=items[i],extent=symbolBounds(item)
+      const item=items[i],extent=symbolBounds(item,floor)
       left=Math.min(left,item.x-extent.x)
       right=Math.max(right,item.x+extent.x)
       top=Math.min(top,item.y-extent.y)
@@ -247,10 +312,21 @@ function setupStage(items,pasted){
     const item=items[selected]
     $('#selectionInfo').textContent=selection.size>1?selection.size+($('#groupStage').disabled?' Elemente gruppiert':' Elemente ausgewählt'):
       item?(item.sizePercent??100)+' % · '+(item.angle??0)+'°':'Keine Auswahl'
+    const measured=floor && [...selection].some(i=>items[i].type==='riser')
+    if(floor){
+      const overflow=items.some(item=>{
+        if(item.type!=='riser')return false
+        const {x,y}=symbolBounds(item,floor)
+        return x*2>floor.width+.001 || y*2>floor.height+.001
+      })
+      $('#stageOverflow').textContent=overflow?'Ein Riser ist in dieser Ausrichtung größer als die Bühne. Bitte Maße oder Drehung prüfen.':''
+    }
+    if(measured && item)$('#selectionInfo').textContent=riserMeasures(item)+' · '+(item.angle??0)+'°'
     if(!selection.size)return
     const box=bounds()
     frame.setAttribute('transform',`translate(${box.x} ${box.y})`)
     frame.innerHTML=resizeFrame(box.w,box.h)
+    if(measured)frame.querySelectorAll('[data-resize]').forEach(handle=>handle.remove())
     let x=0,y=-box.h-38
     if(box.y+y<18){
       if(box.w+56>Math.max(box.x,1000-box.x) && box.y+box.h+64<=520)y=box.h+64
@@ -324,11 +400,12 @@ function setupStage(items,pasted){
   $('#groupStage').onclick=()=>changeGroup(false)
   $('#ungroupStage').onclick=()=>changeGroup(true)
   function duplicate(source,keepPosition=false){
-    const {x,y}=keepPosition?{x:0,y:0}:pasteOffset(source,items)
+    const {x,y}=keepPosition?{x:0,y:0}:pasteOffset(source,items,floor)
     remember()
     const copies=new Map()
     const indices=source.map(item=>{
       const copy={...item,x:item.x+x,y:item.y+y}
+      fitItem(copy,floor)
       if(item.groupId){
         if(!copies.has(item.groupId))copies.set(item.groupId,crypto.randomUUID())
         copy.groupId=copies.get(item.groupId)
@@ -437,8 +514,9 @@ function setupStage(items,pasted){
       before??=captureStage()
       const item=items[selected]
       item[key]=input.valueAsNumber
-      fitRiser(item)
+      fitItem(item,floor)
       paint(selected)
+      if(floor)preview()
       drawSelection()
       save()
     }
@@ -449,8 +527,8 @@ function setupStage(items,pasted){
       before=null
     }
   }
-  function fitRiser(item){
-    const {minX,maxX,minY,maxY}=stageLimits([item])
+  function fitItem(item,floor){
+    const {minX,maxX,minY,maxY}=stageLimits([item],floor)
     item.x+=clamp(0,minX,maxX)
     item.y+=clamp(0,minY,maxY)
   }
@@ -465,6 +543,7 @@ function setupStage(items,pasted){
     nodes[selected].setAttribute('aria-label',field.value)
     selector.options[selected].textContent=(selected+1)+'. '+field.value
     paint(selected)
+    preview()
     save()
   }
   field.onblur=()=>{
@@ -476,9 +555,9 @@ function setupStage(items,pasted){
   function paint(i,output=$('article svg.plot [data-layer="'+i+'"]')){
     const item=items[i]
     const transform=`translate(${item.x} ${item.y})`
-    const symbol=stageSymbol(item,i,legibleText(active()[5].paper))
+    const symbol=stageSymbol(item,i,legibleText(active()[5].paper),floor)
     nodes[i].setAttribute('transform',transform)
-    nodes[i].innerHTML=hitArea(item)+symbol
+    nodes[i].innerHTML=hitArea(item,floor)+symbol
     if(output){
       output.setAttribute('transform',transform)
       output.innerHTML=symbol
@@ -506,7 +585,7 @@ function setupStage(items,pasted){
       }
       return next
     })
-    const {minX,maxX,minY,maxY}=stageLimits(result.map((next,j)=>({...original[j],...next})))
+    const {minX,maxX,minY,maxY}=stageLimits(result.map((next,j)=>({...original[j],...next})),floor)
     if(minX>maxX || minY>maxY)return
     const shiftX=clamp(Math.round(dx),minX,maxX),shiftY=clamp(Math.round(dy),minY,maxY)
     result.forEach((next,j)=>{
@@ -526,8 +605,8 @@ function setupStage(items,pasted){
     const item={type,label:instruments[type][0],...spot}
     if(type==='riser'){
       Object.assign(item,{widthCm:200,depthCm:100,heightCm:40})
-      fitRiser(item)
     }
+    fitItem(item,floor)
     selected=items.push(item)-1
     refresh()
     $('#board [data-item="'+selected+'"]').focus({preventScroll:true})

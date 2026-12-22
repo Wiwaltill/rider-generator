@@ -277,7 +277,7 @@ function preview(){
   const [[name,event,venue,date,version,contact],stage] = active()
   const e = escapeText
   function section([kind,label,text]){
-    if(kind==='1')return '<h3>'+e(label)+'</h3>'+stagePreview(stage,style)
+    if(kind==='1')return '<h3>'+e(label)+'</h3>'+stagePreview(stage,style,active()[6])
     return '<h3>'+e(label)+'</h3><p>'+e(text)+'</p>'
   }
   const groups=sectionGroups(active())
@@ -328,7 +328,7 @@ function render(pasted){
     }).join('')
     if(long)html+=field('Weitere Kontaktperson',8,null,'area')+field('Einleitung auf Seite 2',7,null,'area')
   }
-  if(tab===1)html=stageEditor(data)
+  if(tab===1)html=stageEditor(data,active()[6])
   if(tab===4) html = blockEditor(data)
   if(tab===5) html = designEditor(data)
   $('#editor').innerHTML = '<h2 class="h5 mb-3">'+['Projektdaten','Bühnenplan',null,null,'Bausteine & Reihenfolge','PDF-Layout'][tab]+'</h2>'+html

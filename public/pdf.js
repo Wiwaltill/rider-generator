@@ -1,7 +1,7 @@
 'use strict'
-async function stageImage(items,style){
+async function stageImage(items,style,size){
   const image=new Image()
-  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(stageSvg(items,false,style))
+  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(stageSvg(items,false,style,size))
   await image.decode()
   const canvas=document.createElement('canvas')
   canvas.width=2200
@@ -211,12 +211,12 @@ async function riderDocument(project){
       const height=width*.54
       heading(label,height+8)
       if(!compact)contents[index].target=doc.getNumberOfPages()
-      doc.addImage(await stageImage(stage,style),'PNG',left,y,width,height,undefined,'FAST')
+      doc.addImage(await stageImage(stage,style,project[6]),'PNG',left,y,width,height,undefined,'FAST')
       y+=height+5
       font(8,true,muted)
-      doc.text('P U B L I K U M',105,y,{align:'center'})
+      doc.text('P U B L I K U M'+stageCaption(project[6]),105,y,{align:'center'})
       y+=3
-      for(const position of stageLegend(stage))write('#'+position.number+'  '+position.label)
+      for(const position of stageLegend(stage,project[6]))write('#'+position.number+'  '+position.label)
     }else{
       for(const [,headingText,paragraph] of group){
         font(bodySize,false,bodyColor)

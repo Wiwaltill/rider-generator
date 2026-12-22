@@ -195,7 +195,7 @@ function bindTemplates(kind,content,onLoad){
     try{
       const response=await fetch('?action='+kind+'Template',{
         method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':$('[name=csrf]').value},
-        body:JSON.stringify(operation==='create'?{operation,name:name.value,[kind]:content}:{operation,id:Number(select.value)})
+        body:JSON.stringify(operation==='create'?{operation,name:name.value,[kind]:kind==='stage' && active()[6]?{size:active()[6],items:content}:content}:{operation,id:Number(select.value)})
       })
       if(response.status===401){status.textContent='Anmeldung erforderlich.';riderLoginRequired();return}
       if(!response.ok)throw Error(response.status===409?'Name bereits vergeben.':'Vorlagen konnten nicht verarbeitet werden.')

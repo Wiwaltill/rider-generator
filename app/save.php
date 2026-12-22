@@ -48,6 +48,14 @@ function validRiderLayout(mixed $layout): bool {
     $info=$bytes===false?false:@getimagesizefromstring($bytes);
     return $info && $info['mime']==='image/'.$match[1] && $info[0]<=1200 && $info[1]<=720;
 }
+function validStageSize(mixed $size): bool {
+    if(!is_array($size) || count($size)!==2) return false;
+    foreach(['widthCm','depthCm'] as $key){
+        $value=$size[$key]??null;
+        if(!is_int($value) || $value<1 || $value>100000) return false;
+    }
+    return true;
+}
 function validStage(mixed $items): bool {
     if(validFields($items,9)) return true;
     if(!is_array($items) || !array_is_list($items)) return false;
@@ -57,8 +65,9 @@ function validStage(mixed $items): bool {
             || (array_key_exists('sizePercent',$item) && (!is_int($item['sizePercent']) || $item['sizePercent']<50 || $item['sizePercent']>250))
             || (array_key_exists('groupId',$item) && (!is_string($item['groupId']) || !preg_match('/^[a-f0-9-]{36}$/D',$item['groupId'])))
             || (array_key_exists('angle',$item) && (!is_int($item['angle']) || $item['angle']<0 || $item['angle']>359))
-            || !is_int($item['x']??null) || $item['x']<95 || $item['x']>905
-            || !is_int($item['y']??null) || $item['y']<50 || $item['y']>469) return false;
+            || !is_int($item['x']??null) || $item['x']<0 || $item['x']>1000
+            || !is_int($item['y']??null) || $item['y']<0 || $item['y']>540) return false;
+        if($item['type']!=='riser' && ($item['x']<95 || $item['x']>905 || $item['y']<50 || $item['y']>469)) return false;
         if($item['type']==='riser'){
             foreach(['widthCm','depthCm','heightCm'] as $dimension){
                 $value=$item[$dimension]??null;
@@ -114,6 +123,10 @@ if($action==='layoutTemplate' || $action==='stageTemplate'){
         $name=is_string($data['name']??null)?trim($data['name']):'';
         $payload=$data[$stage?'stage':'layout']??null;
         $valid=$stage ? (validStage($payload) && $payload && !validFields($payload,9)) : validRiderLayout($payload);
+        if($stage && isset($payload['size'],$payload['items'])){
+            $valid=count($payload)===2 && validStageSize($payload['size']) && validStage($payload['items'])
+                && $payload['items'] && !validFields($payload['items'],9);
+        }
         if($name==='' || strlen($name)>320 || !$valid)
             stopRequest(422,'Bitte Vorlagenname und Inhalt prüfen.');
         $stmt=sql($db,'INSERT OR IGNORE INTO ' . $table . '(owner,name,layout) VALUES(?,?,?)',
@@ -140,8 +153,9 @@ if(!is_string($id) || !preg_match('/^[a-z0-9-]{1,48}$/D',$id) || !in_array($oper
     stopRequest(422,'Ungültiger Speichervorgang');
 if($operation!=='delete'){
     $p=$data['project']??null;
-    if(!is_array($p) || !array_is_list($p) || !in_array(count($p),[5,6],true)
-        || (count($p)===6 && !validRiderLayout($p[5])) || !(validFields($p[0],6)
+    if(!is_array($p) || !array_is_list($p) || !in_array(count($p),[5,6,7],true)
+        || (count($p)===7 && !validStageSize($p[6]))
+        || (count($p)>=6 && !validRiderLayout($p[5])) || !(validFields($p[0],6)
             || (validFields($p[0],9) && in_array($p[0][6],['compact','long'],true)))
         || !validStage($p[1]) || !validBlocks($p[4])) stopRequest(422,'Projekt ungültig');
     foreach([$p[2],$p[3]] as $rows){
