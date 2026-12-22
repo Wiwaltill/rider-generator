@@ -21,7 +21,8 @@ function mockPortal(string $url,array $headers,?string $post): array {
             ['sub'=>'007','name'=>'Anna Test','username'=>'anna','is_admin'=>true],
             ['sub'=>'008','name'=>'Bert Beispiel','username'=>'bert']
         ]],
-        'v1/avatar'=>$base+['sub'=>'007','avatar'=>null],
+        'v1/avatar'=>$base+['sub'=>'007','avatar'=>['type'=>'image/png',
+            'data'=>'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=']],
         'v1/exchange'=>['iss'=>$issuer,'sub'=>'007','name'=>'Anna Test','username'=>'anna','services_expires'=>$expires,'services_ticket'=>$expires.'.'.str_repeat('e',64)],
         'v1/services'=>$base+['services'=>[
             ['url'=>'https://cloud.example.org','name'=>'Production Cloud','icon'=>'cloud'],

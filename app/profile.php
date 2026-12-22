@@ -1,12 +1,15 @@
 <h1 class="h3 mb-4">Mein Profil</h1>
 <section class="card card-body">
     <div class="d-flex align-items-center gap-3 mb-3">
-        <?php if($avatar): ?><img class="avatar" width="64" height="64" src="<?= h($avatar) ?>" alt=""><?php endif ?>
+        <?php if($avatar): ?><img class="avatar flex-shrink-0" style="width:4rem;height:4rem" src="<?= h($avatar) ?>" alt=""><?php endif ?>
         <div class="text-break"><h2 class="h5"><?= h($accountName) ?></h2>
             <?= h($user['email']??$user['portal_name']) ?> · <?= ROLES[$user['role']] ?>
         </div>
     </div>
     <?php if(!$local): ?>
+        <?php if(!empty($_SESSION['avatar_error'])): ?>
+            <p class="alert alert-warning">Das Profilbild konnte nicht aktualisiert werden. Öffne dein Profil erneut, um den Abruf zu wiederholen.</p>
+        <?php endif ?>
         <p>Dein Profilbild und dein Passwort verwaltest du im Produktionsportal.</p>
         <a class="align-self-start" href="<?= h($config['issuer']) ?>" target="_blank" rel="noopener noreferrer">Profil im Produktionsportal verwalten <i class="bi bi-box-arrow-up-right"></i></a>
     <?php else: ?>

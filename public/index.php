@@ -122,6 +122,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
         redirectHome();
     }
 }
+if($logged && !$local && $isGet) refreshPortalAvatar($config,$page==='profile');
 if($logged && $page==='shares') $sharedRider=managedRider($db,$user,(string)($_GET['id']??''));
 if($logged) require dirname(__DIR__).'/app/layout.php';
 else require dirname(__DIR__).'/app/login.php';

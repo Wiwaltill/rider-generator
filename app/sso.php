@@ -21,6 +21,20 @@ function serviceIcon(string $name): string {
 function portalClient(array $config): Portal {
     return new Portal($config['issuer'],$config['client'],$config['secret']);
 }
+function refreshPortalAvatar(array $config,bool $force): void {
+    if(!$force && ($_SESSION['avatar_next']??0)>time()) return;
+    $identity=$_SESSION['identity'];
+    try{
+        $bytes=portalClient($config)->avatar($identity['sub'],$identity['services_ticket']);
+        $_SESSION['avatar']=$bytes===null ? null : logoData($bytes);
+        $_SESSION['avatar_next']=time()+300;
+        unset($_SESSION['avatar_error']);
+    }catch(RuntimeException|InvalidArgumentException $e){
+        // Keep the last valid image during a temporary portal outage.
+        $_SESSION['avatar_next']=time()+60;
+        $_SESSION['avatar_error']=true;
+    }
+}
 function portalFailure(string $error): never {
     $_SESSION=['error'=>$error];
     header('Location: ./?local=1',true,303);
@@ -72,10 +86,6 @@ if(defined('PORTAL_CALLBACK')){
         session_regenerate_id(true);
         $_SESSION=['uid'=>$uid,'seen'=>time(),'checked'=>time(),'identity'=>$id,
             'generation'=>$config['generation'],'services'=>$services,'auth_version'=>$account['auth_version']];
-        try{
-            $bytes=$portal->avatar($id['sub'],$id['services_ticket']);
-            if($bytes) $_SESSION['avatar']=logoData($bytes);
-        }catch(Throwable){}
         redirectHome();
     }catch(Throwable){
         portalFailure('Portalanmeldung fehlgeschlagen. Bitte Freigabe prüfen und Anmeldung neu starten.');
