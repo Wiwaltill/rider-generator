@@ -26,6 +26,7 @@ function validStage(mixed $items): bool {
     foreach($items as $item){
         if(!is_array($item) || !is_string($item['label']??null)
             || !in_array($item['type']??null,['drums','guitar','bass','keys','mic','brass','sax','trombone','trumpet','tuba','clarinet','rack','amp','wedge','power','dj','custom'],true)
+            || (array_key_exists('sizePercent',$item) && (!is_int($item['sizePercent']) || $item['sizePercent']<50 || $item['sizePercent']>250))
             || (array_key_exists('angle',$item) && (!is_int($item['angle']) || $item['angle']<0 || $item['angle']>359))
             || !is_int($item['x']??null) || $item['x']<95 || $item['x']>905
             || !is_int($item['y']??null) || $item['y']<50 || $item['y']>469) return false;

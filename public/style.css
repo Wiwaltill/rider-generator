@@ -219,6 +219,12 @@ svg.plot{height:auto;max-width:100%;user-select:none}
 #board .chosen .handle,#board [data-item]:focus-visible .handle{stroke:var(--brand);stroke-width:3;fill:rgba(var(--brand-rgb),.08)}
 #board [data-item]:hover .handle{stroke:#448ac8;stroke-width:3}
 #board svg{touch-action:none}
+#board [data-resize]{display:none;fill:var(--brand);stroke:white;stroke-width:2}
+#board .chosen [data-resize]{display:block}
+#board .nwse{cursor:nwse-resize}
+#board .nesw{cursor:nesw-resize}
+#sizing input{min-width:0}
+#sizeLabel{display:inline-block;width:5ch;text-align:right;font-variant-numeric:tabular-nums}
 #position{min-width:0}
 #snippet{white-space:pre-wrap;max-height:9rem;overflow:auto}
 .stage-tool{cursor:grab;display:grid;justify-items:center;align-content:center;gap:.12rem;flex:1 0 4.65rem;font-size:.78rem;border:1px solid var(--bs-border-color);border-radius:.5rem;background:var(--bs-tertiary-bg);color:inherit;padding:.35rem}

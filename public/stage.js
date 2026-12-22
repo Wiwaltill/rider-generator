@@ -32,18 +32,26 @@ function stageItems(project){
 }
 const longLabel=label=>label.length>18 || label.includes('\n') || /[MWÄÖÜ]{10}/.test(label)
 const stageLegend=items=>items.flatMap(({label},i)=>longLabel(label)?[{number:i+1,label}]:[])
+const symbolSize=item=>(item?.sizePercent??100)/100
+const frameX=60,frameY=45
+function resizeFrame(item){
+  const x=frameX*symbolSize(item),y=frameY*symbolSize(item)
+  const corners=[[-1,-1],[1,-1],[-1,1],[1,1]]
+  return `<rect class="handle" x="${-x}" y="${-y}" width="${2*x}" height="${2*y}" rx="7" fill="transparent"/>`+
+    corners.map(([dx,dy])=>`<circle data-resize="${dx},${dy}" class="${dx===dy?'nwse':'nesw'}" cx="${dx*x}" cy="${dy*y}" r="8"/>`).join('')
+}
 function symbolTransform(item){
   const angle=item.angle??0
   // Leave room for the horizontal label when wide symbols stand upright.
   const wide=['drums','keys','dj','trombone','trumpet','rack'].includes(item.type)
   const scale=wide?1-.22*Math.abs(Math.sin(angle*Math.PI/180)):1
-  return `rotate(${angle}) scale(${scale})`
+  return `rotate(${angle}) scale(${scale*symbolSize(item)})`
 }
 function stageSymbol(item,i,labelColor='#132d46'){
   const short=!longLabel(item.label)
   const label=short?item.label:'#'+(i+1)+' '+instruments[item.type][0]
   return `<g transform="${symbolTransform(item)}" stroke="#20354b" fill="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${instruments[item.type][1]}</g>
-    <text y="58" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="${label.length>13?16:19}">${escapeText(label)}</text>`
+    <text y="${frameY*symbolSize(item)+20}" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="${label.length>13?16:19}">${escapeText(label)}</text>`
 }
 function stageSvg(items,editable=false,style=null){
   const background=style?.paper??'#f7fafc'
@@ -53,7 +61,7 @@ function stageSvg(items,editable=false,style=null){
     <rect x="2" y="2" width="996" height="536" rx="9" fill="${background}" stroke="${grid?'#96adbf':background}" stroke-width="3"/>
     <rect width="1000" height="540" opacity="${grid?1:0}" fill="url(#${editable?'gridEdit':'gridPrint'})"/>
     ${items.map((item,i)=>`<g transform="translate(${item.x} ${item.y})" ${editable?`data-item="${i}" tabindex="0" role="button" aria-label="${escapeText(item.label)}"`:''}>
-      ${editable?'<rect class="handle" x="-80" y="-47" width="160" height="116" rx="10" fill="transparent"/>':''}
+      ${editable?resizeFrame(item):''}
       ${stageSymbol(item,i,legibleText(background))}</g>`).join('')}
   </svg>`
 }
@@ -64,7 +72,7 @@ let selected=-1
 function stageEditor(items){
   const tools=Object.entries(instruments).map(([type,[name,shape]])=>
     `<button class="stage-tool" draggable="true" data-instrument="${type}"><svg viewBox="-55 -40 110 80" aria-hidden="true" fill="white" stroke="#20354b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${name}</button>`).join('')
-  return `<p class="small text-body-secondary">Instrument antippen oder auf die Bühne ziehen. Anschließend frei verschieben. Mit den Pfeiltasten kannst du die Position fein einstellen. Backspace oder Entf löscht die markierte Position nach Bestätigung.</p>
+  return `<p class="small text-body-secondary">Instrument antippen oder auf die Bühne ziehen. Zum Verschieben das Symbol ziehen, zum Vergrößern oder Verkleinern einen Eckpunkt ziehen. Mit den Pfeiltasten kannst du die Position fein einstellen. Backspace oder Entf löscht die markierte Position nach Bestätigung.</p>
     <div class="instrument-bar mb-3">${tools}</div>
     <div id="board">${stageSvg(items,true)}</div><div class="audience mb-3">PUBLIKUM</div>
     <div class="row g-2 align-items-end">
@@ -72,6 +80,11 @@ function stageEditor(items){
       <label class="col">Beschriftung<input class="form-control" id="instrumentLabel" maxlength="160" placeholder="z. B. Bass · M2"></label>
       <div class="col-auto"><button class="btn btn-outline-danger" id="removeItem" aria-label="Position entfernen"><i class="bi bi-trash"></i></button></div>
     </div>
+    <fieldset id="sizing" class="d-flex align-items-center gap-2 mt-3">
+      <label class="text-nowrap" for="sizePercent">Größe <output id="sizeLabel"></output></label>
+      <input id="sizePercent" type="range" min="50" max="250" class="form-range">
+      <button id="resetSize" class="btn btn-outline-secondary text-nowrap" aria-label="Größe zurücksetzen">100 %</button>
+    </fieldset>
     <fieldset id="rotation" class="d-flex align-items-center gap-2 mt-3">
       <label for="angle" class="text-nowrap">Drehung <output id="degrees"></output></label>
       <button class="btn btn-outline-secondary" data-rotate="-15" aria-label="15 Grad nach links"><i class="bi bi-arrow-counterclockwise"></i></button>
@@ -83,7 +96,25 @@ function stageEditor(items){
 function setupStage(items){
   const board=$('#board svg'), selector=$('#position'), field=$('#instrumentLabel')
   const nodes=[...board.querySelectorAll('[data-item]')]
-  const angle=$('#angle')
+  const angle=$('#angle'),size=$('#sizePercent')
+  function displaySize(percent){
+    size.value=percent
+    $('#sizeLabel').value=percent+' %'
+    size.setAttribute('aria-valuetext',percent+' Prozent')
+  }
+  function resize(value,origin=items[selected]){
+    const item=items[selected]
+    item.sizePercent=Math.max(50,Math.min(250,Math.round(value)))
+    displaySize(item.sizePercent)
+    const node=nodes[selected]
+    const symbol=stageSymbol(item,selected,legibleText(active()[5].paper))
+    node.innerHTML=resizeFrame(item)+symbol
+    move(selected,origin.x,origin.y)
+    const output=$('article svg.plot')
+    if(output)output.querySelectorAll(':scope > g')[selected].innerHTML=symbol
+  }
+  size.oninput=()=>resize(Number(size.value))
+  $('#resetSize').onclick=()=>resize(100)
   function displayAngle(value){
     angle.value=value
     $('#degrees').value=value+'°'
@@ -104,7 +135,8 @@ function setupStage(items){
   }
   function choose(i){
     selected=i
-    $('#rotation').disabled=!items[i]
+    $('#sizing').disabled=$('#rotation').disabled=!items[i]
+    displaySize(items[i]?.sizePercent??100)
     displayAngle(items[i]?.angle??0)
     nodes.forEach((node,j)=>node.classList.toggle('chosen',j===i))
     selector.value=i
@@ -127,8 +159,11 @@ function setupStage(items){
     preview();save()
   }
   const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse())
-  function bounded(x,y){
-    return {x:Math.round(Math.max(95,Math.min(905,x))),y:Math.round(Math.max(50,Math.min(469,y)))}
+  function bounded(x,y,scale=1){
+    const side=Math.max(95,Math.ceil(frameX*scale)+10)
+    const top=Math.max(50,Math.ceil(frameY*scale)+10)
+    const bottom=Math.max(71,Math.ceil(frameY*scale)+29)
+    return {x:Math.round(Math.max(side,Math.min(1000-side,x))),y:Math.round(Math.max(top,Math.min(540-bottom,y)))}
   }
   function insert(type,position){
     const slots=[250,100,400].flatMap(y=>[500,300,700,110,890].map(x=>({x,y})))
@@ -160,7 +195,7 @@ function setupStage(items){
   })
   function move(i,x,y){
     const item=items[i]
-    Object.assign(item,bounded(x,y))
+    Object.assign(item,bounded(x,y,symbolSize(item)))
     nodes[i].setAttribute('transform',`translate(${item.x} ${item.y})`)
     const output=$('article svg.plot')
     if(output)output.querySelectorAll(':scope > g')[i].setAttribute('transform',nodes[i].getAttribute('transform'))
@@ -176,11 +211,20 @@ function setupStage(items){
     node.focus({preventScroll:true})
     board.setPointerCapture(e.pointerId)
     drag={i,pointer:e.pointerId,x:p.x-items[i].x,y:p.y-items[i].y}
+    if(e.target.hasAttribute('data-resize')){
+      const [dx,dy]=e.target.dataset.resize.split(',').map(Number)
+      drag.corner={dx,dy,start:p,origin:{...items[i]}}
+    }
   }
   board.onpointermove=e=>{
     if(drag?.pointer!==e.pointerId)return
     const p=point(e)
-    move(drag.i,p.x-drag.x,p.y-drag.y)
+    if(drag.corner){
+      const {dx,dy,start,origin}=drag.corner
+      // Project onto the corner diagonal in stage coordinates, independent of zoom.
+      const distance=(p.x-start.x)*dx*frameX+(p.y-start.y)*dy*frameY
+      resize((origin.sizePercent??100)+100*distance/(frameX**2+frameY**2),origin)
+    }else move(drag.i,p.x-drag.x,p.y-drag.y)
   }
   board.onlostpointercapture=()=>{drag=null}
   board.onkeydown=e=>{
@@ -193,7 +237,7 @@ function setupStage(items){
       return
     }
     const direction={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
-    if(!direction)return
+    if(!direction || drag)return
     e.preventDefault()
     const i=Number(e.target.closest('[data-item]').dataset.item)
     choose(i)
