@@ -7,7 +7,7 @@ function fontTable(PDO $db): void {
         name TEXT NOT NULL COLLATE NOCASE, content TEXT NOT NULL, UNIQUE(owner,name))');
 }
 
-function validTrueType(string $bytes): bool {
+function validTrueType(string $bytes,?string &$cut): bool {
     $size=strlen($bytes);
     if($size<12 || $size>2097152 || substr($bytes,0,4)!=="\x00\x01\x00\x00") return false;
     $count=unpack('n',$bytes,4)[1];
@@ -22,6 +22,13 @@ function validTrueType(string $bytes): bool {
     }
     if(isset($tables['fvar']) || array_diff(['head','maxp','hhea','hmtx','cmap','glyf','loca','name','OS/2'],array_keys($tables))) return false;
     if($tables['OS/2'][1]<10) return false;
+    $os=$tables['OS/2'][0];
+    $weight=unpack('n',$bytes,$os+4)[1];
+    if($weight<1 || $weight>1000) return false;
+    $label=[100=>'Thin',200=>'ExtraLight',300=>'Light',400=>'Regular',500=>'Medium',
+        600=>'SemiBold',700=>'Bold',800=>'ExtraBold',900=>'Black'][$weight]??'';
+    $italic=$tables['OS/2'][1]>=64 && (unpack('n',$bytes,$os+62)[1] & 0x201);
+    $cut=trim($weight.' '.$label.($italic?' Italic':''));
     // Restricted, no subsetting, and bitmap-only licences are incompatible with this PDF export.
     return !(unpack('n',$bytes,$tables['OS/2'][0]+8)[1] & 0x302);
 }
@@ -58,8 +65,9 @@ function handleFonts(PDO $db,array $user,array $data): void {
     if($operation==='upload'){
         $name=is_string($data['name']??null)?trim($data['name']):'';
         $bytes=is_string($data['content']??null)?base64_decode($data['content'],true):false;
-        if(!$name || strlen($name)>240 || !$bytes || !validTrueType($bytes))
+        if(!$name || strlen($name)>240 || !$bytes || !validTrueType($bytes,$cut))
             stopRequest(422,'Bitte eine statische TTF-Schrift bis 2 MB mit erlaubter PDF-Einbettung wählen.');
+        if(($data['family']??false)===true) $name.=' · '.$cut;
         $id=bin2hex(random_bytes(16));
         $result=sql($db,'INSERT OR IGNORE INTO rider_fonts(id,owner,name,content) VALUES(?,?,?,?)',
             [$id,$owner,$name,base64_encode($bytes)]);

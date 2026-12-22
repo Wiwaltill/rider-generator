@@ -61,11 +61,12 @@ function fontPanel(){
       <label class="col-sm-6">Titel und Überschriften<select class="form-select mt-1" id="titleFont" disabled></select></label>
       <label class="col-sm-6">Fließtext<select class="form-select mt-1" id="bodyFont" disabled></select></label>
     </div>
-    <details class="mt-3"><summary>Eigene Schrift hochladen</summary>
-      <p class="form-text">Statische TrueType-Datei (.ttf) bis 2 MB. Nur Schriften mit Lizenz für Webnutzung, PDF-Einbettung und Weitergabe an berechtigte Rider-Nutzer hochladen.</p>
-      <label class="w-100">Schriftdatei<input type="file" id="fontFile" class="form-control" accept=".ttf,font/ttf"></label>
-      <label class="w-100 mt-2">Schriftname<input id="fontName" class="form-control" maxlength="60" placeholder="Name und Schriftschnitt"></label>
-      <button id="uploadFont" class="btn btn-outline-primary mt-2">Schrift hochladen</button>
+    <details class="mt-3"><summary>Eigene Schriften hochladen</summary>
+      <p class="form-text">Wähle einen oder mehrere Schnitte derselben Familie aus. Statische TTF-Dateien bis 2 MB pro Schnitt. Nur Schriften mit Lizenz für Webnutzung, PDF-Einbettung und Weitergabe an berechtigte Rider-Nutzer hochladen.</p>
+      <label class="w-100">Schriftdateien<input type="file" multiple id="fontFile" class="form-control" accept=".ttf,font/ttf"></label>
+      <label class="w-100 mt-2">Familienname<input id="fontName" class="form-control" maxlength="60" placeholder="z. B. Beispiel Sans"></label>
+      <button id="uploadFont" class="btn btn-outline-primary mt-2">Schriften hochladen</button>
+      <button id="applyWeights" class="btn btn-primary mt-2" hidden>Regular für Text und Bold für Titel übernehmen</button>
     </details>
     <div id="fontStatus" class="small mt-2" role="status"></div>
   </section>`
@@ -77,8 +78,20 @@ function bindFonts(style){
     for(const select of controls){
       const id=style[select.id]||'Sans'
       const options=bundledFonts.map(key=>new Option('Liberation '+key,key))
-      for(const item of items)options.push(new Option(item.name,item.id))
-      if(!options.some(o=>o.value===id))options.push(new Option((await riderFont(id)).name,id))
+      const families=new Map()
+      for(const item of items){
+        const match=item.name.match(/^(.+) · (\d{1,4}\b.*)$/)
+        if(!match){options.push(new Option(item.name,item.id));continue}
+        const family=match[1]
+        if(!families.has(family)){
+          const group=document.createElement('optgroup')
+          group.label=family
+          families.set(family,group)
+          options.push(group)
+        }
+        families.get(family).append(new Option(item.name,item.id))
+      }
+      if(!bundledFonts.includes(id) && !items.some(item=>item.id===id))options.push(new Option((await riderFont(id)).name,id))
       select.replaceChildren(...options)
       select.value=id
       select.disabled=false
@@ -89,22 +102,59 @@ function bindFonts(style){
       }
     }
   }
-  file.onchange=()=>{name.value=(file.files[0]?.name||'').replace(/\.ttf$/i,'').slice(0,60)}
+  const apply=$('#applyWeights')
+  file.onchange=()=>{
+    const first=file.files[0]?.name||''
+    const base=first.replace(/\.ttf$/i,'')
+    name.value=(base.replace(/[-_ ](?:thin|(?:extra)?light|regular|medium|(?:semi|extra)?bold|black|italic|[1-9]00)(?:italic)?$/i,'')||base).slice(0,60)
+    status.textContent=''
+    apply.hidden=true
+  }
+  async function uploadFile(selected,family){
+    if(!/\.ttf$/i.test(selected.name) || selected.size>2097152)
+      throw Error('Bitte eine TTF-Datei bis 2 MB auswählen.')
+    const bytes=await selected.arrayBuffer()
+    await new FontFace('RiderCheck',bytes).load()
+    const content=fontBase64(new Uint8Array(bytes))
+    registerPdfFont(new window.jspdf.jsPDF(),content,false)
+    return fontRequest('upload',{content,name:family,family:true})
+  }
   async function run(upload){
     panel.inert=true
     try{
       if(!upload)return await populate(await fontRequest('list'))
-      const selected=file.files[0]
-      if(!selected || !/\.ttf$/i.test(selected.name) || selected.size>2097152 || !name.value.trim())
-        throw Error('Bitte eine TTF-Datei bis 2 MB und einen Namen angeben.')
-      const bytes=await selected.arrayBuffer()
-      await new FontFace('RiderCheck',bytes).load()
-      const content=fontBase64(new Uint8Array(bytes))
-      registerPdfFont(new window.jspdf.jsPDF(),content,false)
-      const result=await fontRequest('upload',{content,name:name.value.trim()})
-      await populate(result)
-      name.value=file.value=''
-      status.textContent='Schrift gespeichert. Du kannst sie jetzt oben auswählen.'
+      const family=name.value.trim()
+      if(!file.files.length || !family)throw Error('Bitte Dateien auswählen und einen Familiennamen angeben.')
+      const errors=[]
+      let result
+      apply.hidden=true
+      for(const selected of file.files){
+        status.textContent='Prüfe '+selected.name+' …'
+        try{
+          result=await uploadFile(selected,family)
+        }catch(error){
+          errors.push(selected.name+' – '+(error instanceof DOMException?'Ungültige Schriftdatei.':error.message))
+        }
+      }
+      if(result){
+        await populate(result)
+        const regular=result.items.find(item=>item.name===family+' · 400 Regular')
+        const bold=result.items.find(item=>item.name===family+' · 700 Bold')
+        if(regular && bold){
+          apply.hidden=false
+          apply.onclick=()=>{
+            style.bodyFont=regular.id
+            style.titleFont=bold.id
+            $('#bodyFont').value=regular.id
+            $('#titleFont').value=bold.id
+            preview()
+            save()
+            apply.hidden=true
+          }
+        }
+      }
+      status.textContent=(file.files.length-errors.length)+' von '+file.files.length+' gespeichert. '+errors.join(' ')
+      if(!errors.length)name.value=file.value=''
     }catch(error){
       status.textContent=error instanceof DOMException?'Die Schriftdatei ist ungültig.':error.message
     }finally{panel.inert=false}
