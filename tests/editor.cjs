@@ -191,6 +191,15 @@ const assert=require('node:assert/strict')
    assert.equal(await p.locator('.drag-lift').count(),0)
  }
  const originalOrder=await p.evaluate(()=>active()[4])
+ // A short rider should end at the footer even with a long library.
+ await p.evaluate(()=>{active()[4]=[['text','Licht',['Test'],'']];render()})
+ for(const width of [1728,390]){
+   await p.setViewportSize({width,height:900})
+   assert(await p.locator('footer').evaluate(footer=>
+     Math.abs(document.documentElement.scrollHeight-scrollY-footer.getBoundingClientRect().bottom)<1))
+ }
+ await p.setViewportSize({width:1440,height:800})
+ await p.evaluate(rows=>{active()[4]=rows;render()},originalOrder)
  await dragSection(1,0)
  assert.equal(await p.evaluate(()=>active()[4][0][0]),'text')
  await dragSection(0,1)
