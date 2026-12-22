@@ -10,7 +10,7 @@ function paint(element,hex){
     return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
   })
   element.style.backgroundColor=hex
-  element.style.color=.2126*r+.7152*g+.0722*b>.179?'black':'white'
+  element.style.color=1.05/(.2126*r+.7152*g+.0722*b+.05)>=4.5?'#ffffff':'#111111'
 }
 function previewDesign(){
   document.querySelector('#sampleHeader span').textContent=fields.company.value
@@ -44,3 +44,12 @@ if(fields.remove_logo) fields.remove_logo.onchange=()=>{
   if(fields.remove_logo.checked) fields.logo.value=''
   previewLogo()
 }
+function syncDesignSource(){
+  const central=fields.central.checked && fields.central.dataset.enabled==='1'
+  form.querySelector('fieldset').disabled=central
+  form.querySelector('#sampleHeader').hidden=central
+  const sample=form.querySelector('.brand-sample')
+  if(sample)sample.hidden=!central
+}
+fields.central.onchange=syncDesignSource
+syncDesignSource()

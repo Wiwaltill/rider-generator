@@ -24,7 +24,7 @@ Unter „Bausteine“ Abschnitte anlegen, umbenennen und verschieben. Auch Bühn
 
 ## Firmenauftritt
 
-Unter **System → Firmenauftritt** Firmenname, Logo (PNG, JPEG oder WebP bis 5 MB), Hauptfarbe, Headerfarbe und Standarddarstellung einstellen. Bei der Portal-Kopplung werden die Designwerte einschließlich Logo abgerufen. Der Schalter im Firmenauftritt legt fest, ob sie verwendet werden. Die lokalen Werte bleiben in SQLite erhalten. Zum Aktualisieren des Portaldesigns die Verbindung erneut prüfen. Persönliche Darstellungswünsche haben Vorrang. Der Firmenauftritt gilt für die Weboberfläche.
+Unter **System → Corporate Design** Firmenname, Logo (PNG, JPEG oder WebP bis 5 MB), Hauptfarbe, Headerfarbe und Standarddarstellung einstellen. Bei der Portal-Kopplung werden die Designwerte einschließlich Logo abgerufen. Der Schalter im Bereich Corporate Design legt fest, ob sie verwendet werden. Die lokalen Werte bleiben in SQLite erhalten. Zum Aktualisieren des Portaldesigns die Verbindung erneut prüfen. Persönliche Darstellungswünsche haben Vorrang. Der Firmenauftritt gilt für die Weboberfläche.
 
 ## GitHub-Updates
 

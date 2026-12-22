@@ -18,6 +18,12 @@ if($user) $user['company']=$brand['company_name']?:$personal['company_name'];
 $logo=$brand['logo']??'';
 
 function saveDesign(PDO $db,array $personal): never {
+    if(isset($_POST['central']) && !isset($_POST['company'])){
+        $db->exec('UPDATE design SET central=1 WHERE id=1');
+        $_SESSION['notice']='Portaldesign aktiviert.';
+        header('Location: ./?page=system',true,303);
+        exit;
+    }
     try {
         $company=trim((string)($_POST['company']??''));
         $theme=$_POST['theme']??'';
