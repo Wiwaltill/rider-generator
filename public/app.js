@@ -6,7 +6,7 @@ const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','
 const tabs = {0:'Projekt',1:'Bühne',4:'Bausteine',5:'PDF-Layout'}
 const blank = () => [
   ['','','','','',''],
-  [],[],[],[['1','Bühnenplan','',''],['2','Inputliste','',''],['3','Monitorwege','','']]
+  [],[],[],[['1','Bühnenplan','',''],['2','Inputliste','',''],['3','Monitorwege','','']],standardLayout()
 ]
 const {projects,ids,rights,versions,owners}=JSON.parse($('#initial').textContent)
 let current=0, tab=0

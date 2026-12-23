@@ -1,8 +1,14 @@
 'use strict'
 const riderStyles={
+  standard:{name:'Standard',header:'standard',accent:'#202020',ink:'#202020',paper:'#f7fafc',columns:false,
+    titleFont:'Helvetica',headingFont:'Helvetica',bodyFont:'Helvetica',titleWeight:700,headingWeight:700,bodyWeight:400},
   classic:{name:'Klassisch',header:'classic',accent:'#1059bd',ink:'#152b44',paper:'#f7fafc',columns:false},
   lime:{name:'Limette',header:'inline',accent:'#809615',ink:'#242122',paper:'#f7fafc',columns:true},
   ocean:{name:'Ozean',header:'center',accent:'#0085b5',ink:'#152b44',paper:'#f7fafc',columns:true}
+}
+function standardLayout(){
+  const {name,...preset}=riderStyles.standard
+  return {...preset,logo:'',size:20,showName:true}
 }
 function riderDesign(project){
   if(!project[5]){
@@ -33,11 +39,11 @@ const sizeControls={
   bodySize:['Fließtext',8,16]
 }
 function typeSizes(project){
-  const style=riderDesign(project),long=longEdition(project)
+  const style=riderDesign(project),long=longEdition(project),plain=style.header==='standard'
   return {
-    titleSize:style.titleSize??(long?34:style.header==='classic'?16:26),
-    headingSize:style.headingSize??11,
-    bodySize:style.bodySize??(long?10:9.5)
+    titleSize:style.titleSize??(plain?(long?28:18):long?34:style.header==='classic'?16:26),
+    headingSize:style.headingSize??(plain?12:11),
+    bodySize:style.bodySize??(plain?10.5:long?10:9.5)
   }
 }
 function sizePanel(){
@@ -105,7 +111,7 @@ function designEditor(style){
        <input type="range" class="form-range" min="10" max="36" id="logoHeight" value="${style.size}"></label>
        <label><input id="showName" class="form-check-input" type="checkbox" ${style.showName?'checked':''}> Produktionsname zusätzlich zum Logo</label>`:''}
     <label class="w-100 mt-3">Kopfzeile der Kompaktfassung<select class="form-select" id="headerStyle" aria-describedby="headerHint" ${longEdition(active())?'disabled':''}>
-       ${[['classic','Klassisch mit Linie'],['inline','Logo neben dem Titel'],['center','Logo über dem Titel']].map(([key,name])=>`<option value="${key}" ${style.header===key?'selected':''}>${name}</option>`).join('')}
+       ${[['standard','Standard ohne Linie'],['classic','Klassisch mit Linie'],['inline','Logo neben dem Titel'],['center','Logo über dem Titel']].map(([key,name])=>`<option value="${key}" ${style.header===key?'selected':''}>${name}</option>`).join('')}
     </select></label>
     <div class="form-text" id="headerHint">${longEdition(active())?'Die Langfassung hat ein eigenes Deckblatt.':'Bestimmt die Anordnung von Logo und Titel auf der ersten Seite.'}</div>
     <div class="row g-3 my-1">${colorFields(layoutColors,style)}</div>
@@ -446,7 +452,7 @@ function paperHeader(style,name,version){
   const logo=style.logo?`<img alt="Kundenlogo" src="${escapeText(style.logo)}">`:''
   const title='<h1>'+escapeText(name||'Neue Produktion')+'</h1>'
   const annotation=version?'Version '+escapeText(version):''
-  if(style.header==='classic')return `<div class="kicker"><strong>Technical Rider</strong> <span>${annotation}</span></div>${logo}${!logo||style.showName?title:''}`
+  if(['standard','classic'].includes(style.header))return `<div class="kicker"><strong>Technical Rider</strong> <span>${annotation}</span></div>${logo}${!logo||style.showName?title:''}`
   return `<div class="customer-heading ${style.header}">${logo}<strong>Technical Rider</strong></div>
     ${!logo||style.showName?title:''}<div class="version">${annotation}</div>`
 }

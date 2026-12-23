@@ -1,5 +1,6 @@
 'use strict'
-const bundledFonts=['Sans','Serif','Mono']
+const systemFonts={Helvetica:['Helvetica','Helvetica-Bold'],Arial:['Arial','Arial Bold']}
+const bundledFonts=[...Object.keys(systemFonts),'Sans','Serif','Mono']
 const loadedFonts=new Map()
 function fontBase64(bytes){
   let binary=''
@@ -30,14 +31,17 @@ function riderFont(id='Sans',bold=false){
     const loading=(async()=>{
       let content,name,range
       if(bundled){
-        const response=await fetch('jspdf/Liberation'+id+'-'+(bold?'Bold':'Regular')+'.ttf')
+        const family=systemFonts[id]?'Sans':id
+        const response=await fetch('jspdf/Liberation'+family+'-'+(bold?'Bold':'Regular')+'.ttf')
         if(!response.ok)throw Error('Schriftdatei fehlt.')
         content=fontBase64(new Uint8Array(await response.arrayBuffer()))
       }else{
         ;({content,name,range}=await fontRequest('load',{id}))
       }
       const bytes=Uint8Array.from(atob(content),c=>c.charCodeAt(0))
-      const face=await new FontFace(key,bytes).load()
+      const local=systemFonts[id]?.[bold?1:0]
+      const face=local?await new FontFace(key,`local("${local}")`).load().catch(()=>new FontFace(key,bytes).load())
+                      :await new FontFace(key,bytes).load()
       document.fonts.add(face)
       return {content,key,name,range}
     })()
@@ -97,6 +101,7 @@ function fontPanel(){
       ${fontControl('headingFont','Überschriften')}
       ${fontControl('bodyFont','Fließtext')}
     </div>
+    <p class="form-text mb-0">Die Vorschau nutzt lokal verfügbare Schriften. Für Arial verwendet das PDF die maßgleiche Liberation Sans. Sie dient auch als Ersatz, falls eine Schrift lokal fehlt.</p>
     <details class="mt-3"><summary>Eigene Schriften hochladen</summary>
       <p class="form-text">Wähle einen oder mehrere Schnitte derselben Familie aus. Statische oder variable TTF-Dateien mit Gewichtsachse (wght), je bis 2 MB. Nur Schriften mit Lizenz für Webnutzung, PDF-Einbettung und Weitergabe an berechtigte Rider-Nutzer hochladen.</p>
       <label class="w-100">Schriftdateien<input type="file" multiple id="fontFile" class="form-control" accept=".ttf,font/ttf"></label>
@@ -133,7 +138,7 @@ function bindFonts(style){
   async function populate({items}){
     for(const select of controls){
       const id=style[select.id]||'Sans'
-      const options=bundledFonts.map(key=>new Option('Liberation '+key,key))
+      const options=bundledFonts.map(key=>new Option(systemFonts[key]?key:'Liberation '+key,key))
       const families=new Map()
       for(const item of items){
         const match=item.name.match(/^(.+) · ((?:Variabel |\d{1,4}\b).*)$/)

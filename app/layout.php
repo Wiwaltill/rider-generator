@@ -99,11 +99,13 @@
 <script src="management.js?v=<?= filemtime(__DIR__.'/../public/management.js') ?>"></script>
 <script src="password-visibility.js?v=<?= filemtime(__DIR__.'/../public/password-visibility.js') ?>"></script>
 <script src="theme.js?v=<?= filemtime(__DIR__.'/../public/theme.js') ?>"></script>
+<?php if($page==='editor' || $page==='overview'): ?>
+<script src="rider-design.js?v=<?= filemtime(__DIR__.'/../public/rider-design.js') ?>"></script>
+<?php endif ?>
 <?php if($page==='editor'): ?>
 <div hidden id="library"><?= h(json_encode($library,JSON_THROW_ON_ERROR)) ?></div>
 <script src="jspdf/jspdf.umd.min.js"></script>
 <script src="fonts.js?v=<?= filemtime(__DIR__.'/../public/fonts.js') ?>"></script>
-<script src="rider-design.js?v=<?= filemtime(__DIR__.'/../public/rider-design.js') ?>"></script>
 <script src="frequencies.js?v=<?= filemtime(__DIR__.'/../public/frequencies.js') ?>"></script>
 <script src="stage.js?v=<?= filemtime(__DIR__.'/../public/stage.js') ?>"></script>
 <script src="pdf.js?v=<?= filemtime(__DIR__.'/../public/pdf.js') ?>"></script>

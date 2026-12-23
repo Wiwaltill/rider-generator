@@ -16,13 +16,18 @@ async function riderDocument(project){
   const [[name,event,venue,date,version,contact],stage]=project
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true})
   const style=riderDesign(project)
+  const plain=style.header==='standard'
+  // Use embedded glyphs for text outside the core PDF font's Latin repertoire.
+  const latin=!/[^\x00-\xff]/.test(JSON.stringify([project[0],stage,project[4]]))
+  const native=field=>latin && style[field]==='Helvetica'
+  const loadFont=field=>native(field)?null:pdfFont(style,field)
   const sharedHeading=style.headingFont===(style.titleFont||'Sans') &&
     (style.headingWeight??700)===(style.titleWeight??700)
   const [body,title,headings]=await Promise.all([
-    pdfFont(style,'bodyFont'),pdfFont(style,'titleFont'),sharedHeading?null:pdfFont(style,'headingFont')
+    loadFont('bodyFont'),loadFont('titleFont'),sharedHeading?null:loadFont('headingFont')
   ])
-  registerPdfFont(doc,body,false)
-  registerPdfFont(doc,title,true)
+  if(body)registerPdfFont(doc,body,false)
+  if(title)registerPdfFont(doc,title,true)
   if(headings)registerPdfFont(doc,headings,true,'Heading')
   const left=16,width=178,right=194,bottom=274
   const compact=!longEdition(project)
@@ -32,7 +37,7 @@ async function riderDocument(project){
   const titleStep=titleSize*0.45
   const {ink:navy,accent:blue,logo}=style
   const {titleColor,headingColor,bodyColor}=typeColors(project)
-  const muted=compact?navy:'#4a6078',line='#ccd8e5'
+  const muted=plain?'#444444':compact?navy:'#4a6078',line=plain?'#cccccc':'#ccd8e5'
   const wash=!compact && style.paper==='#f7fafc'?'#e8eff7':style.paper
   const picture=logo?doc.getImageProperties(logo):null
   function placeLogo(center,top,maxWidth,maxHeight){
@@ -46,6 +51,11 @@ async function riderDocument(project){
   const production=name.trim()||'Neue Produktion'
   doc.setProperties({title:production+' · Technical Rider',subject:event})
   function font(size,bold=false,color=navy,family='Rider'){
+    const field=family==='Heading'?'headingFont':bold?'titleFont':'bodyFont'
+    if(native(field)){
+      family='helvetica'
+      bold=usesBold(style,field)
+    }
     doc.setFont(family,bold?'bold':'normal').setFontSize(size).setTextColor(color)
   }
   function fit(text,max){
@@ -55,22 +65,22 @@ async function riderDocument(project){
   function startPage(next=false){
     if(next)doc.addPage()
     if(next){
-      doc.setFillColor(blue).rect(left,12,width,1,'F')
+      if(!plain)doc.setFillColor(blue).rect(left,12,width,1,'F')
       font(12,true)
       doc.text(fit(production,130),left,22)
       if(logo)placeLogo(right-19,15,38,10)
       else{
         font(8,true,blue)
-        doc.text('TECHNICAL RIDER',right,22,{align:'right'})
+        doc.text(plain?'Technical Rider':'TECHNICAL RIDER',right,22,{align:'right'})
       }
       y=31
       return
     }
-    if(style.header==='classic'){
-      doc.setFillColor(navy).rect(left,12,width,1.3,'F')
+    if(plain || style.header==='classic'){
+      if(!plain)doc.setFillColor(navy).rect(left,12,width,1.3,'F')
       font(titleSize,true,titleColor)
       y=16+titleSize*.32
-      write('TECHNICAL RIDER',titleSize,true,titleColor,titleStep)
+      write(plain?'Technical Rider':'TECHNICAL RIDER',titleSize,true,titleColor,titleStep)
       if(version)write('Version '+version,9,true,blue,5)
       if(logo){
         const w=Math.min(110,picture.width*style.size/picture.height)
@@ -115,13 +125,13 @@ async function riderDocument(project){
       y+=spacing
     }
   }
-  const headingFamily=headings?'Heading':'Rider'
+  const headingFamily=sharedHeading?'Rider':'Heading'
   function heading(label,minimum){
     font(headingSize,true,headingColor,headingFamily)
-    const title=compact?label:label.toUpperCase()
+    const title=compact||plain?label:label.toUpperCase()
     const lines=doc.splitTextToSize(title,width)
     room(4+(lines.length+1)*headingStep+leading+minimum)
-    if(compact)doc.setDrawColor(line).setLineWidth(.25).line(left,y,right,y)
+    if(compact && !plain)doc.setDrawColor(line).setLineWidth(.25).line(left,y,right,y)
     y+=headingStep
     write(title,headingSize,true,headingColor,headingStep,headingFamily)
     y+=Math.max(1,leading-headingStep+1)
@@ -130,7 +140,7 @@ async function riderDocument(project){
     const columnWidth=(width-9)/2
     const prepared=group.map(([,label,text])=>{
       font(headingSize,true,headingColor,headingFamily)
-      const titles=doc.splitTextToSize(compact?label:label.toUpperCase(),columnWidth)
+      const titles=doc.splitTextToSize(compact||plain?label:label.toUpperCase(),columnWidth)
       font(bodySize,false,bodyColor)
       const lines=doc.splitTextToSize(text,columnWidth)
       return {titles,lines,height:(titles.length+1)*headingStep+(lines.length+1)*leading+2}
@@ -165,7 +175,7 @@ async function riderDocument(project){
     const top=144-(logoHeight+(logo?18:0)+coverTitle.length*titleStep+6+Math.min(names.length,6)*10)/2
     y=top
     if(logo)y+=placeLogo(105,top,140,logoHeight)+18
-    doc.setDrawColor(blue).setLineWidth(1).line(90,y,120,y)
+    if(!plain)doc.setDrawColor(blue).setLineWidth(1).line(90,y,120,y)
     y+=5
     for(const row of coverTitle){
       y+=titleStep
@@ -214,7 +224,7 @@ async function riderDocument(project){
       doc.addImage(await stageImage(stage,style,project[6]),'PNG',left,y,width,height,undefined,'FAST')
       y+=height+5
       font(8,true,muted)
-      doc.text('P U B L I K U M'+stageCaption(project[6]),105,y,{align:'center'})
+      doc.text((plain?'Publikum':'P U B L I K U M')+stageCaption(project[6]),105,y,{align:'center'})
       y+=3
       for(const position of stageLegend(stage,project[6]))write('#'+position.number+'  '+position.label)
     }else{

@@ -35,7 +35,7 @@ function validRiderLayout(mixed $layout): bool {
         unset($layout[$key]);
     }
     if(count($layout)!==8
-        || !in_array($layout['header']??null,['classic','inline','center'],true)
+        || !in_array($layout['header']??null,['standard','classic','inline','center'],true)
         || !is_bool($layout['columns']??null) || !is_bool($layout['showName']??null)
         || !is_int($layout['size']??null) || $layout['size']<10 || $layout['size']>36) return false;
     foreach(['ink','accent','paper'] as $key){

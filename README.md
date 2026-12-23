@@ -9,6 +9,8 @@ Unter **Projekt → Rider-Fassung** wählst du den Aufbau für den aktuellen Rid
 
 Beim Wechsel bleiben Einleitung, zweite Kontaktperson, Layout und Bausteine gespeichert. Einleitung und zweite Kontaktperson erscheinen nur in der Langfassung. Bestehende Rider ohne Auswahl öffnen sich in der Kompaktfassung.
 
+Neue Rider starten mit **Standard** in Helvetica, einspaltig und ohne Zierlinien im Kopfbereich. Bestehende Rider lassen sich unter **PDF-Layout** umstellen. Für Arial im PDF und für Zeichen außerhalb des lateinischen Grundumfangs von Helvetica nutzt der Export Liberation Sans.
+
 Unter **PDF-Layout → Schriften** wählst du Schriftart und Stärke für Titel, Überschriften und Fließtext getrennt. Für die mitgelieferten Schriften gibt es Regular (400) und Bold (700). Liberation Sans, Serif und Mono sind lokal enthalten. Die Auswahl wird im Rider und in der Layoutvorlage gespeichert. Logos und Beschriftungen in der Bühnenplangrafik bleiben unverändert.
 
 Unter **PDF-Layout → Schriftgrößen** kannst du Titel (12–44 pt), Überschriften (9–24 pt) und Fließtext (8–16 pt) in Schritten von 0,5 pt einstellen. Die Werte werden im Rider und in Layoutvorlagen gespeichert. **Schriftgrößen zurücksetzen** stellt die Standardwerte der aktuellen Fassung wieder her. Größere Texte können zusätzliche Seiten benötigen. Die Schriftgrößen in der Bühnenplangrafik und in den laufenden Kopf- und Fußzeilen bleiben gleich.

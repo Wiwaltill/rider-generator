@@ -270,6 +270,7 @@ function preview(){
   for(const [key,pt] of Object.entries(typeSizes(active()))){
     paper.style.setProperty('--'+key,(pt*25.4/72/1.78)+'cqw')
   }
+  paper.classList.toggle('standard',style.header==='standard')
   paper.classList.toggle('classic-title',!long && style.header==='classic')
   for(const [key,value] of Object.entries(typeColors(active())))paper.style.setProperty('--'+key,value)
   paper.style.setProperty('--productionColor',style.titleColor??(long?style.accent:style.ink))

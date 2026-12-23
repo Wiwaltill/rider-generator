@@ -44,3 +44,9 @@ article.rider-paper{container-type:inline-size;color:var(--ink)}
 .rider-paper.classic-title h1{font-size:var(--titleSize)}
 
 .rider-paper h1{color:var(--productionColor)}
+
+.rider-paper.standard :is(h1,h3,.kicker){text-transform:none;letter-spacing:normal}
+.rider-paper.standard .kicker{border:0;padding-top:0}
+.rider-paper.standard .rider-cover strong::before{display:none}
+.rider-paper.standard.compact h1{font-size:3.17cqw}
+.rider-paper.standard.compact section+section{border:0}
