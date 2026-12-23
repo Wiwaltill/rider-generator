@@ -119,38 +119,66 @@ function bindPreviewControls(){
   const dialog=document.createElement('dialog')
   dialog.id='previewDialog'
   dialog.setAttribute('aria-label','PDF-Vorschau')
-  let zoom=100
+  let zoom=100,fitHeight=false
+  const mobile=()=>!dialog.open && matchMedia('(max-width: 991.98px)').matches
+  function heightZoom(){
+    const available=mobile()?innerHeight-parseFloat(getComputedStyle(toolbar).top):
+      dialog.open?panel.clientHeight:Math.min(parseFloat(getComputedStyle(panel).maxHeight),innerHeight-panel.getBoundingClientRect().top)
+    const inset=viewport.getBoundingClientRect().top-panel.getBoundingClientRect().top+panel.scrollTop
+    const height=Math.max(1,available-inset-12)
+    return height*210/297/viewport.clientWidth*100
+  }
   function stride(){
     const first=pagesPanel.firstElementChild
     return first?first.getBoundingClientRect().height+parseFloat(getComputedStyle(pagesPanel).rowGap):1
   }
   // Anchor the current page and horizontal reading position when the page width changes.
   function resize(change){
-    const mobile=()=>!dialog.open && matchMedia('(max-width: 991.98px)').matches
     const top=mobile()?Math.max(0,toolbar.getBoundingClientRect().bottom-pagesPanel.getBoundingClientRect().top):panel.scrollTop
     const position=top/stride()
-    const left=viewport.scrollLeft/viewport.scrollWidth
+    const left=viewport.scrollLeft/Math.max(1,viewport.scrollWidth)
     change()
-    const offset=position*stride()
+    applyZoom()
+    const offset=(fitHeight?Math.round(position):position)*stride()
     viewport.scrollLeft=left*viewport.scrollWidth
     if(mobile()){
       const y=panel.getBoundingClientRect().top+window.scrollY
       window.scrollTo({top:y+offset-parseFloat(getComputedStyle(toolbar).top),behavior:'instant'})
     }else panel.scrollTop=offset
   }
+  function applyZoom(){
+    const height=heightZoom()
+    if(fitHeight)zoom=height
+    pagesPanel.style.width=fitHeight?viewport.clientWidth*zoom/100+'px':zoom+'%'
+    viewport.classList.toggle('zoomed',zoom>100)
+    $('#zoomFit').textContent=Math.round(zoom)+' %'
+    $('#zoomHeight').setAttribute('aria-pressed',String(fitHeight))
+    $('#zoomHeight').classList.toggle('active',fitHeight)
+    $('#zoomOut').disabled=zoom<=Math.min(50,height)
+    $('#zoomIn').disabled=zoom>=250
+  }
   function setZoom(value){
     resize(()=>{
-      zoom=value
-      pagesPanel.style.width=zoom+'%'
-      viewport.classList.toggle('zoomed',zoom>100)
-      $('#zoomFit').textContent=zoom+' %'
-      $('#zoomOut').disabled=zoom<=50
-      $('#zoomIn').disabled=zoom>=250
+      fitHeight=value==='height'
+      if(!fitHeight)zoom=value
     })
   }
-  $('#zoomOut').onclick=()=>setZoom(zoom-25)
-  $('#zoomIn').onclick=()=>setZoom(zoom+25)
+  $('#zoomOut').onclick=()=>{
+    const next=(Math.ceil(zoom/25)-1)*25
+    setZoom(next<50 && heightZoom()<50?'height':Math.max(50,next))
+  }
+  $('#zoomIn').onclick=()=>setZoom(Math.max(50,(Math.floor(zoom/25)+1)*25))
   $('#zoomFit').onclick=()=>setZoom(100)
+  $('#zoomHeight').onclick=()=>setZoom('height')
+  function adjustLayout(){
+    if(!fitHeight || mobile())return applyZoom()
+    const page=Math.round(panel.scrollTop/stride())
+    applyZoom()
+    panel.scrollTop=page*stride()
+  }
+  const layoutObserver=new ResizeObserver(adjustLayout)
+  layoutObserver.observe(toolbar)
+  window.addEventListener('resize',adjustLayout)
   viewport.onpointerdown=event=>{
     if(event.pointerType!=='mouse' || event.button!==0 || zoom<=100)return
     const x=event.clientX,left=viewport.scrollLeft

@@ -27,6 +27,7 @@
                     <div class="btn-group btn-group-sm preview-zoom" role="group" aria-label="PDF-Zoom">
                         <button type="button" class="btn btn-outline-secondary" id="zoomOut" aria-label="Verkleinern" title="Verkleinern"><i class="bi bi-dash"></i></button>
                         <button type="button" class="btn btn-outline-secondary" id="zoomFit" aria-label="An Seitenbreite anpassen" title="An Seitenbreite anpassen">100 %</button>
+                        <button type="button" class="btn btn-outline-secondary" id="zoomHeight" title="An Seitenhöhe anpassen" aria-label="An Seitenhöhe anpassen" aria-pressed="false"><i class="bi bi-arrows-vertical"></i></button>
                         <button type="button" class="btn btn-outline-secondary" id="zoomIn" aria-label="Vergrößern" title="Vergrößern"><i class="bi bi-plus"></i></button>
                     </div>
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="previewFullscreen" title="Vorschau vergrößern" aria-label="Vorschau vergrößern">
