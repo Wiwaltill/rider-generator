@@ -1,6 +1,13 @@
 'use strict'
 const systemFonts={Helvetica:['Helvetica','Helvetica-Bold'],Arial:['Arial','Arial Bold']}
-const bundledFonts=[...Object.keys(systemFonts),'Sans','Serif','Mono']
+const variableFamilies={Roboto:'Roboto',NotoSerif:'Noto Serif',NotoSansMono:'Noto Sans Mono'}
+const alternatives={Helvetica:'Roboto',Arial:'Roboto',Sans:'Roboto',Serif:'NotoSerif',Mono:'NotoSansMono'}
+const bundledFonts=[...Object.keys(alternatives),...Object.keys(variableFamilies)]
+function effectiveFamily(style,field){
+  const id=style[field]||'Sans'
+  const weight=style[weightKey(field)]
+  return alternatives[id] && weight!=null && weight!==400 && weight!==700?alternatives[id]:id
+}
 const loadedFonts=new Map()
 function fontBase64(bytes){
   let binary=''
@@ -26,13 +33,14 @@ function registerPdfFont(doc,content,bold,family='Rider'){
 }
 function riderFont(id='Sans',bold=false){
   const bundled=bundledFonts.includes(id)
-  const key='Rider'+id+(bundled && bold?'Bold':'Regular')
+  const key='Rider'+id+(alternatives[id] && bold?'Bold':'Regular')
   if(!loadedFonts.has(key)){
     const loading=(async()=>{
       let content,name,range
       if(bundled){
         const family=systemFonts[id]?'Sans':id
-        const response=await fetch('jspdf/Liberation'+family+'-'+(bold?'Bold':'Regular')+'.ttf')
+        if(variableFamilies[id])range=[100,900]
+        const response=await fetch(range?'fonts/'+id+'.ttf':'jspdf/Liberation'+family+'-'+(bold?'Bold':'Regular')+'.ttf')
         if(!response.ok)throw Error('Schriftdatei fehlt.')
         content=fontBase64(new Uint8Array(await response.arrayBuffer()))
       }else{
@@ -57,9 +65,23 @@ function usesBold(style,field){
 function fontWeight(style,field,[min,max]){
   return Math.max(min,Math.min(max,style[weightKey(field)]??(field==='bodyFont'?400:700)))
 }
+// Retain only the current cut per text role while editing the same document.
+const currentCuts=new Map()
 async function pdfFont(style,field){
-  const font=await riderFont(style[field],usesBold(style,field))
-  if(!font.range)return font.content
+  const font=await riderFont(effectiveFamily(style,field),usesBold(style,field))
+  if(!font.range){
+    currentCuts.delete(field)
+    return font.content
+  }
+  const weight=fontWeight(style,field,font.range)
+  const cached=currentCuts.get(field)
+  if(cached?.font===font && cached.weight===weight)return cached.content
+  const content=instantiateCut(font,weight)
+  currentCuts.set(field,{font,weight,content})
+  content.catch(()=>{if(currentCuts.get(field)?.content===content)currentCuts.delete(field)})
+  return content
+}
+async function instantiateCut(font,weight){
   const bytes=Uint8Array.from(atob(font.content),c=>c.charCodeAt(0))
   const worker=new Worker('harfbuzz/instance.js')
   let timer
@@ -68,16 +90,16 @@ async function pdfFont(style,field){
       timer=setTimeout(()=>reject(Error('Zeitüberschreitung beim Erstellen der Schrift.')),30000)
       worker.onmessage=({data})=>data?resolve(data):reject(Error('Schriftschnitt konnte nicht erstellt werden.'))
       worker.onerror=()=>reject(Error('Schriftmodul konnte nicht geladen werden.'))
-      worker.postMessage({bytes,weight:fontWeight(style,field,font.range)},[bytes.buffer])
+      worker.postMessage({bytes,weight},[bytes.buffer])
     })
     return fontBase64(result)
   }finally{clearTimeout(timer);worker.terminate()}
 }
 function previewFonts(paper,style){
   for(const field of ['bodyFont','titleFont','headingFont']){
-    const id=style[field]
-    riderFont(id,usesBold(style,field)).then(({key,range})=>{
-      if(style[field]!==id || active()[5]!==style)return
+    const id=effectiveFamily(style,field),bold=usesBold(style,field)
+    riderFont(id,bold).then(({key,range})=>{
+      if(effectiveFamily(style,field)!==id || bold!==usesBold(style,field) || active()[5]!==style)return
       paper.style.setProperty('--'+field,key)
       paper.style.setProperty('--'+weightKey(field),range?String(fontWeight(style,field,range)):'400')
     }).catch(()=>PortalToast('Schrift konnte nicht geladen werden. Bitte PDF-Layout prüfen.','danger'))
@@ -89,7 +111,8 @@ function fontControl(field,label){
     <label class="w-100">${label}<select class="form-select mt-1" id="${field}" disabled></select></label>
     <div hidden class="mt-2">
       <label for="${key}">Schriftstärke</label> <output for="${key}"></output>
-      <input id="${key}" aria-label="Schriftstärke ${label}" type="range" class="form-range" step="1">
+      <input id="${key}" aria-label="Schriftstärke ${label}" type="range" class="form-range" step="1" aria-describedby="${key}Note">
+      <div class="form-text mt-0" id="${key}Note"></div>
     </div>
   </div>`
 }
@@ -101,7 +124,7 @@ function fontPanel(){
       ${fontControl('headingFont','Überschriften')}
       ${fontControl('bodyFont','Fließtext')}
     </div>
-    <p class="form-text mb-0">Die Vorschau nutzt lokal verfügbare Schriften. Für Arial verwendet das PDF die maßgleiche Liberation Sans. Sie dient auch als Ersatz, falls eine Schrift lokal fehlt.</p>
+    <p class="form-text mb-0">Roboto, Noto Serif und Noto Sans Mono unterstützen alle Stärken von 100 bis 900. Helvetica und Liberation bieten 400 und 700. Für Arial nutzt das PDF bei diesen Stärken Liberation Sans.</p>
     <details class="mt-3"><summary>Eigene Schriften hochladen</summary>
       <p class="form-text">Wähle einen oder mehrere Schnitte derselben Familie aus. Statische oder variable TTF-Dateien mit Gewichtsachse (wght), je bis 2 MB. Nur Schriften mit Lizenz für Webnutzung, PDF-Einbettung und Weitergabe an berechtigte Rider-Nutzer hochladen.</p>
       <label class="w-100">Schriftdateien<input type="file" multiple id="fontFile" class="form-control" accept=".ttf,font/ttf"></label>
@@ -121,15 +144,21 @@ function bindFonts(style){
     const container=input.parentElement,output=container.querySelector('output')
     container.hidden=true
     const bundled=bundledFonts.includes(id)
-    const range=bundled?[400,700]:(await riderFont(id)).range
-    input.step=bundled?300:1
+    const range=bundled?[100,900]:(await riderFont(id)).range
     if(!range || select.value!==id || !panel.isConnected)return
+    input.step=alternatives[id]?100:1
     input.min=range[0]
     input.max=range[1]
-    output.value=input.value=fontWeight(style,field,range)
+    input.value=fontWeight(style,field,range)
+    function describe(){
+      output.value=input.value
+      const family=effectiveFamily(style,field)
+      container.querySelector('.form-text').textContent=family===id?'':'Für diese Stärke wird '+variableFamilies[family]+' verwendet.'
+    }
+    describe()
     input.oninput=()=>{
       style[key]=Number(input.value)
-      output.value=input.value
+      describe()
       previewFonts($('article'),style)
       save()
     }
@@ -138,7 +167,7 @@ function bindFonts(style){
   async function populate({items}){
     for(const select of controls){
       const id=style[select.id]||'Sans'
-      const options=bundledFonts.map(key=>new Option(systemFonts[key]?key:'Liberation '+key,key))
+      const options=bundledFonts.map(key=>new Option(variableFamilies[key]||(systemFonts[key]?key:'Liberation '+key),key))
       const families=new Map()
       for(const item of items){
         const match=item.name.match(/^(.+) · ((?:Variabel |\d{1,4}\b).*)$/)

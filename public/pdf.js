@@ -19,7 +19,7 @@ async function riderDocument(project){
   const plain=style.header==='standard'
   // Use embedded glyphs for text outside the core PDF font's Latin repertoire.
   const latin=!/[^\x00-\xff]/.test(JSON.stringify([project[0],stage,project[4]]))
-  const native=field=>latin && style[field]==='Helvetica'
+  const native=field=>latin && effectiveFamily(style,field)==='Helvetica'
   const loadFont=field=>native(field)?null:pdfFont(style,field)
   const sharedHeading=style.headingFont===(style.titleFont||'Sans') &&
     (style.headingWeight??700)===(style.titleWeight??700)

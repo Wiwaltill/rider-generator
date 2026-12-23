@@ -721,6 +721,36 @@ const assert=require('node:assert/strict')
  if(process.env.PREVIEW)await require('node:fs/promises').writeFile(process.env.PREVIEW+'-standard.pdf',standardBytes)
  await p.selectOption('#bodyFont','Arial')
  await saved()
+ for(const field of ['title','heading','body']){
+   assert.equal(await p.getAttribute('#'+field+'Weight','max'),'900')
+   assert.equal(await p.getAttribute('#'+field+'Weight','min'),'100')
+ }
+ await p.locator('#titleWeight').fill('900')
+ assert.match(await p.textContent('#titleWeightNote'),/Roboto/)
+ await p.selectOption('#headingFont','NotoSerif')
+ await p.locator('#headingWeight').fill('825')
+ await p.selectOption('#bodyFont','NotoSansMono')
+ await p.locator('#bodyWeight').fill('300')
+ await saved()
+ await p.reload()
+ await p.waitForSelector('#bodyFont:enabled')
+ assert.equal(await p.inputValue('#titleWeight'),'900')
+ assert.equal(await p.inputValue('#headingWeight'),'825')
+ assert.equal(await p.inputValue('#bodyWeight'),'300')
+ await p.waitForSelector('#pdfPages canvas',{timeout:15000})
+ await capture('weights')
+ // Check the actual OS/2 weight classes produced for PDF embedding.
+ const cuts=await p.evaluate(async()=>{
+   const result=[]
+   for(const field of ['titleFont','headingFont','bodyFont']){
+     const raw=atob(await pdfFont(active()[5],field))
+     const data=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer)
+     const pos=raw.indexOf('OS/2',12)
+     result.push(data.getUint16(data.getUint32(pos+8)+4))
+   }
+   return result
+ })
+ assert.deepEqual(cuts,[900,825,300])
  await p.click('[data-style=standard]')
  await saved()
  await p.click('[data-tab="1"]')

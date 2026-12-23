@@ -43,7 +43,7 @@ function validTrueType(string $bytes,?string &$cut,?array &$range=null): bool {
             $max=(int)floor($values['max']/65536);
             if($min<1 || $max>1000 || $min>=$max || $values['default']<$values['min'] || $values['default']>$values['max']) return false;
             $range=[$min,$max];
-            $cut="Variabel $min–$max".($italic?' Italic':'');
+            $cut="Variabel {$min}–{$max}".($italic?' Italic':'');
         }
         if(!$range) return false;
     }
@@ -52,7 +52,7 @@ function validTrueType(string $bytes,?string &$cut,?array &$range=null): bool {
 }
 
 function availableFont(PDO $db,array $user,string $id): bool {
-    if(in_array($id,['Helvetica','Arial','Sans','Serif','Mono'],true)) return true;
+    if(in_array($id,['Helvetica','Arial','Sans','Serif','Mono','Roboto','NotoSerif','NotoSansMono'],true)) return true;
     if(!preg_match('/^[a-f0-9]{32}$/D',$id)) return false;
     fontTable($db);
     $owner=sql($db,'SELECT owner FROM rider_fonts WHERE id=?',[$id])->fetchColumn();
