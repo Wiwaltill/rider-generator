@@ -108,6 +108,7 @@
 <script src="fonts.js?v=<?= filemtime(__DIR__.'/../public/fonts.js') ?>"></script>
 <script src="frequencies.js?v=<?= filemtime(__DIR__.'/../public/frequencies.js') ?>"></script>
 <script src="stage.js?v=<?= filemtime(__DIR__.'/../public/stage.js') ?>"></script>
+<script src="preview.js?v=<?= filemtime(__DIR__.'/../public/preview.js') ?>"></script>
 <script src="pdf.js?v=<?= filemtime(__DIR__.'/../public/pdf.js') ?>"></script>
 <?php endif ?>
 <?php if($page==='team' && $enabled): ?><script src="team.js?v=<?= filemtime(__DIR__.'/../public/team.js') ?>"></script><?php elseif($systemPage): ?><script src="system.js?v=<?= filemtime(__DIR__ . '/../public/system.js') ?>"></script><?php elseif($updatesPage): ?><script src="updater-ui.js"></script><?php elseif($page==='editor' || $page==='overview'): ?><script src="app.js?v=<?= filemtime(__DIR__ . '/../public/app.js') ?>"></script><script src="<?= $page ?>.js?v=<?= filemtime(__DIR__ . '/../public/'.$page.'.js') ?>"></script><?php endif ?>

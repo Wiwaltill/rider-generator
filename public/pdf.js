@@ -258,9 +258,13 @@ async function downloadRider(project){
   button.disabled=true
   error.hidden=true
   try{
-    const doc=await riderDocument(project)
+    const bytes=await riderBytes(project)
     const name=[project[0][0],'Technical Rider',project[0][4]].filter(Boolean).join(' - ')
-    doc.save(name.replace(/[^\p{L}\p{N} ._-]/gu,'_').slice(0,140)+'.pdf')
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}))
+    link.download=name.replace(/[^\p{L}\p{N} ._-]/gu,'_').slice(0,140)+'.pdf'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
   }catch(reason){
     console.error('PDF-Export',reason)
     error.hidden=false

@@ -23,10 +23,10 @@
             <div class="card card-body">
                 <div class="d-flex justify-content-between align-items-center mb-3 d-print-none">
                     <h2 class="h5 mb-0"><i class="bi bi-eye"></i> Live-Vorschau</h2>
-                    <span class="small text-body-secondary">DIN A4</span>
+                    <span class="small text-body-secondary" id="previewStatus" role="status">DIN A4</span>
                 </div>
-                <article class="border rounded"></article>
-                <small class="mt-2 text-body-secondary d-print-none">Die Seitenumbrüche richten sich im PDF nach dem verfügbaren Platz.</small>
+                <div id="pdfPages" aria-hidden="true"></div>
+                <div id="previewText" class="screen-reader-text"><article class="border rounded"></article></div>
                 <a class="btn btn-outline-secondary mt-3 d-lg-none d-print-none" href="#tabs">Zurück zum Editor</a>
             </div>
         </div>

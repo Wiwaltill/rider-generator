@@ -15,6 +15,7 @@ let dirty=false, sending=false, timer
 const active = () => projects[current]
 const title = i => projects[i][0][0].trim() || 'Rider '+(i+1)
 function save(){
+  if($('#pdfPages'))schedulePreview()
   dirty=true
   if($('#copy')) $('#copy').disabled=true
   $('#status').textContent='Speichert …'

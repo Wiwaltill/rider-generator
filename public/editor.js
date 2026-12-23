@@ -304,6 +304,7 @@ function preview(){
     }).join('')}`
   // Replacing the paper can temporarily collapse its scrollable height.
   viewport.scrollTop=scrollTop
+  schedulePreview()
 }
 function render(pasted){
   stageKeys?.abort()

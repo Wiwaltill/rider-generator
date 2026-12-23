@@ -50,3 +50,8 @@ article.rider-paper{container-type:inline-size;color:var(--ink)}
 .rider-paper.standard .rider-cover strong::before{display:none}
 .rider-paper.standard.compact h1{font-size:3.17cqw}
 .rider-paper.standard.compact section+section{border:0}
+
+#previewText.screen-reader-text{position:absolute;left:0;top:0;height:1px;width:100%;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+#pdfPages:not([hidden]){display:grid;gap:1rem}
+.pdf-sheet{aspect-ratio:210/297;background:white;box-shadow:0 2px 8px #0002;outline:1px solid var(--bs-border-color);min-width:0}
+.pdf-sheet canvas{display:block;width:100%;height:100%}
