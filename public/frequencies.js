@@ -1,4 +1,16 @@
 'use strict'
+const frequencyFactors={hz:1e-6,khz:1e-3,mhz:1,ghz:1e3}
+function sortedFrequencies(lines){
+  // Read the last explicit frequency, ignoring numbers in the channel name.
+  // Stable sorting keeps equal frequencies and unparseable edits in their order.
+  return lines.map(line=>{
+    const values=line.matchAll(/\b(\d+(?:[.,]\d+)?)\s*([kmg]?hz)\b/gi)
+    let mhz=Infinity
+    for(const [,value,unit] of values)mhz=Number(value.replace(',','.'))*frequencyFactors[unit.toLowerCase()]
+    return {line,mhz}
+  }).sort((a,b)=>a.mhz-b.mhz).map(entry=>entry.line)
+}
+
 // Read only named frequency columns. A report can contain several RF zones,
 // each with its own headers and separate primary and backup tables.
 function frequencyReport(text){
@@ -47,7 +59,7 @@ function frequencyReport(text){
       const value=match[1].replace('.',',')+' '+units[(match[2]||unit).toLowerCase()]
       lines.push((backup?'Reserve · ':'')+(label?label+' · ':'')+value)
     }
-    if(lines.length)return {lines,skipped}
+    if(lines.length)return {lines:sortedFrequencies(lines),skipped}
   }
   throw Error('Keine Frequenzspalte mit Werten gefunden. Bitte den Inventarbericht als CSV exportieren.')
 }
@@ -64,7 +76,7 @@ function frequencyShow(text){
     const value=node.textContent.trim()
     if(!/^\d{1,10}(?:[.,]\d+)?$/.test(value))return null
     const unit=(node.getAttribute('units')||node.getAttribute('unit')||'kHz').toLowerCase()
-    const factor=new Map([['hz',.000001],['khz',.001],['mhz',1],['ghz',1000]]).get(unit)
+    const factor=frequencyFactors[unit]
     const frequency=Number(value.replace(',','.'))*factor
     if(!Number.isFinite(frequency) || frequency<.000001)return null
     return frequency.toLocaleString('de-DE',{minimumFractionDigits:3,maximumFractionDigits:6,useGrouping:false})+' MHz'
@@ -87,7 +99,7 @@ function frequencyShow(text){
     extra.push('Koordination · '+value)
   }
   if(!lines.length && !extra.length)throw Error('Keine unterstützten Funkfrequenzen in der Show gefunden.')
-  return {lines,skipped,extra,duplicates}
+  return {lines:sortedFrequencies(lines),skipped,extra:sortedFrequencies(extra),duplicates}
 }
 
 function frequencyImport(){
@@ -195,7 +207,7 @@ function bindFrequencyImport(panel){
     }catch(error){status.textContent=error.message}
   }
   apply.onclick=()=>{
-    const chosen=selectedLines()
+    const chosen=sortedFrequencies(selectedLines())
     if(!chosen.length)return
     const input=panel.closest('[data-section]').querySelector('[data-part] textarea')
     if(!input){status.textContent='Bitte zuerst einen Textbaustein hinzufügen.';return}

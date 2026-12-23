@@ -220,38 +220,39 @@ const assert=require('node:assert/strict')
    <channel><frequency>0</frequency></channel><channel><frequency>512125</frequency></channel>
  </device></inventory><coordination_info><frequency>123456</frequency></coordination_info>
  <coordinated_data_root><mic_channels><freq_entry><value>512125</value></freq_entry>
- <freq_entry><value>622000</value></freq_entry></mic_channels></coordinated_data_root></show>`)
+ <freq_entry><value>498000</value></freq_entry></mic_channels></coordinated_data_root></show>`)
  await radioPanel.getByText(/dieselbe Frequenz/).waitFor()
  const showLines='Gesang & Gäste · 512,125 MHz\nKanal 2 · 512,125 MHz'
  const channels=radioPanel.locator('[data-radio-channel]')
  const entries=radioPanel.locator('[type=text]')
  const allRadio=radioPanel.locator('[data-select-all]').first()
  const appendRadio=radioPanel.locator('[data-append-report]')
- assert.deepEqual(await entries.evaluateAll(nodes=>nodes.map(node=>node.value)),[...showLines.split('\n'),'Koordination · 622,000 MHz'])
+ assert.deepEqual(await entries.evaluateAll(nodes=>nodes.map(node=>node.value)),[...showLines.split('\n'),'Koordination · 498,000 MHz'])
  assert.deepEqual(await channels.evaluateAll(nodes=>nodes.map(node=>node.checked)),[true,true,false])
  await channels.first().uncheck()
  assert(await allRadio.evaluate(el=>el.indeterminate))
  await channels.last().check()
  assert.equal(await radioField.inputValue(),'Funk nach Absprache')
  await appendRadio.click()
- const selectedShow='Funk nach Absprache\nKanal 2 · 512,125 MHz\nKoordination · 622,000 MHz'
+ const selectedShow='Funk nach Absprache\nKoordination · 498,000 MHz\nKanal 2 · 512,125 MHz'
  assert.equal(await radioField.inputValue(),selectedShow)
  const csv=content=>radioPanel.locator('[type=file]').setInputFiles({name:'inventory.csv',mimeType:'text/csv',buffer:Buffer.from(content)})
  await csv('Name,Adresse\nTest,127.0.0.1')
  await radioPanel.getByText(/Keine Frequenzspalte/).waitFor()
- await csv('Inventory report\r\nPrimary frequencies (1)\r\nModel,Channel Name,Frequency,Device ID\r\nTest,"Gesang, links",512.125 MHz,internal\r\nBackup frequencies (1)\r\nFrequency (MHz),Channel name\r\n"621,500",IEM')
- const radioLines='Gesang, links · 512,125 MHz\nReserve · IEM · 621,500 MHz'
+ await csv('Inventory report\r\nPrimary frequencies (1)\r\nModel,Channel Name,Frequency,Device ID\r\nTest,"Gesang, links",712.125 MHz,internal\r\nBackup frequencies (1)\r\nFrequency (MHz),Channel name\r\n"621,500",IEM')
+ const radioLines='Reserve · IEM · 621,500 MHz\nGesang, links · 712,125 MHz'
  await channels.first().waitFor()
  assert.deepEqual(await entries.evaluateAll(nodes=>nodes.map(node=>node.value)),radioLines.split('\n'))
  await allRadio.uncheck()
  assert(await appendRadio.isDisabled())
  await allRadio.check()
- await entries.first().fill('Gesang · 512,125 MHz')
- await channels.last().uncheck()
+ await entries.last().fill('Gesang · 512,125 MHz')
  assert.equal(await radioField.inputValue(),selectedShow)
  await appendRadio.click()
- const radioText=selectedShow+'\nGesang · 512,125 MHz'
+ const radioText=selectedShow+'\nGesang · 512,125 MHz\nReserve · IEM · 621,500 MHz'
  assert.equal(await radioField.inputValue(),radioText)
+ assert.deepEqual(await p.evaluate(()=>sortedFrequencies(['Kanal 1 · 1 GHz','Kanal 3 · 712500 kHz','Kanal 2 · 712,5 MHz','500000000 Hz'])),
+   ['500000000 Hz','Kanal 3 · 712500 kHz','Kanal 2 · 712,5 MHz','Kanal 1 · 1 GHz'])
  assert.deepEqual(await p.evaluate(()=>frequencyReport('Kanalname;Frequenz (kHz)\nTest;500000').lines),['Test · 500000 kHz'])
  await saved()
  await p.reload()
