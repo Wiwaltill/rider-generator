@@ -29,7 +29,7 @@ function validRiderLayout(mixed $layout): bool {
         if(!is_int($layout[$key]) || $layout[$key]<1 || $layout[$key]>1000) return false;
         unset($layout[$key]);
     }
-    foreach(['bodyFont','titleFont','headingFont'] as $key){
+    foreach(['bodyFont','titleFont','headingFont','italicFont'] as $key){
         if(!array_key_exists($key,$layout)) continue;
         if(!is_string($layout[$key]) || !availableFont($db,$user,$layout[$key])) return false;
         unset($layout[$key]);

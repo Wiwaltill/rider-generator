@@ -1,13 +1,9 @@
 'use strict'
 const systemFonts={Helvetica:['Helvetica','Helvetica-Bold'],Arial:['Arial','Arial Bold']}
 const variableFamilies={Roboto:'Roboto',NotoSerif:'Noto Serif',NotoSansMono:'Noto Sans Mono'}
-const alternatives={Helvetica:'Roboto',Arial:'Roboto',Sans:'Roboto',Serif:'NotoSerif',Mono:'NotoSansMono'}
-const bundledFonts=[...Object.keys(alternatives),...Object.keys(variableFamilies)]
-function effectiveFamily(style,field){
-  const id=style[field]||'Sans'
-  const weight=style[weightKey(field)]
-  return alternatives[id] && weight!=null && weight!==400 && weight!==700?alternatives[id]:id
-}
+const staticFamilies=['Helvetica','Arial','Sans','Serif','Mono']
+const bundledFonts=[...staticFamilies,...Object.keys(variableFamilies)]
+function effectiveFamily(style,field){return style[field]||'Sans'}
 const loadedFonts=new Map()
 const fontChanges=typeof BroadcastChannel==='function'?new BroadcastChannel('rider-fonts-'+document.body.dataset.account):null
 function fontBase64(bytes){
@@ -32,27 +28,28 @@ function registerPdfFont(doc,content,bold,family='Rider'){
   const metadata=doc.getFont(family,weight).metadata
   if(!metadata?.Unicode || !metadata.characterToGlyph(65))throw Error('Diese Schrift ist für den PDF-Export ungeeignet.')
 }
-function riderFont(id='Sans',bold=false){
+function riderFont(id='Sans',bold=false,italic=false){
   const bundled=bundledFonts.includes(id)
-  const key='Rider'+id+(alternatives[id] && bold?'Bold':'Regular')
+  const key='Rider'+id+(staticFamilies.includes(id) && bold?'Bold':'Regular')+(italic?'Italic':'')
   if(!loadedFonts.has(key)){
     const loading=(async()=>{
-      let content,name,range
+      let content,name,range,cut
       if(bundled){
         const family=systemFonts[id]?'Sans':id
         if(variableFamilies[id])range=[100,900]
-        const response=await fetch(range?'fonts/'+id+'.ttf':'jspdf/Liberation'+family+'-'+(bold?'Bold':'Regular')+'.ttf')
+        const suffix=italic?(bold?'BoldItalic':'Italic'):(bold?'Bold':'Regular')
+        const response=await fetch(range?'fonts/'+id+(italic?'-Italic':'')+'.ttf':'jspdf/Liberation'+family+'-'+suffix+'.ttf')
         if(!response.ok)throw Error('Schriftdatei fehlt.')
         content=fontBase64(new Uint8Array(await response.arrayBuffer()))
       }else{
-        ;({content,name,range}=await fontRequest('load',{id}))
+        ;({content,name,range,cut}=await fontRequest('load',{id}))
       }
       const bytes=Uint8Array.from(atob(content),c=>c.charCodeAt(0))
-      const local=systemFonts[id]?.[bold?1:0]
+      const local=!italic && systemFonts[id]?.[bold?1:0]
       const face=local?await new FontFace(key,`local("${local}")`).load().catch(()=>new FontFace(key,bytes).load())
                       :await new FontFace(key,bytes).load()
       document.fonts.add(face)
-      return {content,key,name,range}
+      return {content,key,name,range,cut}
     })()
     loadedFonts.set(key,loading)
     loading.catch(()=>loadedFonts.delete(key))
@@ -68,8 +65,8 @@ function fontWeight(style,field,[min,max]){
 }
 // Retain only the current cut per text role while editing the same document.
 const currentCuts=new Map()
-async function pdfFont(style,field){
-  const font=await riderFont(effectiveFamily(style,field),usesBold(style,field))
+async function pdfFont(style,field,italic=false){
+  const font=await riderFont(effectiveFamily(style,field),usesBold(style,field),italic)
   if(!font.range){
     currentCuts.delete(field)
     return font.content
@@ -114,6 +111,7 @@ function fontControl(field,label){
       <label for="${key}">Schriftstärke</label> <output for="${key}"></output>
       <input id="${key}" aria-label="Schriftstärke ${label}" type="range" class="form-range" step="1" aria-describedby="${key}Note">
       <div class="form-text mt-0" id="${key}Note"></div>
+      <label hidden><input type="checkbox" class="form-check-input" id="${field}Italic"> Kursiv</label>
     </div>
   </div>`
 }
@@ -134,7 +132,7 @@ function fontPanel(){
       ${fontControl('headingFont','Überschriften')}
       ${fontControl('bodyFont','Fließtext')}
     </div>
-    <p class="form-text mb-0">Roboto, Noto Serif und Noto Sans Mono unterstützen alle Stärken von 100 bis 900. Helvetica und Liberation bieten 400 und 700. Für Arial nutzt das PDF bei diesen Stärken Liberation Sans.</p>
+    <p class="form-text mb-0">Die Regler zeigen nur verfügbare Stärken der gewählten Familie. Für Arial nutzt das PDF wie bisher Liberation Sans.</p>
     <details class="mt-3"><summary>Eigene Schriften hochladen</summary>
       ${fontUploadFields()}
       <button id="applyWeights" class="btn btn-primary mt-2" hidden>Regular für Text und Bold für Titel und Überschriften übernehmen</button>
@@ -142,63 +140,103 @@ function fontPanel(){
     <div id="fontStatus" class="small mt-2" role="status"></div>
   </section>`
 }
+// The stored id always points to the exact file, including for shared riders.
+async function familyCut(item){
+  const match=item.name.match(/^(.+) · ((?:Variabel |\d{1,4}\b).*)$/)
+  let cut=match?.[2]
+  // Earlier uploads sometimes omitted the lower bound of a variable axis.
+  if(!cut || (cut.startsWith('Variabel') && !cut.includes('–')))cut=(await riderFont(item.id)).cut
+  const [min,max=min]=cut.match(/\d+/g)?.map(Number)||[]
+  if(!min || max<min || max>1000)throw Error('Ungültiger Gewichtsbereich für '+item.name)
+  return {id:item.id,name:match?.[1]||item.name,min,max,italic:cut.endsWith(' Italic')}
+}
+function closestCut(cuts,weight){
+  const distance=cut=>Math.max(0,cut.min-weight,weight-cut.max)
+  return cuts.slice().sort((a,b)=>distance(a)-distance(b) || (a.max-a.min)-(b.max-b.min) || a.min-b.min)[0]
+}
+function weightOptions(cuts){
+  const values=new Set()
+  for(const {min,max} of cuts)for(let i=min;i<=max;i++)values.add(i)
+  return [...values].sort((a,b)=>a-b)
+}
 function bindFonts(style){
   const panel=$('#fontPanel'),status=$('#fontStatus')
   const controls=[$('#titleFont'),$('#headingFont'),$('#bodyFont')]
-  async function updateWeight(select){
-    const field=select.id,key=weightKey(field),id=select.value
-    const input=panel.querySelector('#'+key)
+  function configure(select,family,current,commit){
+    const field=select.id,key=weightKey(field),input=$('#'+key)
     const container=input.parentElement,output=container.querySelector('output')
-    container.hidden=true
-    const bundled=bundledFonts.includes(id)
-    const range=bundled?[100,900]:(await riderFont(id)).range
-    if(!range || select.value!==id || !panel.isConnected)return
-    input.step=alternatives[id]?100:1
-    input.min=range[0]
-    input.max=range[1]
-    input.value=fontWeight(style,field,range)
-    function describe(){
-      output.value=input.value
-      const family=effectiveFamily(style,field)
-      container.querySelector('.form-text').textContent=family===id?'':'Für diese Stärke wird '+variableFamilies[family]+' verwendet.'
-    }
-    describe()
-    input.oninput=()=>{
-      style[key]=Number(input.value)
-      describe()
+    const italic=$('#'+field+'Italic')
+    const normal=family.filter(c=>!c.italic),slanted=family.filter(c=>c.italic)
+    italic.checked=current?current.italic:!normal.length
+    italic.parentElement.hidden=!normal.length || !slanted.length
+    const cuts=italic.checked?slanted:normal
+    const weights=weightOptions(cuts)
+    const target=current && current.min===current.max?current.min:style[key]??(field==='bodyFont'?400:700)
+    const index=weights.reduce((best,w,i)=>Math.abs(w-target)<Math.abs(weights[best]-target)?i:best,0)
+    const step=weights[1]-weights[0]
+    const sparse=weights.some((w,i)=>i && w-weights[i-1]!==step)
+    input.min=sparse?0:weights[0]
+    input.max=sparse?weights.length-1:weights.at(-1)
+    input.step=sparse?1:step||1
+    input.disabled=weights.length===1
+    input.value=sparse?index:weights[index]
+    container.hidden=false
+    const note=$('#'+key+'Note')
+    note.textContent=weights.length>12?cuts.map(c=>c.min===c.max?c.min:c.min+'–'+c.max).join(' · '):weights.join(' · ')
+    if(!normal.length)note.textContent+=' · Kursiv'
+    function choose(update){
+      const weight=sparse?weights[Number(input.value)]:Number(input.value)
+      output.value=weight
+      input.setAttribute('aria-valuetext',String(weight))
+      if(!update)return
+      const cut=closestCut(cuts,weight)
+      style[field]=cut.id
+      style[key]=weight
+      select.selectedOptions[0].value=cut.id
+      if(field==='bodyFont'){
+        delete style.italicFont
+        if(slanted.length && !cut.italic)style.italicFont=closestCut(slanted,weight).id
+      }
       previewFonts($('article'),style)
       save()
     }
-    container.hidden=false
+    input.oninput=()=>choose(true)
+    italic.onchange=()=>configure(select,family,closestCut(italic.checked?slanted:normal,Number(output.value)),true)
+    choose(commit)
   }
   async function populate({items}){
+    const families=bundledFonts.map(id=>{
+      const name=variableFamilies[id]||(systemFonts[id]?id:'Liberation '+id)
+      return variableFamilies[id]?[{id,name,min:100,max:900}]:[400,700].map(w=>({id,name,min:w,max:w}))
+    })
+    const uploaded=new Map()
+    for(const cut of await Promise.all(items.map(familyCut))){
+      if(!uploaded.has(cut.name))uploaded.set(cut.name,[])
+      uploaded.get(cut.name).push(cut)
+    }
+    families.push(...uploaded.values())
     for(const select of controls){
       const id=style[select.id]||'Sans'
-      const options=bundledFonts.map(key=>new Option(variableFamilies[key]||(systemFonts[key]?key:'Liberation '+key),key))
-      const families=new Map()
-      for(const item of items){
-        const match=item.name.match(/^(.+) · ((?:Variabel |\d{1,4}\b).*)$/)
-        if(!match){options.push(new Option(item.name,item.id));continue}
-        const family=match[1]
-        if(!families.has(family)){
-          const group=document.createElement('optgroup')
-          group.label=family
-          families.set(family,group)
-          options.push(group)
-        }
-        families.get(family).append(new Option(item.name,item.id))
+      const choices=families.slice()
+      if(!choices.some(group=>group.some(c=>c.id===id))){
+        const font=await riderFont(id)
+        choices.push([await familyCut({id,name:font.name})])
       }
-      if(!bundledFonts.includes(id) && !items.some(item=>item.id===id))options.push(new Option((await riderFont(id)).name,id))
+      const options=choices.map(group=>{
+        const current=group.find(c=>c.id===id)
+        const option=new Option(group[0].name,current?.id||group[0].id)
+        if(!bundledFonts.includes(group[0].id))option.dataset.family=group[0].name
+        return option
+      })
       select.replaceChildren(...options)
       select.value=id
       select.disabled=false
-      updateWeight(select).catch(error=>{status.textContent=error.message})
+      const family=choices[select.selectedIndex]
+      const current=bundledFonts.includes(id)?null:family.find(c=>c.id===id)
+      configure(select,family,current,false)
       select.onchange=()=>{
-        style[select.id]=select.value
         delete style[weightKey(select.id)]
-        updateWeight(select).catch(error=>{status.textContent=error.message})
-        preview()
-        save()
+        configure(select,choices[select.selectedIndex],null,true)
       }
     }
   }
@@ -206,23 +244,14 @@ function bindFonts(style){
   bindFontUpload(panel,populate,(result,family)=>{
     const regular=result.items.find(item=>item.name===family+' · 400 Regular')
     const bold=result.items.find(item=>item.name===family+' · 700 Bold')
-    if(regular && bold){
-      apply.hidden=false
-      apply.onclick=()=>{
-        delete style.bodyWeight
-        delete style.titleWeight
-        delete style.headingWeight
-        style.bodyFont=regular.id
-        style.titleFont=bold.id
-        style.headingFont=bold.id
-        $('#bodyFont').value=regular.id
-        $('#titleFont').value=bold.id
-        $('#headingFont').value=bold.id
-        for(const select of controls)updateWeight(select).catch(error=>{status.textContent=error.message})
-        preview()
-        save()
-        apply.hidden=true
+    if(!regular || !bold)return
+    apply.hidden=false
+    apply.onclick=()=>{
+      for(const select of controls){
+        select.selectedIndex=Array.from(select.options).findIndex(option=>option.dataset.family===family)
+        select.onchange()
       }
+      apply.hidden=true
     }
   })
   async function reloadFonts(){

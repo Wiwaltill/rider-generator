@@ -294,6 +294,7 @@ async function showLogoSwatches(logo){
 function bindDesign(style){
   bindFonts(style)
   bindTemplates('layout',style,result=>{
+    delete style.italicFont
     delete style.bodyFont
     delete style.titleFont
     delete style.headingFont
@@ -335,6 +336,7 @@ function bindDesign(style){
       const {name,...preset}=riderStyles[button.dataset.style]
       if(style.logo && style.header==='classic' && preset.header!=='classic')style.showName=false
       resetColors()
+      if(preset.bodyFont)delete style.italicFont
       Object.assign(style,preset)
       refresh()
     }
@@ -426,6 +428,7 @@ function longEdition(project){return project[0][6]==='long'}
 function visibleBlock([kind]){
   return kind==='1' || kind==='text'
 }
+const riderEmphasis=/(?<!\*)\*(?![\s*])([^*\r\n]*?[^\s*])\*(?!\*)/
 function blockText(value){
   return Array.isArray(value)?value.join('\n\n'):value
 }

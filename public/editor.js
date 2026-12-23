@@ -32,13 +32,17 @@ function textParts(value){
   }
   return parts
 }
+function formattedText(text){
+  return text.split(riderEmphasis).map((part,i)=>i%2?'<em>'+escapeText(part)+'</em>':escapeText(part)).join('')
+}
 function partEditor(value,row){
   const parts=textParts(value)
   return `<div data-parts="${row}">${parts.map((text,i)=>`
     <div class="text-tile d-flex align-items-center gap-1 p-2 mt-2" data-part>
       <button type="button" class="btn tile-grip text-body-secondary" data-move-part title="In eine andere Kategorie ziehen oder mit den Pfeiltasten verschieben" aria-label="Baustein ${i+1} verschieben"><i class="bi bi-grip-vertical"></i></button>
       <div class="flex-grow-1 text-break">
-        <div class="template-content" data-part-text ${text?'':'hidden'}>${escapeText(text)}</div>
+        <div class="template-content" data-part-text ${text?'':'hidden'}>${formattedText(text)}</div>
+        <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-italic ${text?'hidden':''} aria-label="Kursiv" title="Kursiv (Cmd/Strg + I)"><i class="bi bi-type-italic"></i></button>
         <textarea ${text?'hidden':''} class="form-control" rows="3" aria-label="Baustein ${i+1}" data-row="${row}" data-index="2" data-piece="${i}">${escapeText(text)}</textarea>
       </div>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-edit-part aria-label="Baustein ${i+1} bearbeiten" aria-pressed="${!text}" title="Text im Rider bearbeiten"><i class="bi ${text?'bi-pencil':'bi-check-lg'}"></i></button>
@@ -179,7 +183,7 @@ function blockEditor(rows){
       ${library.map((item,i)=>`<button type="button" class="text-tile w-100 text-start text-body d-flex align-items-center gap-2 p-2" data-choice="${i}">
         <i class="tile-icon bi bi-file-text-fill" aria-hidden="true"></i>
         <span class="text-break flex-grow-1"><strong>${escapeText(item.category)}</strong>
-          <span class="d-block small template-content" data-choice-text>${escapeText(item.content)}</span></span>
+          <span class="d-block small template-content" data-choice-text>${formattedText(item.content)}</span></span>
         <i class="bi bi-plus-lg text-primary" aria-hidden="true"></i><span class="visually-hidden">Zum Rider hinzufügen</span>
       </button>`).join('')}
       <p class="small mb-0" id="noChoices" hidden>Keine passenden Bausteine gefunden.</p>
@@ -284,7 +288,7 @@ function preview(){
   const e = escapeText
   function section([kind,label,text]){
     if(kind==='1')return '<h3>'+e(label)+'</h3>'+stagePreview(stage,style,active()[6])
-    return '<h3>'+e(label)+'</h3><p>'+e(text)+'</p>'
+    return '<h3>'+e(label)+'</h3><p>'+formattedText(text)+'</p>'
   }
   const groups=sectionGroups(active())
   const [, , , , , , ,intro,other]=active()[0]
@@ -356,6 +360,23 @@ function render(pasted){
   }
 }
 function refresh(pasted){save(); render(pasted)}
+function toggleItalic(input){
+  const {selectionStart:start,selectionEnd:end,value}=input
+  const marked=start>0 && value[start-1]==='*' && value[end]==='*'
+  const text=value.slice(start,end)
+  const replacement=marked?text:'*'+text+'*'
+  input.setRangeText(replacement,marked?start-1:start,marked?end+1:end)
+  input.focus()
+  const shift=marked?-1:1
+  input.setSelectionRange(start+shift,end+shift)
+  input.dispatchEvent(new Event('input',{bubbles:true}))
+}
+$('#editor').addEventListener('keydown',event=>{
+  if((event.metaKey || event.ctrlKey) && event.key.toLowerCase()==='i' && event.target.matches('textarea[data-index]')){
+    event.preventDefault()
+    toggleItalic(event.target)
+  }
+})
 $('#editor').oninput = ({target:t})=>{
   const {index,row} = t.dataset
   if(index===undefined)return
@@ -389,11 +410,13 @@ $('#editor').onclick = ({target})=>{
     return
   }
   if('choice' in d)return insertLibraryText(data,button)
+  if('italic' in d)return toggleItalic(button.parentElement.querySelector('textarea'))
   if('editPart' in d){
     const card=button.closest('[data-part]')
     const input=card.querySelector('textarea'),label=card.querySelector('[data-part-text]')
     const edit=input.hidden
-    label.textContent=input.value || 'Leerer Baustein'
+    label.innerHTML=formattedText(input.value || 'Leerer Baustein')
+    card.querySelector('[data-italic]').hidden=!edit
     label.hidden=edit
     input.hidden=!edit
     button.setAttribute('aria-pressed',String(edit))

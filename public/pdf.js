@@ -23,9 +23,30 @@ async function riderDocument(project){
   const loadFont=field=>native(field)?null:pdfFont(style,field)
   const sharedHeading=style.headingFont===(style.titleFont||'Sans') &&
     (style.headingWeight??700)===(style.titleWeight??700)
-  const [body,title,headings]=await Promise.all([
-    loadFont('bodyFont'),loadFont('titleFont'),sharedHeading?null:loadFont('headingFont')
+  const emphasis=riderEmphasis
+  const groups=sectionGroups(project)
+  const marked=[contact,project[0][7],project[0][8],...groups.flat().map(row=>row[2])].some(text=>emphasis.test(text))
+  async function loadItalic(){
+    if(!marked || native('bodyFont'))return null
+    const id=effectiveFamily(style,'bodyFont')
+    const bundled=bundledFonts.includes(id)
+    if(id==='NotoSansMono')return null
+    let italicFont=bundled?id:style.italicFont
+    let weight=style.bodyWeight??400
+    if(!bundled && !italicFont){
+      // Older riders only store the upright file.
+      const current=await familyCut({id,name:(await riderFont(id)).name})
+      if(current.italic)return null
+      if(current.min===current.max)weight=current.min
+      const cuts=await Promise.all((await fontRequest('list')).items.map(familyCut))
+      italicFont=closestCut(cuts.filter(c=>c.name===current.name && c.italic),weight)?.id
+    }
+    return italicFont?pdfFont({italicFont,italicWeight:weight},'italicFont',bundled):null
+  }
+  const [body,title,headings,italicData]=await Promise.all([
+    loadFont('bodyFont'),loadFont('titleFont'),sharedHeading?null:loadFont('headingFont'),loadItalic()
   ])
+  if(italicData)registerPdfFont(doc,italicData,false,'Emphasis')
   if(body)registerPdfFont(doc,body,false)
   if(title)registerPdfFont(doc,title,true)
   if(headings)registerPdfFont(doc,headings,true,'Heading')
@@ -114,14 +135,62 @@ async function riderDocument(project){
     }
   }
   function room(height){if(y+height>bottom)startPage(true)}
+  // Preserve jsPDF's normal wrapping unless a paragraph contains emphasis.
+  function bodyFace(italic,color){
+    font(bodySize,false,color)
+    if(!italic)return
+    if(native('bodyFont'))doc.setFont('helvetica',usesBold(style,'bodyFont')?'bolditalic':'italic')
+    else if(italicData)doc.setFont('Emphasis','normal')
+  }
+  function bodyLines(text,max){
+    bodyFace(false,bodyColor)
+    if(!emphasis.test(text))return doc.splitTextToSize(text,max)
+    const lines=[]
+    for(const paragraph of text.split('\n')){
+      let line=[],x=0
+      function flush(){lines.push(line);line=[];x=0}
+      for(const [index,part] of paragraph.split(emphasis).entries()){
+        const italic=index%2===1
+        bodyFace(italic,bodyColor)
+        for(const word of part.match(/\s+|\S+/gu)||[]){
+          const width=doc.getTextWidth(word)
+          if(x && x+width>max){
+            flush()
+            if(!word.trim())continue
+          }
+          const chunks=width>max?doc.splitTextToSize(word,max):[word]
+          chunks.forEach((value,i)=>{
+            if(i)flush()
+            const last=line.at(-1)
+            if(last?.italic===italic)last.value+=value
+            else line.push({value,x,italic})
+            x+=doc.getTextWidth(value)
+          })
+        }
+      }
+      flush()
+    }
+    return lines
+  }
+  function drawBody(line,x,top,color=bodyColor){
+    if(typeof line==='string'){
+      bodyFace(false,color)
+      doc.text(line,x,top)
+    }else for(const run of line){
+      bodyFace(run.italic,color)
+      doc.text(run.value,x+run.x,top)
+    }
+  }
   function write(text,size=bodySize,bold=false,color=bodyColor,spacing=leading,family='Rider'){
     if(!text)return
     font(size,bold,color,family)
-    const lines=doc.splitTextToSize(text.replace(/\r\n?/g,'\n').replaceAll('\t','    '),width-1)
+    const clean=text.replace(/\r\n?/g,'\n').replaceAll('\t','    ')
+    const lines=bold?doc.splitTextToSize(clean,width-1):bodyLines(clean,width-1)
     for(const row of lines){
       room(spacing)
       font(size,bold,color,family)
-      doc.text(row,left,y)
+      if(bold)doc.text(row,left,y)
+      else drawBody(row,left,y,color)
       y+=spacing
     }
   }
@@ -142,7 +211,7 @@ async function riderDocument(project){
       font(headingSize,true,headingColor,headingFamily)
       const titles=doc.splitTextToSize(compact||plain?label:label.toUpperCase(),columnWidth)
       font(bodySize,false,bodyColor)
-      const lines=doc.splitTextToSize(text,columnWidth)
+      const lines=bodyLines(text,columnWidth)
       return {titles,lines,height:(titles.length+1)*headingStep+(lines.length+1)*leading+2}
     })
     const height=Math.max(...prepared.map(col=>col.height))
@@ -154,7 +223,7 @@ async function riderDocument(project){
       font(headingSize,true,headingColor,headingFamily)
       titles.forEach((value,i)=>doc.text(value,x,y+headingStep*(i+1)))
       font(bodySize,false,bodyColor)
-      lines.forEach((value,i)=>doc.text(value,x,y+1+titles.length*headingStep+(i+1)*leading))
+      lines.forEach((value,i)=>drawBody(value,x,y+1+titles.length*headingStep+(i+1)*leading))
     })
     y+=height
     return true
@@ -188,17 +257,16 @@ async function riderDocument(project){
     if(version)write('Version '+version,10,true,blue)
   }
   write([event,venue,date.split('-').reverse().join('.')].filter(Boolean).join('   ·   '),11,true,style.bodyColor??muted,5.5)
-  const groups=sectionGroups(project)
   const [, , , , , , ,intro,other]=project[0]
   const contents=[]
   if(!compact && intro){y+=4;write(intro);y+=3}
   if(!compact && contact && other){
     font(bodySize,false,bodyColor)
-    const contacts=[contact,other].map(value=>doc.splitTextToSize(value,84))
+    const contacts=[contact,other].map(value=>bodyLines(value,84))
     for(let i=0;i<Math.max(...contacts.map(rows=>rows.length));i++){
       room(leading)
       font(bodySize,false,style.bodyColor??muted)
-      contacts.forEach((rows,j)=>{if(rows[i])doc.text(rows[i],left+j*92,y)})
+      contacts.forEach((rows,j)=>{if(rows[i])drawBody(rows[i],left+j*92,y,style.bodyColor??muted)})
       y+=leading
     }
   }else write(contact||(!compact && other),bodySize,false,style.bodyColor??muted)
@@ -230,7 +298,7 @@ async function riderDocument(project){
     }else{
       for(const [,headingText,paragraph] of group){
         font(bodySize,false,bodyColor)
-        const lines=doc.splitTextToSize(paragraph,width-1).length
+        const lines=bodyLines(paragraph,width-1).length
         heading(headingText,lines<12?lines*leading:2*leading)
         if(!compact)contents[index].target=doc.getNumberOfPages()
         write(paragraph)

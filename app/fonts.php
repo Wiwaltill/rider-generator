@@ -62,7 +62,7 @@ function availableFont(PDO $db,array $user,string $id): bool {
     foreach($rows as $row){
         if(!riderAccess($user,$row)) continue;
         $layout=json_decode($row['body'],true,16)[5]??[];
-        if(in_array($id,[$layout['bodyFont']??null,$layout['titleFont']??null,$layout['headingFont']??null],true)) return true;
+        if(in_array($id,[$layout['bodyFont']??null,$layout['titleFont']??null,$layout['headingFont']??null,$layout['italicFont']??null],true)) return true;
     }
     return false;
 }
@@ -76,7 +76,7 @@ function fontInUse(PDO $db,string $id): bool {
         foreach($rows as $row){
             $data=json_decode($row[$column],true,16,JSON_THROW_ON_ERROR);
             $layout=$table==='riders'?($data[5]??[]):$data;
-            foreach(['titleFont','headingFont','bodyFont'] as $field)
+            foreach(['titleFont','headingFont','bodyFont','italicFont'] as $field)
                 if(($layout[$field]??null)===$id)return true;
         }
     }
@@ -95,6 +95,7 @@ function handleFonts(PDO $db,array $user,array $data): void {
         if(!$row) stopRequest(404,'Schrift nicht gefunden.');
         validTrueType(base64_decode($row['content']),$cut,$range);
         $row['range']=$range;
+        $row['cut']=$cut;
         echo json_encode($row,JSON_THROW_ON_ERROR);
         return;
     }
