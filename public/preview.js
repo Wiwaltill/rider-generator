@@ -110,3 +110,70 @@ async function drawSheet(view,sheet){
     if(view===displayed && error.name!=='RenderingCancelledException')previewError(view.id,error)
   }
 }
+
+function bindFullscreen(){
+  const panel=$('#preview'),button=$('#previewFullscreen')
+  const home=panel.parentElement
+  const dialog=document.createElement('dialog')
+  dialog.id='previewDialog'
+  dialog.setAttribute('aria-label','PDF-Vorschau')
+  let expanded=false,position=0
+  // Keep the relative reading position as A4 sheets change width.
+  function stride(){
+    const first=pagesPanel.firstElementChild
+    return first?first.offsetHeight+parseFloat(getComputedStyle(pagesPanel).rowGap):1
+  }
+  function readingPosition(){
+    // On small screens the whole document scrolls instead of the preview.
+    if(!expanded && panel.scrollHeight<=panel.clientHeight){
+      const toolbar=panel.querySelector('.preview-toolbar')
+      return Math.max(0,toolbar.getBoundingClientRect().bottom-pagesPanel.getBoundingClientRect().top)/stride()
+    }
+    return panel.scrollTop/stride()
+  }
+  function update(open){
+    if(open===expanded)return
+    expanded=open
+    panel.classList.toggle('expanded',open)
+    const label=open?'Vollbild beenden':'Vollbild'
+    button.title=label
+    button.setAttribute('aria-label',label)
+    button.querySelector('span').textContent=label
+    button.querySelector('i').className=open?'bi bi-fullscreen-exit':'bi bi-fullscreen'
+    const offset=position*stride()
+    if(!open && panel.scrollHeight<=panel.clientHeight){
+      const toolbar=panel.querySelector('.preview-toolbar')
+      const top=panel.getBoundingClientRect().top+window.scrollY
+      window.scrollTo({top:top+offset-parseFloat(getComputedStyle(toolbar).top),behavior:'instant'})
+    }else panel.scrollTop=offset
+    button.focus({preventScroll:true})
+  }
+  panel.addEventListener('scroll',()=>{
+    if(expanded && (dialog.open || document.fullscreenElement===panel))position=readingPosition()
+  })
+  document.addEventListener('fullscreenchange',()=>update(document.fullscreenElement===panel))
+  dialog.oncancel=event=>{event.preventDefault();closeDialog()}
+  function closeDialog(){
+    dialog.close()
+    home.append(panel)
+    dialog.remove()
+    update(false)
+  }
+  button.onclick=async()=>{
+    if(dialog.open)return closeDialog()
+    if(document.fullscreenElement===panel)return document.exitFullscreen()
+    position=readingPosition()
+    if(document.fullscreenEnabled){
+      try{
+        await panel.requestFullscreen()
+        update(true)
+        return
+      }catch{ /* Embedded browsers may deny native fullscreen. */ }
+    }
+    document.body.append(dialog)
+    dialog.append(panel)
+    dialog.showModal()
+    update(true)
+  }
+}
+if(pagesPanel)document.addEventListener('DOMContentLoaded',bindFullscreen)

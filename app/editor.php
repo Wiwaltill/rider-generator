@@ -21,9 +21,12 @@
         </aside>
         <div class="col-lg-6" id="preview">
             <div class="card card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3 d-print-none">
-                    <h2 class="h5 mb-0"><i class="bi bi-eye"></i> Live-Vorschau</h2>
+                <div class="preview-toolbar d-flex flex-wrap gap-2 align-items-center mb-3 d-print-none">
+                    <h2 class="h5 mb-0 me-auto"><i class="bi bi-eye"></i> Live-Vorschau</h2>
                     <span class="small text-body-secondary" id="previewStatus" role="status">DIN A4</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="previewFullscreen" title="Vollbild" aria-label="Vollbild">
+                        <i class="bi bi-fullscreen" aria-hidden="true"></i> <span>Vollbild</span>
+                    </button>
                 </div>
                 <div id="pdfPages" aria-hidden="true"></div>
                 <div id="previewText" class="screen-reader-text"><article class="border rounded"></article></div>
