@@ -6,6 +6,8 @@ Unter **Projekt → Rider-Fassung** wählst du den Aufbau für den aktuellen Rid
 
 Die Live-Vorschau zeigt die tatsächlichen PDF-Seiten einschließlich Seitenumbrüchen und Fußzeilen. PDF.js 5.6.205 (Apache-2.0) läuft lokal im Browser.
 
+Das Pfeilsymbol öffnet die große Vorschau im aktuellen Browserfenster. Mit **Esc** oder der Schließen-Schaltfläche geht es zurück. In beiden Ansichten vergrößern und verkleinern **+** und **−** die PDF-Seiten von 50 bis 250 %. Ein Klick auf die Prozentzahl passt die Seite wieder an die verfügbare Breite an. Vergrößerte Seiten lassen sich mit der Maus oder per Wischgeste seitlich verschieben.
+
 - **Kompakt** ist die Voreinstellung. Bühnenplan und Texte folgen der Bausteinreihenfolge. Kurze Texte lassen sich unter PDF-Layout zweispaltig anordnen. Bei mehr Inhalt oder manuellen Seitenumbrüchen folgen weitere Seiten.
 - **Langfassung** beginnt mit einem unnummerierten Deckblatt mit Bandlogo und Titel. Auf dem zweiten Blatt beginnt die Zählung mit Seite 1. Dort folgen Einleitung, Kontakte und Inhaltsverzeichnis. Das PDF enthält ein verlinktes Inhaltsverzeichnis mit automatisch berechneten Seitenzahlen. Die Texte folgen einspaltig, der Bühnenplan kommt auf eine eigene Seite am Ende.
 

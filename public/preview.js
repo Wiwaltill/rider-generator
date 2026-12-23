@@ -96,7 +96,9 @@ async function drawSheet(view,sheet){
     const page=await view.doc.getPage(number)
     if(view!==displayed || !sheet.inRange || !sheet.isConnected)return
     const canvas=document.createElement('canvas')
-    const viewport=page.getViewport({scale:2})
+    const scale=Math.min(4,Math.max(2,sheet.clientWidth*devicePixelRatio/page.getViewport({scale:1}).width))
+    const viewport=page.getViewport({scale})
+    sheet.renderTask?.cancel()
     canvas.width=Math.ceil(viewport.width)
     canvas.height=Math.ceil(viewport.height)
     const task=page.render({canvas,viewport})
@@ -111,69 +113,85 @@ async function drawSheet(view,sheet){
   }
 }
 
-function bindFullscreen(){
-  const panel=$('#preview'),button=$('#previewFullscreen')
-  const home=panel.parentElement
+function bindPreviewControls(){
+  const panel=$('#preview'),button=$('#previewFullscreen'),viewport=$('#pdfViewport')
+  const home=panel.parentElement,toolbar=panel.querySelector('.preview-toolbar')
   const dialog=document.createElement('dialog')
   dialog.id='previewDialog'
   dialog.setAttribute('aria-label','PDF-Vorschau')
-  let expanded=false,position=0
-  // Keep the relative reading position as A4 sheets change width.
+  let zoom=100
   function stride(){
     const first=pagesPanel.firstElementChild
-    return first?first.offsetHeight+parseFloat(getComputedStyle(pagesPanel).rowGap):1
+    return first?first.getBoundingClientRect().height+parseFloat(getComputedStyle(pagesPanel).rowGap):1
   }
-  function readingPosition(){
-    // On small screens the whole document scrolls instead of the preview.
-    if(!expanded && panel.scrollHeight<=panel.clientHeight){
-      const toolbar=panel.querySelector('.preview-toolbar')
-      return Math.max(0,toolbar.getBoundingClientRect().bottom-pagesPanel.getBoundingClientRect().top)/stride()
-    }
-    return panel.scrollTop/stride()
-  }
-  function update(open){
-    if(open===expanded)return
-    expanded=open
-    panel.classList.toggle('expanded',open)
-    const label=open?'Vollbild beenden':'Vollbild'
-    button.title=label
-    button.setAttribute('aria-label',label)
-    button.querySelector('span').textContent=label
-    button.querySelector('i').className=open?'bi bi-fullscreen-exit':'bi bi-fullscreen'
+  // Anchor the current page and horizontal reading position when the page width changes.
+  function resize(change){
+    const mobile=()=>!dialog.open && matchMedia('(max-width: 991.98px)').matches
+    const top=mobile()?Math.max(0,toolbar.getBoundingClientRect().bottom-pagesPanel.getBoundingClientRect().top):panel.scrollTop
+    const position=top/stride()
+    const left=viewport.scrollLeft/viewport.scrollWidth
+    change()
     const offset=position*stride()
-    if(!open && panel.scrollHeight<=panel.clientHeight){
-      const toolbar=panel.querySelector('.preview-toolbar')
-      const top=panel.getBoundingClientRect().top+window.scrollY
-      window.scrollTo({top:top+offset-parseFloat(getComputedStyle(toolbar).top),behavior:'instant'})
+    viewport.scrollLeft=left*viewport.scrollWidth
+    if(mobile()){
+      const y=panel.getBoundingClientRect().top+window.scrollY
+      window.scrollTo({top:y+offset-parseFloat(getComputedStyle(toolbar).top),behavior:'instant'})
     }else panel.scrollTop=offset
-    button.focus({preventScroll:true})
   }
-  panel.addEventListener('scroll',()=>{
-    if(expanded && (dialog.open || document.fullscreenElement===panel))position=readingPosition()
-  })
-  document.addEventListener('fullscreenchange',()=>update(document.fullscreenElement===panel))
-  dialog.oncancel=event=>{event.preventDefault();closeDialog()}
-  function closeDialog(){
-    dialog.close()
-    home.append(panel)
-    dialog.remove()
-    update(false)
+  function setZoom(value){
+    resize(()=>{
+      zoom=value
+      pagesPanel.style.width=zoom+'%'
+      viewport.classList.toggle('zoomed',zoom>100)
+      $('#zoomFit').textContent=zoom+' %'
+      $('#zoomOut').disabled=zoom<=50
+      $('#zoomIn').disabled=zoom>=250
+    })
   }
-  button.onclick=async()=>{
-    if(dialog.open)return closeDialog()
-    if(document.fullscreenElement===panel)return document.exitFullscreen()
-    position=readingPosition()
-    if(document.fullscreenEnabled){
-      try{
-        await panel.requestFullscreen()
-        update(true)
-        return
-      }catch{ /* Embedded browsers may deny native fullscreen. */ }
-    }
-    document.body.append(dialog)
-    dialog.append(panel)
-    dialog.showModal()
-    update(true)
+  $('#zoomOut').onclick=()=>setZoom(zoom-25)
+  $('#zoomIn').onclick=()=>setZoom(zoom+25)
+  $('#zoomFit').onclick=()=>setZoom(100)
+  viewport.onpointerdown=event=>{
+    if(event.pointerType!=='mouse' || event.button!==0 || zoom<=100)return
+    const x=event.clientX,left=viewport.scrollLeft
+    viewport.setPointerCapture(event.pointerId)
+    viewport.onpointermove=e=>{viewport.scrollLeft=left+x-e.clientX}
   }
+  viewport.onlostpointercapture=()=>{viewport.onpointermove=null}
+
+  function toggle(){
+    resize(()=>{
+      if(dialog.open){
+        dialog.close()
+        home.append(panel)
+        dialog.remove()
+      }else{
+        document.body.append(dialog)
+        dialog.append(panel)
+        dialog.showModal()
+      }
+      panel.classList.toggle('expanded',dialog.open)
+      const label=dialog.open?'Vorschau schließen':'Vorschau vergrößern'
+      button.title=label
+      button.setAttribute('aria-label',label)
+      button.querySelector('i').className=dialog.open?'bi bi-x-lg':'bi bi-arrows-angle-expand'
+      button.focus({preventScroll:true})
+    })
+  }
+  dialog.oncancel=event=>{event.preventDefault();toggle()}
+  button.onclick=toggle
+
+  // Repaint visible pages at the new resolution after zooming or resizing.
+  let lastWidth=0,timer
+  new ResizeObserver(()=>{
+    if(lastWidth===pagesPanel.clientWidth)return
+    lastWidth=pagesPanel.clientWidth
+    clearTimeout(timer)
+    timer=setTimeout(()=>{
+      for(const sheet of pagesPanel.children){
+        if(sheet.inRange)drawSheet(displayed,sheet)
+      }
+    },150)
+  }).observe(pagesPanel)
 }
-if(pagesPanel)document.addEventListener('DOMContentLoaded',bindFullscreen)
+if(pagesPanel)document.addEventListener('DOMContentLoaded',bindPreviewControls)

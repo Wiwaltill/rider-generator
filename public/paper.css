@@ -53,19 +53,31 @@ article.rider-paper{container-type:inline-size;color:var(--ink)}
 
 #previewText.screen-reader-text{position:absolute;left:0;top:0;height:1px;width:100%;overflow:hidden;clip-path:inset(50%);pointer-events:none}
 #pdfPages:not([hidden]){display:grid;gap:1rem}
-.pdf-sheet{aspect-ratio:210/297;background:white;box-shadow:0 2px 8px #0002;outline:1px solid var(--bs-border-color);min-width:0}
-.pdf-sheet canvas{display:block;width:100%;height:100%}
+.pdf-sheet{position:relative;aspect-ratio:210/297;background:white;box-shadow:0 2px 8px #0002;outline:1px solid var(--bs-border-color);min-width:0}
+.pdf-sheet canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
 
 #previewDialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;animation:none}
 html:has(#previewDialog[open]){overflow:hidden}
 #preview.expanded{position:relative;inset:auto;width:100%;height:100%;max-height:none;overflow:auto;overscroll-behavior:contain;padding:0;margin:0;background:var(--bs-tertiary-bg)}
 #preview.expanded .card{min-height:100%;border-radius:0;background:transparent;padding:0 1rem 1rem}
-#preview.expanded #pdfPages{width:100%;max-width:960px;margin-inline:auto}
+#pdfViewport{overflow-x:auto;overflow-anchor:none;padding-block:4px;overscroll-behavior-x:contain}
+#pdfPages{margin-inline:auto;grid-template-columns:minmax(0,1fr)}
+#pdfViewport.zoomed{cursor:grab}
+#pdfViewport.zoomed:active{cursor:grabbing}
+#zoomFit{min-width:4rem;font-variant-numeric:tabular-nums}
+#preview .preview-toolbar{container-type:inline-size}
+@container(max-width:470px){
+  #previewStatus{order:1;flex-basis:100%}
+}
+@container(max-width:330px){
+  #preview .preview-toolbar h2{flex-basis:100%}
+  #previewStatus{display:none}
+  #previewFullscreen{margin-left:auto}
+}
 #preview.expanded a[href="#tabs"]{display:none}
 #preview .preview-toolbar{position:sticky;top:0;z-index:1;background:var(--bs-body-bg);padding-block:.5rem}
 #preview.expanded .preview-toolbar{margin-inline:-1rem;padding-inline:1rem;border-bottom:1px solid var(--bs-border-color)}
 @media(max-width:575px){
-  #previewFullscreen span{display:none}
   #preview .preview-toolbar h2{font-size:1rem}
 }
 @media(max-width:991.98px){

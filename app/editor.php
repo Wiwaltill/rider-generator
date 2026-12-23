@@ -24,11 +24,16 @@
                 <div class="preview-toolbar d-flex flex-wrap gap-2 align-items-center mb-3 d-print-none">
                     <h2 class="h5 mb-0 me-auto"><i class="bi bi-eye"></i> Live-Vorschau</h2>
                     <span class="small text-body-secondary" id="previewStatus" role="status">DIN A4</span>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" id="previewFullscreen" title="Vollbild" aria-label="Vollbild">
-                        <i class="bi bi-fullscreen" aria-hidden="true"></i> <span>Vollbild</span>
+                    <div class="btn-group btn-group-sm preview-zoom" role="group" aria-label="PDF-Zoom">
+                        <button type="button" class="btn btn-outline-secondary" id="zoomOut" aria-label="Verkleinern" title="Verkleinern"><i class="bi bi-dash"></i></button>
+                        <button type="button" class="btn btn-outline-secondary" id="zoomFit" aria-label="An Seitenbreite anpassen" title="An Seitenbreite anpassen">100 %</button>
+                        <button type="button" class="btn btn-outline-secondary" id="zoomIn" aria-label="Vergrößern" title="Vergrößern"><i class="bi bi-plus"></i></button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="previewFullscreen" title="Vorschau vergrößern" aria-label="Vorschau vergrößern">
+                        <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>
                     </button>
                 </div>
-                <div id="pdfPages" aria-hidden="true"></div>
+                <div id="pdfViewport"><div id="pdfPages" aria-hidden="true"></div></div>
                 <div id="previewText" class="screen-reader-text"><article class="border rounded"></article></div>
                 <a class="btn btn-outline-secondary mt-3 d-lg-none d-print-none" href="#tabs">Zurück zum Editor</a>
             </div>

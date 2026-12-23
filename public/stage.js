@@ -471,7 +471,7 @@ function setupStage(items,pasted){
   stageKeys=new AbortController()
   document.addEventListener('keydown',e=>{
     if(drag || e.defaultPrevented || e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey)return
-    if(document.fullscreenElement || board.closest('[hidden],[inert]') || document.querySelector('dialog[open]'))return
+    if(board.closest('[hidden],[inert]') || document.querySelector('dialog[open]'))return
     if(e.target.isContentEditable || e.target.closest('input,textarea,[role=textbox]'))return
     const key=e.key.toLowerCase()
     if(key==='g' && selection.size>1){
