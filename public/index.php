@@ -24,7 +24,7 @@ if(!is_dir($dir) && !@mkdir($dir,0700) && !is_dir($dir) || !is_writable($dir))
     stopRequest(503,'Bitte Schreibrechte für storage prüfen.');
 require_once dirname(__DIR__).'/app/portal-updater/maintenance.php';
 $page=$_GET['page']??'overview';
-if(!in_array($page,['overview','editor','system','updates','profile','team','shares','texts'],true)) stopRequest(404,'Seite nicht gefunden.');
+if(!in_array($page,['overview','editor','system','updates','profile','team','shares','texts','design'],true)) stopRequest(404,'Seite nicht gefunden.');
 $systemPage=$page==='system';
 $updatesPage=$page==='updates';
 PortalSuiteUpdater\maintenance($dir.'/.portal-updater',$updatesPage || isset($_GET['local']) || ($_GET['action']??'')==='login','?page=updates');

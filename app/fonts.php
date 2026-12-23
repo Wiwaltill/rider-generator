@@ -67,6 +67,22 @@ function availableFont(PDO $db,array $user,string $id): bool {
     return false;
 }
 
+function fontInUse(PDO $db,string $id): bool {
+    $sources=['riders'=>'body'];
+    if($db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='layout_templates'")->fetchColumn())
+        $sources['layout_templates']='layout';
+    foreach($sources as $table=>$column){
+        $rows=sql($db,"SELECT $column FROM $table WHERE instr($column,?)>0",[$id]);
+        foreach($rows as $row){
+            $data=json_decode($row[$column],true,16,JSON_THROW_ON_ERROR);
+            $layout=$table==='riders'?($data[5]??[]):$data;
+            foreach(['titleFont','headingFont','bodyFont'] as $field)
+                if(($layout[$field]??null)===$id)return true;
+        }
+    }
+    return false;
+}
+
 function handleFonts(PDO $db,array $user,array $data): void {
     fontTable($db);
     $owner=$user['id'];
@@ -82,7 +98,24 @@ function handleFonts(PDO $db,array $user,array $data): void {
         echo json_encode($row,JSON_THROW_ON_ERROR);
         return;
     }
-    if($operation==='upload'){
+    if(in_array($operation,['rename','delete'],true)){
+        if(!is_string($id))stopRequest(422,'Ungültige Schrift.');
+        $db->exec('BEGIN IMMEDIATE');
+        $current=sql($db,'SELECT name FROM rider_fonts WHERE owner=? AND id=?',[$owner,$id])->fetchColumn();
+        if($current===false)stopRequest(404,'Schrift nicht gefunden.');
+        if(($data['previous']??null)!==$current)stopRequest(409,'Schrift wurde geändert. Bitte Seite neu laden.');
+        if($operation==='delete'){
+            if(fontInUse($db,$id))stopRequest(409,'Diese Schrift wird noch in einem Rider oder einer Layoutvorlage verwendet.');
+            sql($db,'DELETE FROM rider_fonts WHERE owner=? AND id=?',[$owner,$id]);
+        }else{
+            $name=is_string($data['name']??null)?trim($data['name']):'';
+            if($name==='' || strlen($name)>240)stopRequest(422,'Bitte einen Familiennamen eingeben.');
+            if(preg_match('/ · (?:Variabel |[0-9]{1,4}\b)[^·]*$/u',$current,$match))$name.=$match[0];
+            $changed=sql($db,'UPDATE OR IGNORE rider_fonts SET name=? WHERE owner=? AND id=?',[$name,$owner,$id]);
+            if(!$changed->rowCount())stopRequest(409,'Dieser Schriftname ist bereits vergeben.');
+        }
+        $db->exec('COMMIT');
+    }elseif($operation==='upload'){
         $name=is_string($data['name']??null)?trim($data['name']):'';
         $bytes=is_string($data['content']??null)?base64_decode($data['content'],true):false;
         if(!$name || strlen($name)>240 || !$bytes || !validTrueType($bytes,$cut))

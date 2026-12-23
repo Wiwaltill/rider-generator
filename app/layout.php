@@ -2,7 +2,7 @@
 <html lang="de" data-default-theme="<?= h($brand['theme']??'system') ?>">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= ['overview'=>'Meine Rider','editor'=>'Rider bearbeiten','system'=>'System','updates'=>'Updates','team'=>'Team','texts'=>'Textbausteine','profile'=>'Mein Profil','shares'=>'Freigaben'][$page].' · ' ?>Rider Generator · <?= h($user["company"]) ?></title>
+<title><?= ['overview'=>'Meine Rider','editor'=>'Rider bearbeiten','system'=>'System','updates'=>'Updates','team'=>'Team','texts'=>'Textbausteine','design'=>'Design','profile'=>'Mein Profil','shares'=>'Freigaben'][$page].' · ' ?>Rider Generator · <?= h($user["company"]) ?></title>
 <link rel="icon" href="icon.svg?v=<?= filemtime(__DIR__.'/../public/icon.svg') ?>">
 <link rel="stylesheet" href="bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="bootstrap-icons/bootstrap-icons.css">
@@ -22,6 +22,7 @@
             <div class="navbar-nav me-auto">
                 <a class="nav-link <?= in_array($page,['overview','editor','shares'],true)?'active':'' ?>" href="./"><i class="bi bi-file-earmark-music"></i> Meine Rider</a>
                 <a class="nav-link <?= $page==='texts'?'active':'' ?>" href="?page=texts" id="texts"><i class="bi bi-body-text"></i> Textbausteine</a>
+                <a class="nav-link <?= $page==='design'?'active':'' ?>" href="?page=design" id="fontLibraryNav"><i class="bi bi-palette"></i> Design</a>
                 <?php if($isAdmin): ?>
                     <a class="nav-link <?= $page==='team'?'active':'' ?>" href="?page=team" id="team" <?= $page==='team'?'aria-current="page"':'' ?>><i class="bi bi-person-gear"></i> Team</a>
                 <?php endif ?>
@@ -76,6 +77,7 @@
     <?php PortalSuiteUpdater\render($updateState); ?>
 </main>
 <?php elseif($systemPage): require __DIR__.'/system.php'; ?>
+<?php elseif($page==='design'): require __DIR__.'/font-library.php'; ?>
 <?php elseif(in_array($page,['profile','team','shares','texts'],true)): ?>
 <main class="container-xxl flex-grow-1 py-4 narrow">
     <?php if(isset($_SESSION['feedback'])): ?>
@@ -104,8 +106,14 @@
 <?php endif ?>
 <?php if($page==='editor'): ?>
 <div hidden id="library"><?= h(json_encode($library,JSON_THROW_ON_ERROR)) ?></div>
+<?php endif ?>
+<?php if($page==='design' || $page==='editor'): ?>
 <script src="jspdf/jspdf.umd.min.js"></script>
 <script src="fonts.js?v=<?= filemtime(__DIR__.'/../public/fonts.js') ?>"></script>
+<?php endif ?>
+<?php if($page==='design'): ?>
+<script src="font-library.js?v=<?= filemtime(__DIR__.'/../public/font-library.js') ?>"></script>
+<?php elseif($page==='editor'): ?>
 <script src="frequencies.js?v=<?= filemtime(__DIR__.'/../public/frequencies.js') ?>"></script>
 <script src="stage.js?v=<?= filemtime(__DIR__.'/../public/stage.js') ?>"></script>
 <script src="preview.js?v=<?= filemtime(__DIR__.'/../public/preview.js') ?>"></script>

@@ -9,6 +9,7 @@ function effectiveFamily(style,field){
   return alternatives[id] && weight!=null && weight!==400 && weight!==700?alternatives[id]:id
 }
 const loadedFonts=new Map()
+const fontChanges=typeof BroadcastChannel==='function'?new BroadcastChannel('rider-fonts-'+document.body.dataset.account):null
 function fontBase64(bytes){
   let binary=''
   for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384))
@@ -16,11 +17,11 @@ function fontBase64(bytes){
 }
 async function fontRequest(operation,fields={}){
   const response=await fetch('?action=riderFonts',{
-    method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':$('[name=csrf]').value},
+    method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('[name=csrf]').value},
     body:JSON.stringify({operation,...fields})
   })
   if(response.status===401)riderLoginRequired()
-  if(!response.ok)throw Error([409,422].includes(response.status)?await response.text():'Schrift nicht verfügbar.')
+  if(!response.ok)throw Error([404,409,422].includes(response.status)?await response.text():'Schrift nicht verfügbar.')
   return response.json()
 }
 function registerPdfFont(doc,content,bold,family='Rider'){
@@ -116,9 +117,18 @@ function fontControl(field,label){
     </div>
   </div>`
 }
+function fontUploadFields(){
+  return `<p class="form-text">Wähle einen oder mehrere Schnitte derselben Familie aus. Statische oder variable TTF-Dateien mit Gewichtsachse (wght), je bis 2 MB. Nur Schriften mit Lizenz für Webnutzung, PDF-Einbettung und Weitergabe an berechtigte Rider-Nutzer hochladen.</p>
+      <label class="w-100">Schriftdateien<input type="file" multiple id="fontFile" class="form-control" accept=".ttf,font/ttf"></label>
+      <label class="w-100 mt-2">Familienname<input id="fontName" class="form-control" maxlength="60" placeholder="z. B. Beispiel Sans"></label>
+      <button id="uploadFont" class="btn btn-outline-primary mt-2">Schriften hochladen</button>`
+}
 function fontPanel(){
   return `<section class="border rounded p-3 mb-3" id="fontPanel">
-    <h3 class="h6">Schriften</h3>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <h3 class="h6 mb-0">Schriften</h3>
+      <a href="?page=design" target="_blank" rel="noopener" id="manageFonts">Schriften verwalten <i class="bi bi-box-arrow-up-right"></i></a>
+    </div>
     <div class="row g-2">
       ${fontControl('titleFont','Titel')}
       ${fontControl('headingFont','Überschriften')}
@@ -126,17 +136,14 @@ function fontPanel(){
     </div>
     <p class="form-text mb-0">Roboto, Noto Serif und Noto Sans Mono unterstützen alle Stärken von 100 bis 900. Helvetica und Liberation bieten 400 und 700. Für Arial nutzt das PDF bei diesen Stärken Liberation Sans.</p>
     <details class="mt-3"><summary>Eigene Schriften hochladen</summary>
-      <p class="form-text">Wähle einen oder mehrere Schnitte derselben Familie aus. Statische oder variable TTF-Dateien mit Gewichtsachse (wght), je bis 2 MB. Nur Schriften mit Lizenz für Webnutzung, PDF-Einbettung und Weitergabe an berechtigte Rider-Nutzer hochladen.</p>
-      <label class="w-100">Schriftdateien<input type="file" multiple id="fontFile" class="form-control" accept=".ttf,font/ttf"></label>
-      <label class="w-100 mt-2">Familienname<input id="fontName" class="form-control" maxlength="60" placeholder="z. B. Beispiel Sans"></label>
-      <button id="uploadFont" class="btn btn-outline-primary mt-2">Schriften hochladen</button>
+      ${fontUploadFields()}
       <button id="applyWeights" class="btn btn-primary mt-2" hidden>Regular für Text und Bold für Titel und Überschriften übernehmen</button>
     </details>
     <div id="fontStatus" class="small mt-2" role="status"></div>
   </section>`
 }
 function bindFonts(style){
-  const panel=$('#fontPanel'),status=$('#fontStatus'),file=$('#fontFile'),name=$('#fontName')
+  const panel=$('#fontPanel'),status=$('#fontStatus')
   const controls=[$('#titleFont'),$('#headingFont'),$('#bodyFont')]
   async function updateWeight(select){
     const field=select.id,key=weightKey(field),id=select.value
@@ -196,12 +203,44 @@ function bindFonts(style){
     }
   }
   const apply=$('#applyWeights')
+  bindFontUpload(panel,populate,(result,family)=>{
+    const regular=result.items.find(item=>item.name===family+' · 400 Regular')
+    const bold=result.items.find(item=>item.name===family+' · 700 Bold')
+    if(regular && bold){
+      apply.hidden=false
+      apply.onclick=()=>{
+        delete style.bodyWeight
+        delete style.titleWeight
+        delete style.headingWeight
+        style.bodyFont=regular.id
+        style.titleFont=bold.id
+        style.headingFont=bold.id
+        $('#bodyFont').value=regular.id
+        $('#titleFont').value=bold.id
+        $('#headingFont').value=bold.id
+        for(const select of controls)updateWeight(select).catch(error=>{status.textContent=error.message})
+        preview()
+        save()
+        apply.hidden=true
+      }
+    }
+  })
+  async function reloadFonts(){
+    if(!panel.isConnected)return
+    try{await populate(await fontRequest('list'))}catch(error){status.textContent=error.message}
+  }
+  if(fontChanges)fontChanges.onmessage=reloadFonts
+  else $('#manageFonts').onclick=()=>window.addEventListener('focus',reloadFonts,{once:true})
+}
+function bindFontUpload(panel,populate,afterUpload){
+  const file=panel.querySelector('#fontFile'),name=panel.querySelector('#fontName')
+  const status=panel.querySelector('#fontStatus'),apply=panel.querySelector('#applyWeights')
   file.onchange=()=>{
     const first=file.files[0]?.name||''
     const base=first.replace(/\.ttf$/i,'')
     name.value=(base.replace(/[-_ ](?:thin|(?:extra)?light|regular|medium|(?:semi|extra)?bold|black|italic|[1-9]00)(?:italic)?$/i,'')||base).slice(0,60)
     status.textContent=''
-    apply.hidden=true
+    if(apply)apply.hidden=true
   }
   async function uploadFile(selected,family){
     if(!/\.ttf$/i.test(selected.name) || selected.size>2097152)
@@ -220,7 +259,7 @@ function bindFonts(style){
       if(!file.files.length || !family)throw Error('Bitte Dateien auswählen und einen Familiennamen angeben.')
       const errors=[]
       let result
-      apply.hidden=true
+      if(apply)apply.hidden=true
       for(const selected of file.files){
         status.textContent='Prüfe '+selected.name+' …'
         try{
@@ -231,26 +270,8 @@ function bindFonts(style){
       }
       if(result){
         await populate(result)
-        const regular=result.items.find(item=>item.name===family+' · 400 Regular')
-        const bold=result.items.find(item=>item.name===family+' · 700 Bold')
-        if(regular && bold){
-          apply.hidden=false
-          apply.onclick=()=>{
-            delete style.bodyWeight
-            delete style.titleWeight
-            delete style.headingWeight
-            style.bodyFont=regular.id
-            style.titleFont=bold.id
-            style.headingFont=bold.id
-            $('#bodyFont').value=regular.id
-            $('#titleFont').value=bold.id
-            $('#headingFont').value=bold.id
-            for(const select of controls)updateWeight(select).catch(error=>{status.textContent=error.message})
-            preview()
-            save()
-            apply.hidden=true
-          }
-        }
+        afterUpload?.(result,family)
+        fontChanges?.postMessage(null)
       }
       status.textContent=(file.files.length-errors.length)+' von '+file.files.length+' gespeichert. '+errors.join(' ')
       if(!errors.length)name.value=file.value=''
@@ -258,6 +279,6 @@ function bindFonts(style){
       status.textContent=error instanceof DOMException?'Die Schriftdatei ist ungültig.':error.message
     }finally{panel.inert=false}
   }
-  $('#uploadFont').onclick=()=>run(true)
+  panel.querySelector('#uploadFont').onclick=()=>run(true)
   run(false)
 }

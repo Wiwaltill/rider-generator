@@ -45,6 +45,33 @@ const assert=require('node:assert/strict')
  }
  await p.waitForSelector('.open-rider')
  await capture('overview')
+ await p.click('#fontLibraryNav')
+ await p.waitForSelector('#fontFile')
+ await p.setInputFiles('#fontFile',['public/jspdf/LiberationSerif-Regular.ttf','public/jspdf/LiberationSerif-Bold.ttf'])
+ await p.fill('#fontName','Test Schrift')
+ await p.click('#uploadFont')
+ await p.waitForSelector('#fontList h3')
+ assert.equal(await p.locator('#fontList h3').count(),1)
+ await p.click('#fontList button[aria-expanded]')
+ await p.waitForSelector('#fontList p:visible')
+ await capture('design')
+ await p.setViewportSize({width:360,height:800})
+ await capture('design-mobile')
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await p.setViewportSize({width:1440,height:800})
+ await p.click('#fontList button[title=Umbenennen]')
+ await p.fill('#renameValue','Test Neu')
+ await p.click('#renameFont .btn-primary')
+ await p.waitForSelector('#renameFont',{state:'hidden'})
+ assert.equal(await p.locator('#fontList h3').count(),2)
+ await p.fill('#fontSearch','Test Neu')
+ await p.click('#fontList button[title=Löschen]')
+ await p.click('#confirm .btn-danger')
+ await p.waitForSelector('#fontList h3',{state:'detached'})
+ await p.fill('#fontSearch','')
+ assert.equal(await p.locator('#fontList h3').count(),1)
+ await p.click('#menu a[href="./"]')
+ await p.waitForSelector('.open-rider')
  for(const width of [320,393,768,1199,1200,1440]){
    await p.setViewportSize({width,height:800})
    for(const colorScheme of ['dark','light']){
@@ -1456,6 +1483,10 @@ const assert=require('node:assert/strict')
  const privateId=(await privateFont.json()).selected
  assert(privateId)
  assert.equal((await fonts(member,otherToken,{operation:'load',id:privateId})).status(),404)
+ for(const operation of ['delete','rename']){
+   assert.equal((await fonts(member,otherToken,{operation,id:privateId,previous:'Privat',name:'Neu'})).status(),404)
+ }
+ assert.equal((await fonts(p,ownerToken,{operation:'delete',id:uploadedFont,previous:'Test Serif · 400 Regular'})).status(),409)
  const planData={operation:'create',name:'Privat',stage:grouped}
  const planId=(await (await plans(p,ownerToken,planData)).json()).selected
  assert(planId)
@@ -1468,9 +1499,10 @@ const assert=require('node:assert/strict')
  const layouts=async(page,data)=>page.request.post(base+'?action=layoutTemplate',{
    headers:{'X-CSRF-Token':await page.inputValue('[name=csrf]')},data
  })
- const layout={header:'inline',ink:'#000000',accent:'#123456',paper:'#ffffff',columns:true,logo:'',showName:true,size:22}
+ const layout={titleFont:privateId,header:'inline',ink:'#000000',accent:'#123456',paper:'#ffffff',columns:true,logo:'',showName:true,size:22}
  const {selected:layoutId}=await (await layouts(p,{operation:'create',name:'Privat',layout})).json()
  assert(layoutId)
+ assert.equal((await fonts(p,ownerToken,{operation:'delete',id:privateId,previous:'Privat'})).status(),409)
  assert.deepEqual((await (await layouts(member,{operation:'list'})).json()).items,[])
  assert.equal((await layouts(member,{operation:'load',id:layoutId})).status(),404)
  await layouts(member,{operation:'delete',id:layoutId})

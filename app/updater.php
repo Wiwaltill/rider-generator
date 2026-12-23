@@ -14,7 +14,7 @@ $updateState=PortalSuiteUpdater\run([
         'public/fonts/NotoSerif.ttf','public/fonts/NotoSerif-OFL.txt',
         'public/fonts/NotoSansMono.ttf','public/fonts/NotoSansMono-OFL.txt',
         'public/harfbuzz/instance.js','public/harfbuzz/harfbuzz-subset.wasm','public/harfbuzz/LICENSE.txt',
-        'app/fonts.php','public/fonts.js','app/save.php','app/brand.php','app/design.php','app/sso.php','app/Portal.php','app/updater.php',
+        'app/font-library.php','public/font-library.js','app/fonts.php','public/fonts.js','app/save.php','app/brand.php','app/design.php','app/sso.php','app/Portal.php','app/updater.php',
         'public/index.php','public/.htaccess','public/portal-login.php','public/app.js','public/theme.js',
         'app/texts.php','app/templates.php','public/texts.js','public/drag-lift.js','public/stage.js','public/frequencies.js','public/rider-design.js','public/pdf.js',
         'public/jspdf/LiberationSerif-Regular.ttf','public/jspdf/LiberationSerif-Bold.ttf',

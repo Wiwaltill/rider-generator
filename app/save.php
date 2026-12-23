@@ -122,6 +122,7 @@ if($action==='layoutTemplate' || $action==='stageTemplate'){
     if($operation==='create'){
         $name=is_string($data['name']??null)?trim($data['name']):'';
         $payload=$data[$stage?'stage':'layout']??null;
+        if(!$stage)$db->exec('BEGIN IMMEDIATE');
         $valid=$stage ? (validStage($payload) && $payload && !validFields($payload,9)) : validRiderLayout($payload);
         if($stage && isset($payload['size'],$payload['items'])){
             $valid=count($payload)===2 && validStageSize($payload['size']) && validStage($payload['items'])
@@ -133,6 +134,7 @@ if($action==='layoutTemplate' || $action==='stageTemplate'){
             [$owner,$name,json_encode($payload,JSON_THROW_ON_ERROR)]);
         if(!$stmt->rowCount()) stopRequest(409,'Dieser Vorlagenname ist bereits vergeben.');
         $id=(int)$db->lastInsertId();
+        if(!$stage)$db->exec('COMMIT');
     }elseif($operation==='load' && is_int($id)){
         $layout=sql($db,'SELECT layout FROM ' . $table . ' WHERE owner=? AND id=?',[$owner,$id])->fetchColumn();
         if(!$layout) stopRequest(404,'Vorlage nicht gefunden.');
@@ -151,6 +153,7 @@ $id=$data['id']??null;
 $operation=$data['operation']??'';
 if(!is_string($id) || !preg_match('/^[a-z0-9-]{1,48}$/D',$id) || !in_array($operation,['create','update','delete'],true))
     stopRequest(422,'Ungültiger Speichervorgang');
+$db->exec('BEGIN IMMEDIATE');
 if($operation!=='delete'){
     $p=$data['project']??null;
     if(!is_array($p) || !array_is_list($p) || !in_array(count($p),[5,6,7],true)
@@ -163,7 +166,6 @@ if($operation!=='delete'){
         foreach($rows as $row) if(!validFields($row,3)) stopRequest(422,'Zeile ungültig');
     }
 }
-$db->exec('BEGIN IMMEDIATE');
 if(!sql($db,'SELECT 1 FROM users WHERE id=? AND active=1 AND auth_version=?',[$user['id'],$user['auth_version']])->fetchColumn())
     stopRequest(403,'Kontorechte geändert.');
 $body=json_encode($data['project']??null,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
