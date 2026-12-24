@@ -1,9 +1,10 @@
 'use strict'
 const frequencyFactors={hz:1e-6,khz:1e-3,mhz:1,ghz:1e3}
+const frequencyFormat=new Intl.NumberFormat('de-DE',{minimumFractionDigits:3,maximumFractionDigits:6,useGrouping:false})
 function radioMHz(value,unit){
   const n=Number(value.replace(',','.'))*frequencyFactors[unit.toLowerCase()]
   if(!Number.isFinite(n) || n<.000001 || n>=1e10)return null
-  return n.toLocaleString('de-DE',{minimumFractionDigits:3,maximumFractionDigits:6,useGrouping:false})
+  return frequencyFormat.format(n)
 }
 // Read only named frequency columns. A report can contain several RF zones,
 // each with its own headers and separate primary and backup tables.
@@ -172,6 +173,15 @@ function bindFrequencyImport(panel){
         <button type="button" class="btn btn-sm btn-outline-secondary" data-add>+ Funkstrecke</button>
       </div>
       <p class="form-text">Abgewählte Einträge bleiben zur Bearbeitung gespeichert. Nur markierte erscheinen im PDF.</p>
+      <div data-import-summary class="small mb-2 border rounded bg-body-tertiary p-2" role="status" aria-atomic="true" ${importing?'':'hidden'}>
+        <div class="fw-semibold mb-1">Zusammenfassung</div>
+        <div class="row row-cols-2 row-cols-sm-4 g-1">
+          <div><strong>0</strong> neu</div>
+          <div><strong>0</strong> aktualisiert</div>
+          <div><strong>0</strong> entfernt</div>
+          <div><strong>0</strong> unverändert</div>
+        </div>
+      </div>
       <div class="d-flex flex-wrap align-items-center gap-2">
         <output class="small me-auto"></output>
         <button type="button" class="btn btn-outline-secondary" data-cancel>Abbrechen</button>
@@ -186,6 +196,58 @@ function bindFrequencyImport(panel){
     find('[data-mode]').onchange=sync
     const entries=new Set()
     const activeEntries=()=>Array.from(entries).filter(entry=>!entry.box.disabled && (!replace.checked || !entry.previous))
+    function channelData({box,name,value,kind,tunings,update}){
+      const alternatives=update?update.tunings:tunings
+      return {selected:box.checked,name:name.value.trim(),kind,
+        mhz:update?.mhz??radioMHz(value.value.trim(),'MHz'),
+        ...(kind==='channel' && alternatives?{tunings:alternatives}:{})}
+    }
+    const normalizedName=name=>name.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()
+    function summarize(current){
+      const rows=current.map(channelData)
+      const same=(a,b)=>a.name===b.name && a.mhz===b.mhz && a.selected===b.selected &&
+        a.kind===b.kind && JSON.stringify(a.tunings)===JSON.stringify(b.tunings)
+      let unchanged=0,updated=0
+      if(replace.checked){
+        // Match identical rows first so repeated names cannot consume a later exact match.
+        let remaining=saved,unmatched=rows
+        function matchBy(key){
+          const buckets=new Map()
+          for(const row of remaining){
+            const id=key(row)
+            if(!buckets.has(id))buckets.set(id,[])
+            buckets.get(id).push(row)
+          }
+          unmatched=unmatched.filter(row=>!buckets.get(key(row))?.pop())
+          remaining=Array.from(buckets.values()).flat()
+        }
+        matchBy(row=>JSON.stringify([row.name,row.mhz,row.kind,row.selected,row.tunings]))
+        unchanged=rows.length-unmatched.length
+        matchBy(row=>JSON.stringify([normalizedName(row.name),row.mhz]))
+        updated=rows.length-unmatched.length-unchanged
+        function nameCounts(list){
+          const counts=new Map()
+          for(const row of list){
+            const name=normalizedName(row.name)
+            if(name)counts.set(name,(counts.get(name)||0)+1)
+          }
+          return counts
+        }
+        const oldCounts=nameCounts(remaining)
+        for(const [name,count] of nameCounts(unmatched)){
+          if(count===1 && oldCounts.get(name)===1)updated++
+        }
+      }else{
+        current.forEach((entry,i)=>{
+          if(!entry.previous)return
+          if(same(rows[i],entry.original))unchanged++
+          else updated++
+        })
+      }
+      const matched=unchanged+updated
+      const counts=[rows.length-matched,updated,saved.length-matched,unchanged]
+      find('[data-import-summary]').querySelectorAll('strong').forEach((el,i)=>el.textContent=counts[i])
+    }
     function chooseSource(coordination){
       for(const {box,value,tunings,kind,previous,manual,change} of entries){
         if(manual || (importing && previous))continue
@@ -250,7 +312,7 @@ function bindFrequencyImport(panel){
     function matchSaved(){
       const changes=find('[data-changes]')
       const savedByName=new Map(),incoming=new Map()
-      const key=entry=>entry.name.value.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()
+      const key=entry=>normalizedName(entry.name.value)
       const cache=new Map()
       function frequencies(entry){
         if(!cache.has(entry))cache.set(entry,[radioMHz(entry.value.value.trim(),'MHz'),...(entry.tunings||[])].filter(Boolean))
@@ -361,6 +423,7 @@ function bindFrequencyImport(panel){
         total+=n
       }
       const current=activeEntries()
+      if(importing)summarize(current)
       const source=Array.from(entries).filter(e=>!e.manual && (!importing || !e.previous) && (!e.box.disabled || (e.change && !e.change.card.hidden)))
       find('[data-sources]').hidden=!source.some(e=>e.tunings || e.kind==='coordination')
       find('[data-inventory]').disabled=!source.some(e=>e.kind==='channel')
@@ -392,7 +455,7 @@ function bindFrequencyImport(panel){
         box.setAttribute('aria-label',(channel.name+' '+channel.mhz+' MHz').trim())
         name.value=channel.name
         value.value=channel.mhz
-        const entry={row,box,name,value,kind:channel.kind,previous,manual}
+        const entry={row,box,name,value,kind:channel.kind,previous,manual,original:channel}
         entries.add(entry)
         field.append(row)
         let picker
@@ -449,12 +512,7 @@ function bindFrequencyImport(panel){
       e.preventDefault()
       sync()
       if(submit.disabled)return
-      const channels=activeEntries().map(({box,name,value,kind,tunings,update})=>{
-        const alternatives=update?update.tunings:tunings
-        return {selected:box.checked,name:name.value.trim(),kind,
-          mhz:update?.mhz??radioMHz(value.value.trim(),'MHz'),
-          ...(kind==='channel' && alternatives?{tunings:alternatives}:{})}
-      }).sort(byMHz)
+      const channels=activeEntries().map(channelData).sort(byMHz)
       section[4]={channels,showNames:names.checked}
       dialog.close()
       update()
