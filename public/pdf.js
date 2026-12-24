@@ -325,12 +325,12 @@ async function riderDocument(project){
     for(let i=0;i<Math.max(...contacts.map(rows=>rows.length));i++){
       const advance=Math.max(...contacts.map(rows=>lineHeight(rows[i])))
       room(advance)
-      font(bodySize,false,style.bodyColor??muted)
-      contacts.forEach((rows,j)=>{if(rows[i])drawBody(rows[i],left+j*92,y,style.bodyColor??muted)})
+      contacts.forEach((rows,j)=>{if(rows[i])drawBody(rows[i],left+j*92,y)})
       y+=advance
     }
-  }else write(contact||(!compact && other),bodySize,false,style.bodyColor??muted)
+  }else write(contact||(!compact && other))
   if(!compact && groups.length){
+    if(contact || other)y+=7
     heading('Inhalt',8)
     for(const [[,label]] of groups){
       room(leading+2)

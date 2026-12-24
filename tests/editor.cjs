@@ -432,6 +432,24 @@ const assert=require('node:assert/strict')
  assert(await p.isChecked('[name=edition][value=long]'))
  assert.equal(await p.locator('article ol li').last().textContent(),'Bühnenplan')
  assert.equal(await p.locator('article section:last-child .plot').count(),1)
+ // Contacts inherit the resolved body colour even without a separate override.
+ await p.evaluate(async()=>{
+   const sample=structuredClone(active())
+   sample[0]=['Produktion','','','','','**Technik**','long','','Management']
+   sample[4]=[['text','Hinweise','Text','1']]
+   sample[5]={...riderStyles.classic,ink:'#000000',bodyFont:'Helvetica',headingFont:'Helvetica',titleFont:'Helvetica'}
+   for(const columns of [2,1]){
+     if(columns===1)sample[0][8]=''
+     const doc=await riderDocument(sample)
+     const commands=doc.internal.pages[2]
+     const entry=text=>commands.find(cmd=>cmd.includes('('+text+') Tj'))
+     const baseline=text=>Number(entry(text).match(/([\d.]+) Td/)[1])/doc.internal.scaleFactor
+     for(const label of ['Technik','Management'].slice(0,columns)){
+       if(!entry(label).includes('0. g'))throw Error('Incorrect contact colour')
+     }
+     if(baseline('Technik')-baseline('INHALT')<16)throw Error('Missing space above contents')
+   }
+ })
  const extendedPdf=await p.evaluate(async()=>{
    const doc=await riderDocument(active())
    return {pages:doc.getNumberOfPages(),pdf:doc.output('datauristring').split(',')[1]}
