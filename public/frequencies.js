@@ -160,6 +160,10 @@ function bindFrequencyImport(panel){
           <div class="small text-body-secondary">Nur angehakte Änderungen werden übernommen. Die bisherige Kanalauswahl bleibt erhalten.</div>
           <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-toggle-updates>Alle Änderungen auswählen</button>
         </div>
+        <div data-missing hidden class="mt-3">
+          <h3 class="fs-6 fw-semibold">In der neuen Datei nicht gefunden</h3>
+          <div class="small text-body-secondary">Prüfe auch manuell angelegte oder umbenannte Kanäle. Nur hier markierte Funkstrecken werden beim Übernehmen entfernt.</div>
+        </div>
         <div data-groups></div>
       </div>
       <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
@@ -212,6 +216,28 @@ function bindFrequencyImport(panel){
       for(const change of updates)change.check.checked=select
       sync()
     }
+    const missing=find('[data-missing]')
+    missing.onchange=sync
+    function showMissing(entry,absent){
+      if(absent && !entry.removal){
+        const label=document.createElement('label')
+        label.className='d-block border rounded p-2 mt-2'
+        label.innerHTML='<input type="checkbox" class="form-check-input" data-remove-missing> <span></span> entfernen'
+        missing.append(label)
+        entry.removal=label.querySelector('input')
+      }
+      if(!entry.removal)return
+      const label=entry.removal.parentElement
+      label.hidden=!absent
+      label.classList.toggle('d-block',absent)
+      if(!absent)entry.removal.checked=false
+      const name=entry.name.value.trim() || 'Ohne Kanalnamen'
+      label.querySelector('span').textContent=name+' · '+entry.value.value.trim()+' MHz'
+      const remove=entry.removal.checked
+      entry.row.hidden=remove
+      for(const input of entry.row.querySelectorAll('input'))input.disabled=remove
+      if(entry.picker)entry.picker.hidden=entry.picker.disabled=remove
+    }
     function matchSaved(){
       const changes=find('[data-changes]')
       const savedByName=new Map(),incoming=new Map()
@@ -230,12 +256,16 @@ function bindFrequencyImport(panel){
           savedByName.get(name).push(entry)
         }else incoming.set(name,(incoming.get(name)||0)+1)
       }
+      const present=new Set()
       let skipped=0,proposals=0
       for(const entry of entries){
         if(entry.previous || entry.manual)continue
         const name=key(entry)
         const matches=replace.checked?[]:savedByName.get(name)||[]
         const values=matches.length?frequencies(entry):[]
+        for(const candidate of matches){
+          if((name && matches.length===1) || values.some(value=>frequencies(candidate).includes(value)))present.add(candidate)
+        }
         const duplicate=matches.some(old=>{
           const known=frequencies(old)
           return values.length && values.every(value=>known.includes(value))
@@ -291,6 +321,14 @@ function bindFrequencyImport(panel){
         if(entry.picker)entry.picker.hidden=entry.picker.disabled=hidden
         if(duplicate)skipped++
       }
+      let missingCount=0
+      for(const entry of entries){
+        if(!entry.previous)continue
+        const absent=!replace.checked && !present.has(entry)
+        showMissing(entry,absent)
+        if(absent)missingCount++
+      }
+      missing.hidden=!missingCount
       changes.hidden=!proposals
       toggleUpdates.textContent=visibleUpdates().every(change=>change.check.checked)
         ?'Alle Änderungen abwählen':'Alle Änderungen auswählen'
@@ -318,7 +356,8 @@ function bindFrequencyImport(panel){
       find('[data-inventory]').disabled=!source.some(e=>e.kind==='channel')
       add.disabled=current.length>=1000
       submit.disabled=current.length>1000 || (replace.checked && !current.length)
-      submit.textContent=replace.checked?'Funkstrecken ersetzen':'Übernehmen'
+      const removals=missing.querySelectorAll('input:checked').length
+      submit.textContent=replace.checked?'Funkstrecken ersetzen':removals?'Übernehmen · '+removals+' entfernen':'Übernehmen'
       find('output').textContent=current.length>1000?'Maximal 1.000 Funkstrecken. Bitte reduzieren oder ersetzen.':total+' von '+current.length+' ausgewählt'
     }
     function group(title,channels,previous=false,manual=false){
@@ -374,7 +413,7 @@ function bindFrequencyImport(panel){
           }
         }
         value.oninput()
-        row.querySelector('button').onclick=()=>{entries.delete(entry);picker?.remove();row.remove();sync()}
+        row.querySelector('button').onclick=()=>{entries.delete(entry);entry.removal?.parentElement.remove();picker?.remove();row.remove();sync()}
         return name
       }
       channels.forEach(append)
