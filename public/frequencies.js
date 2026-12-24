@@ -147,6 +147,7 @@ function bindFrequencyImport(panel){
           <label><input class="form-check-input" type="radio" name="mode" data-replace> Ersetzen</label>
         </fieldset>
         <div class="small text-body-secondary mb-2" data-message></div>
+        <div class="small fw-semibold mb-2" role="status" data-skipped hidden></div>
         <div data-sources>
           <div class="small mb-1">${importing?'Auswahl für diese Datei':'Auswahl für diesen Abschnitt'}</div>
           <div class="d-flex flex-wrap gap-2">
@@ -174,7 +175,7 @@ function bindFrequencyImport(panel){
     find('[data-mode]').hidden=!importing || !saved.length
     find('[data-mode]').onchange=sync
     const entries=new Set()
-    const activeEntries=()=>Array.from(entries).filter(entry=>!replace.checked || !entry.previous)
+    const activeEntries=()=>Array.from(entries).filter(entry=>!entry.box.disabled && (!replace.checked || !entry.previous))
     function chooseSource(coordination){
       for(const {box,value,tunings,kind,previous,manual} of entries){
         if(manual || (importing && previous))continue
@@ -188,14 +189,39 @@ function bindFrequencyImport(panel){
     }
     find('[data-inventory]').onclick=()=>chooseSource(false)
     find('[data-coordination]').onclick=()=>chooseSource(true)
+    function matchSaved(){
+      const known=new Set()
+      function keys(entry){
+        const name=entry.name.value.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()
+        const mhz=radioMHz(entry.value.value.trim(),'MHz')
+        return [mhz,...(entry.tunings||[])].filter(Boolean).map(value=>JSON.stringify([name,value]))
+      }
+      // Compare only against saved rows. Distinct channels in one show may share MHz.
+      if(!replace.checked){
+        for(const entry of entries)if(entry.previous)for(const key of keys(entry))known.add(key)
+      }
+      let skipped=0
+      for(const entry of entries){
+        if(entry.previous || entry.manual)continue
+        const duplicate=known.size>0 && keys(entry).some(key=>known.has(key))
+        entry.row.hidden=duplicate
+        for(const input of entry.row.querySelectorAll('input'))input.disabled=duplicate
+        if(entry.picker)entry.picker.hidden=entry.picker.disabled=duplicate
+        if(duplicate)skipped++
+      }
+      const note=find('[data-skipped]')
+      note.hidden=!skipped
+      note.textContent=skipped+' bereits vorhanden · Nur neue Funkstrecken werden ergänzt.'
+    }
     function sync(){
+      if(importing && saved.length)matchSaved()
       let total=0
       for(const group of groups.children){
         group.disabled=replace.checked && group.hasAttribute('data-previous')
         if(group.disabled){group.hidden=true;continue}
         const all=group.querySelector('[data-select-all]')
-        const count=group.querySelectorAll('[data-radio-channel]').length
-        const n=group.querySelectorAll('[data-radio-channel]:checked').length
+        const count=group.querySelectorAll('[data-radio-channel]:enabled').length
+        const n=group.querySelectorAll('[data-radio-channel]:enabled:checked').length
         all.checked=count>0 && n===count
         all.indeterminate=n>0 && n<count
         group.hidden=!count
@@ -216,12 +242,12 @@ function bindFrequencyImport(panel){
       field.innerHTML=`<legend class="fs-6 fw-semibold my-2">${title}</legend>
         <label class="small"><input type="checkbox" class="form-check-input" data-select-all> Alle auswählen</label>`
       field.querySelector('input').onchange=e=>{
-        for(const box of field.querySelectorAll('[data-radio-channel]'))box.checked=e.target.checked
+        for(const box of field.querySelectorAll('[data-radio-channel]:enabled'))box.checked=e.target.checked
       }
       groups.append(field)
       function append(channel){
         const row=document.createElement('div')
-        row.className='d-flex align-items-center gap-2 py-2 border-bottom'
+        row.className='frequency-row align-items-center gap-2 py-2 border-bottom'
         row.innerHTML=`<input type="checkbox" class="form-check-input mt-0 flex-shrink-0" data-radio-channel>
           <input class="form-control form-control-sm" placeholder="Kanalname" maxlength="256" aria-label="Kanalname">
           <input class="form-control form-control-sm" inputmode="decimal" placeholder="MHz" required aria-label="Frequenz in MHz">
@@ -232,7 +258,7 @@ function bindFrequencyImport(panel){
         box.setAttribute('aria-label',(channel.name+' '+channel.mhz+' MHz').trim())
         name.value=channel.name
         value.value=channel.mhz
-        const entry={box,name,value,kind:channel.kind,previous,manual}
+        const entry={row,box,name,value,kind:channel.kind,previous,manual}
         entries.add(entry)
         field.append(row)
         let picker
@@ -251,6 +277,7 @@ function bindFrequencyImport(panel){
             else value.select()
             validate()
           }
+          entry.picker=picker
           field.append(picker)
         }
         const validate=()=>value.setCustomValidity(/^\d{1,10}([.,]\d{1,6})?$/.test(value.value.trim()) && radioMHz(value.value.trim(),'MHz')?'':'Positive MHz-Zahl mit bis zu sechs Nachkommastellen eingeben.')
@@ -286,6 +313,7 @@ function bindFrequencyImport(panel){
     dialog.onclose=()=>dialog.remove()
     find('form').onsubmit=e=>{
       e.preventDefault()
+      sync()
       if(submit.disabled)return
       const channels=activeEntries().map(({box,name,value,kind,tunings})=>({
         selected:box.checked,name:name.value.trim(),mhz:radioMHz(value.value.trim(),'MHz'),kind,...(tunings?{tunings}:{})

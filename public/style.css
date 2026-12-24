@@ -347,6 +347,7 @@ body:has(.drag-lift),body:has(.drag-lift) *{cursor:grabbing!important;user-selec
 dialog.frequency-dialog{width:42rem;max-width:calc(100vw - 1rem)}
 .frequency-dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 5rem)}
 .frequency-dialog fieldset{min-width:0}
+.frequency-dialog .frequency-row:not([hidden]){display:flex}
 .frequency-dialog [inputmode=decimal]+span{white-space:nowrap}
 .frequency-dialog .form-control{min-width:0}
 .frequency-dialog [inputmode=decimal]{flex:0 0 7rem}
