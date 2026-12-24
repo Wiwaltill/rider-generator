@@ -163,6 +163,7 @@ function bindFrequencyImport(panel){
         <div data-missing hidden class="mt-3">
           <h3 class="fs-6 fw-semibold">In der neuen Datei nicht gefunden</h3>
           <div class="small text-body-secondary">Prüfe auch manuell angelegte oder umbenannte Kanäle. Nur hier markierte Funkstrecken werden beim Übernehmen entfernt.</div>
+          <button type="button" class="btn btn-sm btn-outline-danger mt-2" data-toggle-missing>Alle zum Entfernen auswählen</button>
         </div>
         <div data-groups></div>
       </div>
@@ -218,6 +219,14 @@ function bindFrequencyImport(panel){
     }
     const missing=find('[data-missing]')
     missing.onchange=sync
+    const toggleMissing=find('[data-toggle-missing]')
+    const missingChecks=()=>Array.from(missing.querySelectorAll('label:not([hidden]) [data-remove-missing]'))
+    toggleMissing.onclick=()=>{
+      const checks=missingChecks()
+      const select=checks.some(check=>!check.checked)
+      for(const check of checks)check.checked=select
+      sync()
+    }
     function showMissing(entry,absent){
       if(absent && !entry.removal){
         const label=document.createElement('label')
@@ -321,14 +330,15 @@ function bindFrequencyImport(panel){
         if(entry.picker)entry.picker.hidden=entry.picker.disabled=hidden
         if(duplicate)skipped++
       }
-      let missingCount=0
       for(const entry of entries){
         if(!entry.previous)continue
         const absent=!replace.checked && !present.has(entry)
         showMissing(entry,absent)
-        if(absent)missingCount++
       }
-      missing.hidden=!missingCount
+      const checks=missingChecks()
+      missing.hidden=!checks.length
+      toggleMissing.textContent=checks.every(check=>check.checked)
+        ?'Alle abwählen':'Alle zum Entfernen auswählen'
       changes.hidden=!proposals
       toggleUpdates.textContent=visibleUpdates().every(change=>change.check.checked)
         ?'Alle Änderungen abwählen':'Alle Änderungen auswählen'
