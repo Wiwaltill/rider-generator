@@ -36,14 +36,16 @@ function legibleText(color){
 const sizeControls={
   titleSize:['Titel',12,44],
   headingSize:['Überschriften',9,24],
-  bodySize:['Fließtext',8,16]
+  bodySize:['Fließtext',8,16],
+  footerSize:['Fußzeile',6,12]
 }
 function typeSizes(project){
   const style=riderDesign(project),long=longEdition(project),plain=style.header==='standard'
   return {
     titleSize:style.titleSize??(plain?(long?28:18):long?34:style.header==='classic'?16:26),
     headingSize:style.headingSize??(plain?12:11),
-    bodySize:style.bodySize??(plain?10.5:long?10:9.5)
+    bodySize:style.bodySize??(plain?10.5:long?10:9.5),
+    footerSize:style.footerSize??8
   }
 }
 function sizePanel(){
@@ -56,13 +58,14 @@ function sizePanel(){
   </fieldset>`
 }
 const layoutColors={accent:'Akzentfarbe',paper:'Bühnenhintergrund'}
-const textColors={titleColor:'Titel',headingColor:'Überschriften',bodyColor:'Fließtext'}
+const textColors={titleColor:'Titel',headingColor:'Überschriften',bodyColor:'Fließtext',footerColor:'Fußzeile'}
 function typeColors(project){
   const style=riderDesign(project)
   return {
     titleColor:style.titleColor??(!longEdition(project) && style.header==='classic'?style.accent:style.ink),
     headingColor:style.headingColor??style.accent,
-    bodyColor:style.bodyColor??style.ink
+    bodyColor:style.bodyColor??style.ink,
+    footerColor:style.footerColor??'#666666'
   }
 }
 function colorFields(labels,values){
@@ -299,6 +302,8 @@ function bindDesign(style){
   bindFonts(style)
   bindTemplates('layout',style,result=>{
     clearInlineFonts(style)
+    delete style.footerFont
+    delete style.footerWeight
     delete style.bodyFont
     delete style.titleFont
     delete style.headingFont

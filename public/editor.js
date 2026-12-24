@@ -320,7 +320,7 @@ function preview(){
       const classes=[group[0][3]?'new-page':'',group.length===2?'pair':''].join(' ')
       return `<section class="${classes}">${group.map(row=>'<div>'+section(row)+'</div>').join('')}</section>`
     }).join('')}
-    ${details?'<div class="small text-center mt-3">'+e(details)+'</div>':''}`
+    ${details?'<div class="rider-footer text-center mt-3">'+e(details)+'</div>':''}`
   applyTextColors(paper)
   // Replacing the paper can temporarily collapse its scrollable height.
   viewport.scrollTop=scrollTop

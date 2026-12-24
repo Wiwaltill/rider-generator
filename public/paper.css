@@ -83,3 +83,5 @@ html:has(#previewDialog[open]){overflow:hidden}
 @media(max-width:991.98px){
   #preview:not(.expanded) .preview-toolbar{top:5rem}
 }
+
+.rider-paper .rider-footer{font-family:var(--footerFont,sans-serif);font-variation-settings:"wght" var(--footerWeight,400);font-size:var(--footerSize);color:var(--footerColor)}

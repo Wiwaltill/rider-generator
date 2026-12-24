@@ -29,7 +29,9 @@ Für eine einzelne **Schriftfarbe** markiere den Text und öffne das Palettensym
 
 Markiere im Textbaustein eine Passage und wähle **Aa**, um ihre Größe von 8 bis 36 pt in Schritten von 0,5 pt einzustellen. **Standardgröße** übernimmt wieder die Fließtextgröße des Riders.
 
-Unter **PDF-Layout → Schriftgrößen** kannst du Titel (12–44 pt), Überschriften (9–24 pt) und Fließtext (8–16 pt) in Schritten von 0,5 pt einstellen. Die Werte werden im Rider und in Layoutvorlagen gespeichert. **Schriftgrößen zurücksetzen** stellt die Standardwerte der aktuellen Fassung wieder her. Größere Texte können zusätzliche Seiten benötigen. Die Schriftgrößen in der Bühnenplangrafik und in den laufenden Kopf- und Fußzeilen bleiben gleich.
+Unter **PDF-Layout** stehen für die **Fußzeile** eigene Einstellungen für Schriftfamilie, Stärke, Größe und Farbe zur Verfügung. Sie gelten für Produktionsname, Version, Datum und Seitenzahl. Bis zur eigenen Schriftauswahl folgt die Familie dem Fließtext. Das Deckblatt bleibt frei.
+
+Unter **PDF-Layout → Schriftgrößen** kannst du Titel (12–44 pt), Überschriften (9–24 pt), Fließtext (8–16 pt) und Fußzeile (6–12 pt) in Schritten von 0,5 pt einstellen. Die Werte werden im Rider und in Layoutvorlagen gespeichert. **Schriftgrößen zurücksetzen** stellt die Standardwerte der aktuellen Fassung wieder her. Größere Texte können zusätzliche Seiten benötigen. Die Schriftgrößen in der Bühnenplangrafik und in den laufenden Kopf- und Fußzeilen bleiben gleich.
 
 Unter **Design** verwaltest du deine eigenen Schriften unabhängig vom Rider. Die Bibliothek gruppiert sie nach Familie. Klicke auf einen Schnitt für eine Vorschau. Mit dem Stift änderst du dessen Familiennamen. Rider und Vorlagen behalten ihre Zuordnung. Nur ungenutzte Schnitte lassen sich löschen. Der Link **Schriften verwalten** im PDF-Layout öffnet die Bibliothek in einem neuen Tab.
 

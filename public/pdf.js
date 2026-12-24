@@ -70,8 +70,11 @@ async function riderDocument(project){
     }))
     return faces
   }
-  const [body,title,headings,inline]=await Promise.all([
-    loadFont('bodyFont'),loadFont('titleFont'),sharedHeading?null:loadFont('headingFont'),loadInline()
+  const sharedFooter=effectiveFamily(style,'footerFont')===effectiveFamily(style,'bodyFont') &&
+    roleWeight(style,'footerFont')===roleWeight(style,'bodyFont')
+  const [body,title,headings,inline,footer]=await Promise.all([
+    loadFont('bodyFont'),loadFont('titleFont'),sharedHeading?null:loadFont('headingFont'),loadInline(),
+    sharedFooter?null:loadFont('footerFont')
   ])
   for(const face of passages.values()){
     const {id,weight,italic,name}=face
@@ -79,17 +82,18 @@ async function riderDocument(project){
     registerPdfFont(doc,data,false,name)
   }
   for(const [mode,data] of Object.entries(inline))registerPdfFont(doc,data,false,inlineNames[mode])
+  if(footer)registerPdfFont(doc,footer,false,'Footer')
   if(body)registerPdfFont(doc,body,false)
   if(title)registerPdfFont(doc,title,true)
   if(headings)registerPdfFont(doc,headings,true,'Heading')
   const left=16,width=178,right=194,bottom=274
   const compact=!longEdition(project)
-  const {titleSize,headingSize,bodySize}=typeSizes(project)
+  const {titleSize,headingSize,bodySize,footerSize}=typeSizes(project)
   const leading=bodySize*(compact?4.25/9.5:0.48)
   const headingStep=headingSize*5/11
   const titleStep=titleSize*0.45
   const {ink:navy,accent:blue,logo}=style
-  const {titleColor,headingColor,bodyColor}=typeColors(project)
+  const {titleColor,headingColor,bodyColor,footerColor}=typeColors(project)
   const muted=plain?'#444444':compact?navy:'#4a6078',line=plain?'#cccccc':'#ccd8e5'
   const wash=!compact && style.paper==='#f7fafc'?'#e8eff7':style.paper
   const picture=logo?doc.getImageProperties(logo):null
@@ -365,21 +369,30 @@ async function riderDocument(project){
     doc.link(left,entry.y-leading+1,width,leading+2,{pageNumber:entry.target})
   }
   const pages=doc.getNumberOfPages()
-  font(8,false,'#666666')
+  const legacy=style.footerSize==null && !style.footerColor && !style.footerFont && style.footerWeight==null
+  function footerFace(size,color){
+    if(native('footerFont'))doc.setFont('helvetica',usesBold(style,'footerFont')?'bold':'normal')
+    else doc.setFont(sharedFooter?'Rider':'Footer','normal')
+    doc.setFontSize(size).setTextColor(color)
+  }
+  footerFace(footerSize,footerColor)
+  const pageLabel=page=>'Seite '+(page-coverPages)+' / '+(pages-coverPages)
+  const numberWidth=doc.getTextWidth(pageLabel(pages))+6
+  const maxCenter=Math.min(76,width-2*numberWidth)
   const details=footerDetails(version,date)
-  const dateOnly=footerDetails('',date)
-  const suffix=dateOnly && version.trim()?' · '+dateOnly:''
-  const center=doc.getTextWidth(details)>76?fit(footerDetails(version,''),76-doc.getTextWidth(suffix))+suffix:details
-  const nameWidth=center?width/2-doc.getTextWidth(center)/2:135
+  const suffix=date && version.trim()?' · '+footerDetails('',date):''
+  const center=doc.getTextWidth(details)>maxCenter?fit(footerDetails(version,''),maxCenter-doc.getTextWidth(suffix))+suffix:details
+  const nameWidth=center?(width-doc.getTextWidth(center))/2:width-numberWidth
+  const baseline=287+Math.max(0,footerSize-9)*.35
   for(let page=1+coverPages;page<=pages;page++){
     doc.setPage(page)
     doc.setDrawColor(line).setLineWidth(.3).line(left,281,right,281)
-    font(8.5,false,muted)
-    doc.text(fit(production,nameWidth),left,287)
-    doc.text('Seite '+(page-coverPages)+' / '+(pages-coverPages),right,287,{align:'right'})
+    footerFace(legacy?8.5:footerSize,legacy?muted:footerColor)
+    doc.text(fit(production,nameWidth),left,baseline)
+    doc.text(pageLabel(page),right,baseline,{align:'right'})
     if(center){
-      font(8,false,'#666666')
-      doc.text(center,105,287,{align:'center'})
+      footerFace(footerSize,footerColor)
+      doc.text(center,105,baseline,{align:'center'})
     }
   }
   return doc

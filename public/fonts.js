@@ -3,7 +3,13 @@ const systemFonts={Helvetica:['Helvetica','Helvetica-Bold'],Arial:['Arial','Aria
 const variableFamilies={Roboto:'Roboto',NotoSerif:'Noto Serif',NotoSansMono:'Noto Sans Mono'}
 const staticFamilies=['Helvetica','Arial','Sans','Serif','Mono']
 const bundledFonts=[...staticFamilies,...Object.keys(variableFamilies)]
-function effectiveFamily(style,field){return style[field]||'Sans'}
+function effectiveFamily(style,field){
+  return style[field]||(field==='footerFont' && style.bodyFont)||'Sans'
+}
+function roleWeight(style,field){
+  if(field==='footerFont')return style.footerWeight??(style.footerFont?400:style.bodyWeight??400)
+  return style[weightKey(field)]??(field==='bodyFont'?400:700)
+}
 const loadedFonts=new Map()
 const fontChanges=typeof BroadcastChannel==='function'?new BroadcastChannel('rider-fonts-'+document.body.dataset.account):null
 function fontBase64(bytes){
@@ -58,10 +64,10 @@ function riderFont(id='Sans',bold=false,italic=false){
 }
 function weightKey(field){return field.replace('Font','Weight')}
 function usesBold(style,field){
-  return (style[weightKey(field)]??(field==='bodyFont'?400:700))>=550
+  return roleWeight(style,field)>=550
 }
 function fontWeight(style,field,[min,max]){
-  return Math.max(min,Math.min(max,style[weightKey(field)]??(field==='bodyFont'?400:700)))
+  return Math.max(min,Math.min(max,roleWeight(style,field)))
 }
 // Retain only the current cut per text role while editing the same document.
 const currentCuts=new Map()
@@ -94,7 +100,7 @@ async function instantiateCut(font,weight){
   }finally{clearTimeout(timer);worker.terminate()}
 }
 function previewFonts(paper,style){
-  for(const field of ['bodyFont','titleFont','headingFont']){
+  for(const field of ['bodyFont','titleFont','headingFont','footerFont']){
     const id=effectiveFamily(style,field),bold=usesBold(style,field)
     riderFont(id,bold).then(({key,range})=>{
       if(effectiveFamily(style,field)!==id || bold!==usesBold(style,field) || active()[5]!==style)return
@@ -105,7 +111,7 @@ function previewFonts(paper,style){
 }
 function fontControl(field,label){
   const key=weightKey(field)
-  return `<div class="col-md-4">
+  return `<div class="col-sm-6">
     <label class="w-100">${label}<select class="form-select mt-1" id="${field}" disabled></select></label>
     <div hidden class="mt-2">
       <label for="${key}">Schriftstärke</label> <output for="${key}"></output>
@@ -131,6 +137,7 @@ function fontPanel(){
       ${fontControl('titleFont','Titel')}
       ${fontControl('headingFont','Überschriften')}
       ${fontControl('bodyFont','Fließtext')}
+      ${fontControl('footerFont','Fußzeile')}
     </div>
     <p class="form-text mb-0">Die Regler zeigen nur verfügbare Stärken der gewählten Familie. Für Arial nutzt das PDF wie bisher Liberation Sans.</p>
     <details class="mt-3"><summary>Eigene Schriften hochladen</summary>
@@ -237,7 +244,7 @@ async function previewPassage(el,token,mode=0){
 }
 function bindFonts(style){
   const panel=$('#fontPanel'),status=$('#fontStatus')
-  const controls=[$('#titleFont'),$('#headingFont'),$('#bodyFont')]
+  const controls=[$('#titleFont'),$('#headingFont'),$('#bodyFont'),$('#footerFont')]
   function configure(select,family,current,commit){
     const field=select.id,key=weightKey(field),input=$('#'+key)
     const container=input.parentElement,output=container.querySelector('output')
@@ -246,7 +253,7 @@ function bindFonts(style){
     italic.checked=current?current.italic:!normal.length
     italic.parentElement.hidden=!normal.length || !slanted.length
     const cuts=italic.checked?slanted:normal
-    const target=current && current.min===current.max?current.min:style[key]??(field==='bodyFont'?400:700)
+    const target=current && current.min===current.max?current.min:roleWeight(style,field)
     container.hidden=false
     const note=$('#'+key+'Note')
     const readWeight=configureWeight(input,output,note,cuts,target)
@@ -261,6 +268,12 @@ function bindFonts(style){
       if(field==='bodyFont'){
         clearInlineFonts(style)
         if(!bundledFonts.includes(cut.id))Object.assign(style,inlineFonts(family,cut,weight))
+        if(!style.footerFont){
+          const footer=$('#footerFont')
+          footer.selectedIndex=select.selectedIndex
+          footer.selectedOptions[0].value=cut.id
+          configure(footer,family,cut,false)
+        }
       }
       previewFonts($('article'),style)
       save()
@@ -272,7 +285,7 @@ function bindFonts(style){
   async function populate({items}){
     const families=await fontFamilies(items)
     for(const select of controls){
-      const id=style[select.id]||'Sans'
+      const id=effectiveFamily(style,select.id)
       const choices=families.slice()
       if(!choices.some(group=>group.some(c=>c.id===id))){
         const font=await riderFont(id)
@@ -291,6 +304,7 @@ function bindFonts(style){
       const current=bundledFonts.includes(id)?null:family.find(c=>c.id===id)
       configure(select,family,current,false)
       select.onchange=()=>{
+        style[select.id]=select.value
         delete style[weightKey(select.id)]
         configure(select,choices[select.selectedIndex],null,true)
       }
@@ -304,6 +318,7 @@ function bindFonts(style){
     apply.hidden=false
     apply.onclick=()=>{
       for(const select of controls){
+        if(select.id==='footerFont')continue
         select.selectedIndex=Array.from(select.options).findIndex(option=>option.dataset.family===family)
         select.onchange()
       }
