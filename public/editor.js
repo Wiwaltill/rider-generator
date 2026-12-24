@@ -43,7 +43,7 @@ function formattedText(text){
   }).join('')
 }
 function applyTextColors(root){
-  for(const el of root.querySelectorAll('[data-passage-font]'))previewPassage(el,el.dataset.passageFont,Number(el.dataset.mode))
+  for(const el of root.querySelectorAll('[data-passage-font][data-mode]'))previewPassage(el,el.dataset.passageFont,Number(el.dataset.mode))
   for(const el of root.querySelectorAll('[data-inline-pt]'))el.style.fontSize=el.dataset.inlinePt+'pt'
   for(const el of root.querySelectorAll('[data-ink-color]'))el.style.color=el.dataset.inkColor
 }
@@ -367,6 +367,7 @@ function render(pasted){
       refresh()
     }
   }
+  if(tab===0 || tab===4)document.querySelectorAll('#editor textarea[data-index]').forEach(richField)
   if(tab===1)setupStage(data,pasted)
   if(tab===5)bindDesign(data)
   if(tab===4){
@@ -402,24 +403,24 @@ $('#editor').onclick = ({target})=>{
     const row=index<0?data.push(['text','Funkfrequenzen',[''],''])-1:index
     if(index<0 || !document.querySelector('[data-parts="'+row+'"]').closest('[data-section]').querySelector('[data-frequency-import]'))refresh()
     const input=$('[data-parts="'+row+'"] textarea')
-    if(input.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').click()
-    input.focus({preventScroll:true})
-    input.scrollIntoView({block:'center'})
+    if(input.rich.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').click()
+    input.rich.focus({preventScroll:true})
+    input.rich.scrollIntoView({block:'center'})
     return
   }
   if('choice' in d)return insertLibraryText(data,button)
   if('editPart' in d){
     const card=button.closest('[data-part]')
     const input=card.querySelector('textarea'),label=card.querySelector('[data-part-text]')
-    const edit=input.hidden
+    const edit=input.rich.hidden
     label.innerHTML=formattedText(input.value || 'Leerer Baustein')
     applyTextColors(label)
     card.querySelector('[data-format-tools]').hidden=!edit
     label.hidden=edit
-    input.hidden=!edit
+    input.rich.hidden=!edit
     button.setAttribute('aria-pressed',String(edit))
     button.querySelector('i').className=edit?'bi bi-check-lg':'bi bi-pencil'
-    if(edit)input.focus()
+    if(edit)input.rich.focus()
     return
   }
   if('empty' in d || 'copyText' in d){
@@ -427,8 +428,8 @@ $('#editor').onclick = ({target})=>{
     data.push('empty' in d?['text','','','']:copiedBlock())
     refresh()
     const input=$('#editor textarea[data-row="'+first+'"]')
-    if(input.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').focus()
-    else input.focus()
+    if(input.rich.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').focus()
+    else input.rich.focus()
     return
   }
   if('removePart' in d){

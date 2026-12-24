@@ -322,3 +322,5 @@ body:has(.drag-lift),body:has(.drag-lift) *{cursor:grabbing!important;user-selec
 .frequency-list{max-height:min(40vh,20rem)}
 .frequency-list>div+div{border-top:1px solid var(--bs-border-color)}
 .frequency-list [type=text]{min-width:0}
+
+.rich-text { white-space:pre-wrap; overflow-wrap:anywhere; min-height:6rem; cursor:text; user-select:text; -webkit-user-select:text }

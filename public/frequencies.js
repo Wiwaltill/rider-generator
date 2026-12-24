@@ -211,10 +211,11 @@ function bindFrequencyImport(panel){
     if(!chosen.length)return
     const input=panel.closest('[data-section]').querySelector('[data-part] textarea')
     if(!input){status.textContent='Bitte zuerst einen Textbaustein hinzufügen.';return}
-    if(input.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').click()
+    if(input.rich.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').click()
     input.value+=(input.value && !input.value.endsWith('\n')?'\n':'')+chosen.join('\n')
     input.dispatchEvent(new Event('input',{bubbles:true}))
-    input.focus()
+    input.rich.reload()
+    input.rich.focus()
     file.value=''
     reset()
     status.textContent='Frequenzen übernommen.'

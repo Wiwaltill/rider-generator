@@ -73,132 +73,223 @@ function formatButtons(hidden=false){
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-font aria-label="Schriftart" aria-haspopup="dialog" title="Schriftart und Schriftstärke">Schriftart</button>
   </span>`
 }
-function toggleFormat(input,bit){
-  let {selectionStart:start,selectionEnd:end,value}=input
-  const selected=value.slice(start,end)
-  if(selected.trim()){
-    start+=selected.length-selected.trimStart().length
-    end-=selected.length-selected.trimEnd().length
+// The form field holds the portable rider text. Only text nodes and styles
+// produced by this editor are used when converting the editable view back.
+function encodeRuns(runs){
+  let result='',active=0
+  // At a shared boundary toggle only the changed emphasis bits. Closing and
+  // reopening all stars there would produce ambiguous runs of four or more.
+  function change(mode){
+    const changed=active^mode
+    if(active&changed&4)result+='++'
+    result+='*'.repeat(changed&3)
+    if(mode&changed&4)result+='++'
+    active=mode
   }
-  // Include matching delimiters around a selection so each style can be
-  // toggled independently, regardless of the order it was applied in.
-  let a=start,b=end
-  while(a>0 && b<value.length && start-a<5){
-    const token=value.slice(a-2,a)==='++'?'++':'*'
-    if(!value.slice(0,a).endsWith(token) || !value.startsWith(token,b))break
-    a-=token.length
-    b+=token.length
-  }
-  const lines=value.slice(a,b).split('\n')
-  function unpack(line){
-    const [,before,body,after]=line.match(/^(\s*)(.*?)(\s*)$/)
-    let inner=body,mode=0
-    while(inner.length>=2){
-      const token=inner.startsWith('++')?'++':'*'
-      if(!inner.startsWith(token) || !inner.endsWith(token) || inner.length<2*token.length)break
-      if((token==='++' && (mode&4)) || (token==='*' && (mode&3)===3))return {before,inner:body,after,mode:0}
-      const middle=inner.slice(token.length,-token.length)
-      if(token==='++' ? middle.includes('++') : /[^*]\*+[^*]/.test(middle))break
-      mode+=token==='++'?4:1
-      inner=middle
-    }
-    return {before,inner,after,mode}
-  }
-  const parts=lines.map(unpack)
-  const clear=parts.every(part=>!part.inner && lines.length>1 || (part.mode&bit))
-  let padding=0
-  const replacement=parts.map(({before,inner,after,mode})=>{
-    if(!inner && lines.length>1)return before+after
-    const next=clear?mode&~bit:mode|bit
-    const stars='*'.repeat(next&3),underline=next&4?'++':''
-    padding=stars.length+underline.length
-    return before+underline+stars+inner+stars+underline+after
-  }).join('\n')
-  if(lines.length>1)padding=0
-  if(input.maxLength>=0 && value.length-(b-a)+replacement.length>input.maxLength){
-    PortalToast('Für diese Formatierung ist der Text zu lang.','warning')
-    return
-  }
-  input.setRangeText(replacement,a,b)
-  input.focus({preventScroll:true})
-  input.setSelectionRange(a+padding,a+replacement.length-padding)
-  input.dispatchEvent(new Event('input',{bubbles:true}))
-}
-document.addEventListener('keydown',event=>{
-  if(event.defaultPrevented || event.isComposing || event.altKey || !(event.metaKey || event.ctrlKey))return
-  const key=event.key.toLowerCase()
-  if(!['b','i','u'].includes(key) || !event.target.matches('#editor textarea[data-index],form[action="?action=template"] textarea'))return
-  event.preventDefault()
-  if(!event.repeat)toggleFormat(event.target,{i:1,b:2,u:4}[key])
-})
-document.addEventListener('click',event=>{
-  const button=event.target.closest('[data-format-tools] button')
-  if(!button)return
-  const target=button.closest('[data-format-tools]').nextElementSibling
-  const input=target.matches('textarea')?target:target.querySelector('textarea')
-  if(button.hasAttribute('data-inline-font'))return chooseStyle(input,'font')
-  if(button.hasAttribute('data-ink'))return chooseStyle(input,'color')
-  if(button.hasAttribute('data-inline-size'))return chooseStyle(input,'size')
-  toggleFormat(input,button.hasAttribute('data-underline')?4:button.hasAttribute('data-bold')?2:1)
-})
-
-// Split existing spans at the selection boundaries instead of nesting tags.
-function setStyleRange(text,start,end,key,setting){
-  let result='',first,last
-  function append(value,ink,selected){
-    if(!value)return
-    if(ink)result+='['+key+'='+ink+']'
-    if(selected)first??=result.length
-    result+=value
-    if(selected)last=result.length
-    if(ink)result+='[/'+key+']'
-  }
-  let offset=0
-  for(const line of text.split('\n')){
-    if(offset)result+='\n'
-    if(start>=offset+line.length || end<=offset){
-      result+=line
-    }else{
-      const spans=styleSpans(line,key)
-      let from=0
-      function segment(a,b,ink){
-        let left=Math.max(a,Math.min(b,start-offset))
-        let right=Math.max(a,Math.min(b,end-offset))
-        // Keep matching emphasis markers with their text when formatting it.
-        if(left<right){
-          const prefix=line.slice(a,left),suffix=line.slice(right,b)
-          if(/^[*+]{1,5}$/.test(prefix) && prefix===Array.from(suffix).reverse().join('')){left=a;right=b}
-        }
-        append(line.slice(a,left),ink,false)
-        append(line.slice(left,right),setting,true)
-        append(line.slice(right,b),ink,false)
+  for(const {text,mode,color,size,font} of runs){
+    for(const [index,part] of text.split('\n').entries()){
+      if(index){change(0);result+='\n'}
+      if(!part)continue
+      const [,before,body,after]=part.match(/^(\s*)(.*?)(\s*)$/)
+      if(before){change(0);result+=before}
+      if(!body)continue
+      const tags=Object.entries({color,size,font}).filter(([,v])=>v)
+      if(tags.length){
+        change(0)
+        for(const [key,value] of tags.slice().reverse())result+='['+key+'='+value+']'
       }
-      for(const span of spans){
-        segment(from,span.start,null)
-        segment(span.from,span.to,span[key])
-        from=span.end
-      }
-      segment(from,line.length,null)
+      change(mode)
+      result+=body
+      if(tags.length || after)change(0)
+      for(const [key] of tags)result+='[/'+key+']'
+      result+=after
     }
-    offset+=line.length+1
   }
-  return {result,first,last}
+  change(0)
+  return result
 }
-function chooseStyle(input,key){
-  const {value,selectionStart:start,selectionEnd:end}=input
-  if(!value.slice(start,end).trim()){
-    input.focus({preventScroll:true})
-    return PortalToast('Bitte zuerst eine Textpassage markieren.','info')
+function passageSpan({text,mode,color,size,font}){
+  const span=document.createElement('span')
+  span.textContent=text
+  if(mode&1)span.style.fontStyle='italic'
+  if(mode&2)span.style.fontWeight='bold'
+  if(mode&4)span.style.textDecoration='underline'
+  if(color)span.style.color=color
+  if(size)span.style.fontSize=size+'pt'
+  if(font)previewPassage(span,font,mode)
+  return span
+}
+function richField(input){
+  if(input.rich)return
+  const box=document.createElement('div')
+  box.className=input.className+' rich-text'
+  box.setAttribute('contenteditable','plaintext-only')
+  if(box.contentEditable!=='plaintext-only')box.contentEditable='true'
+  box.setAttribute('role','textbox')
+  box.setAttribute('aria-multiline','true')
+  box.setAttribute('aria-label',input.getAttribute('aria-label')||input.labels?.[0]?.firstChild?.textContent?.trim()||'Text')
+  box.hidden=input.hidden
+  input.hidden=true
+  input.rich=box
+  input.after(box)
+  const tools=(input.closest('label')||input).previousElementSibling
+  const styles=new WeakMap()
+  let selection=[0,0]
+  const undo=[],redo=[]
+  function render(){
+    box.replaceChildren()
+    for(const {text,mode,color,size,font} of textRuns(input.value)){
+      const span=passageSpan({text,mode,color,size,font})
+      styles.set(span,{mode,color,size,font})
+      box.append(span)
+    }
   }
+  function read(){
+    const runs=[]
+    function walk(node,style){
+      if(node.nodeType===3 || node.nodeName==='BR'){
+        const text=node.nodeType===3?node.data:'\n'
+        const last=runs.at(-1)
+        if(last && ['mode','color','size','font'].every(key=>last[key]===style[key]))last.text+=text
+        else runs.push({...style,text})
+      }else for(const child of node.childNodes)walk(child,styles.get(child)||style)
+    }
+    walk(box,{mode:0})
+    return runs
+  }
+  function remember(){
+    const sel=getSelection()
+    if(!sel.rangeCount || !box.contains(sel.anchorNode) || !box.contains(sel.focusNode))return
+    const range=sel.getRangeAt(0),prefix=document.createRange()
+    prefix.selectNodeContents(box)
+    prefix.setEnd(range.startContainer,range.startOffset)
+    const start=prefix.toString().length
+    selection=[start,start+range.toString().length]
+  }
+  function select([start,end]){
+    box.focus({preventScroll:true})
+    const nodes=document.createTreeWalker(box,NodeFilter.SHOW_TEXT)
+    let offset=0,node
+    const range=document.createRange()
+    range.selectNodeContents(box)
+    let found=false
+    while((node=nodes.nextNode())){
+      const next=offset+node.length
+      if(!found && start<=next){range.setStart(node,start-offset);found=true}
+      if(end<=next){range.setEnd(node,end-offset);break}
+      offset=next
+    }
+    const sel=getSelection()
+    sel.removeAllRanges()
+    sel.addRange(range)
+    selection=[start,end]
+  }
+  function snapshot(){return {value:input.value,selection}}
+  function commit(value,range,redraw=true){
+    if(input.maxLength>=0 && value.length>input.maxLength){
+      render()
+      select(selection)
+      return PortalToast('Für diesen Baustein ist der Text zu lang.','warning')
+    }
+    if(value===input.value && !redraw)return
+    input.value=value
+    if(redraw){render();select(range)}
+    input.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  function checkpoint(){
+    undo.push(snapshot())
+    if(undo.length>80)undo.shift()
+    redo.length=0
+  }
+  function historyStep(back){
+    const source=back?undo:redo,target=back?redo:undo
+    if(!source.length)return
+    target.push(snapshot())
+    const state=source.pop()
+    commit(state.value,state.selection)
+  }
+  function format(key,bit){
+    remember()
+    const runs=read()
+    const value=runs.map(run=>run.text).join('')
+    let [start,end]=selection
+    const text=value.slice(start,end)
+    if(!text.trim())return PortalToast('Bitte zuerst eine Textpassage markieren.','info')
+    start+=text.length-text.trimStart().length
+    end-=text.length-text.trimEnd().length
+    const before=[],inside=[],after=[]
+    let pos=0
+    for(const run of runs){
+      const a=Math.max(0,start-pos),b=Math.max(0,end-pos)
+      const split=(dest,text)=>{if(text)dest.push({...run,text})}
+      split(before,run.text.slice(0,a))
+      split(inside,run.text.slice(a,b))
+      split(after,run.text.slice(b))
+      pos+=run.text.length
+    }
+    function apply(setting){
+      const clear=bit && inside.every(run=>!run.text.trim() || run.mode&bit)
+      for(const run of inside){
+        if(bit)run.mode=clear?run.mode&~bit:run.mode|bit
+        else run[key]=setting||undefined
+      }
+      checkpoint()
+      commit(encodeRuns([...before,...inside,...after]),[start,end])
+    }
+    if(bit)apply()
+    else chooseStyle(input,key,inside[0],value.slice(start,end),apply,()=>select([start,end]))
+  }
+  box.onblur=remember
+  tools.onmousedown=e=>{remember();e.preventDefault()}
+  tools.onclick=e=>{
+    const button=e.target.closest('button')
+    if(!button)return
+    const d=button.dataset
+    if('bold' in d || 'italic' in d || 'underline' in d)format(null,'bold' in d?2:'italic' in d?1:4)
+    else format('ink' in d?'color':'inlineSize' in d?'size':'font')
+  }
+  box.onkeydown=e=>{
+    if(e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey))return
+    const key=e.key.toLowerCase(),bit={i:1,b:2,u:4}[key]
+    if(!bit && key!=='z')return
+    e.preventDefault()
+    if(bit)format(null,bit)
+    else historyStep(!e.shiftKey)
+  }
+  box.onbeforeinput=e=>{
+    if(e.inputType.startsWith('history')){
+      e.preventDefault()
+      historyStep(e.inputType==='historyUndo')
+    }else{remember();checkpoint()}
+  }
+  box.oninput=()=>{
+    // Browsers may insert block elements for pasted lines and empty paragraphs.
+    if(box.querySelector('div,p,br')){
+      for(const block of box.querySelectorAll('div,p')){
+        if(block.childNodes.length===1 && block.firstChild.nodeName==='BR')block.replaceChildren()
+        block.replaceWith(block.previousSibling?'\n':'',...block.childNodes)
+      }
+      for(const br of box.querySelectorAll('br'))br.replaceWith(br.nextSibling?'\n':'')
+      select([box.textContent.length,box.textContent.length])
+    }
+    commit(encodeRuns(read()),null,false)
+    remember()
+  }
+  box.ondrop=e=>e.preventDefault()
+  box.onpaste=e=>{
+    e.preventDefault()
+    document.execCommand('insertText',false,e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n'))
+  }
+  input.oninvalid=e=>{e.preventDefault();box.focus();PortalToast('Bitte Text eingeben.','info')}
+  box.reload=render
+  render()
+}
+function chooseStyle(input,key,current,text,applyStyle,cancel){
   const project=input.closest('#editor')?active():null
   const sizing=key==='size'
   const choosingFont=key==='font'
   const logo=key==='color' && project?.[5]?.logo
   const fallback=project?typeColors(project).bodyColor:'#202020'
-  const lineStart=value.lastIndexOf('\n',start-1)+1
-  const lineEnd=value.indexOf('\n',start)
-  const current=styleSpans(value.slice(lineStart,lineEnd<0?undefined:lineEnd),key)
-    .find(span=>lineStart+span.start<=start && lineStart+span.end>=end)
   const dialog=document.createElement('dialog')
   dialog.className='border-0 rounded-3 bg-body text-body shadow p-3'
   dialog.setAttribute('aria-labelledby','inkTitle')
@@ -233,22 +324,18 @@ function chooseStyle(input,key){
   const sample=dialog.querySelector('#inkSample'),palette=dialog.querySelector('#inkPalette')
   const message=dialog.querySelector('[role=status]')
   sample.classList.add('bg-white','p-2','rounded','border')
-  sample.textContent=textRuns(value.slice(start,end)).map(run=>run.text).join('').slice(0,160)
+  sample.textContent=text.slice(0,160)
   function sync(color){
     sample.style.color=color
     picker.value=color
     for(const tone of palette.querySelectorAll('[data-tone]'))tone.setAttribute('aria-pressed',String(tone.dataset.tone===picker.value))
     message.textContent=project && luminance(color)>.18?'Geringer Kontrast auf Weiß.':''
   }
+  let applied=false
   function apply(setting){
-    const {result,first,last}=setStyleRange(value,start,end,key,setting)
-    if(first==null){message.textContent='Bitte Text innerhalb der Formatierung markieren.';return}
-    if(input.maxLength>=0 && result.length>input.maxLength){message.textContent='Für diese Formatierung ist der Text zu lang.';return}
+    applied=true
     dialog.close()
-    input.setRangeText(result,0,value.length)
-    input.focus({preventScroll:true})
-    input.setSelectionRange(first,last)
-    input.dispatchEvent(new Event('input',{bubbles:true}))
+    applyStyle(setting)
   }
   const size=dialog.querySelector('#passageSize')
   const family=dialog.querySelector('#passageFamily')
@@ -258,8 +345,7 @@ function chooseStyle(input,key){
     const layout=project?riderDesign(project):{}
     const [files,setting]=(current?.font||layout.bodyFont||(project?'Sans':'Helvetica')).split(':')
     const ids=files.split(',').filter(Boolean)
-    const line=value.slice(lineStart,lineEnd<0?undefined:lineEnd)
-    const mode=textRuns(line).find(run=>run.from+run.text.length>start-lineStart)?.mode||0
+    const mode=current.mode
     const groups=new Map()
     submit.disabled=true
     family.onchange=()=>{
@@ -315,7 +401,7 @@ function chooseStyle(input,key){
   dialog.querySelector('form').onsubmit=event=>{event.preventDefault();apply(family?family.dataset.token:sizing?size.valueAsNumber:picker.value)}
   dialog.querySelector('[data-clear-ink]').onclick=()=>apply(null)
   dialog.querySelector('.btn-close').onclick=()=>dialog.close()
-  dialog.onclose=()=>dialog.remove()
+  dialog.onclose=()=>{dialog.remove();if(!applied)cancel()}
   document.body.append(dialog)
   dialog.showModal()
   if(size){size.focus();size.select()}

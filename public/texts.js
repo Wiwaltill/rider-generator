@@ -3,6 +3,7 @@ function addFormatButtons(input){
   const field=input.closest('label')||input
   if(!field.previousElementSibling?.hasAttribute('data-format-tools'))
     field.insertAdjacentHTML('beforebegin',formatButtons())
+  richField(input)
 }
 function setupTexts(){
 document.querySelectorAll('form[action="?action=template"] textarea').forEach(addFormatButtons)
@@ -16,7 +17,9 @@ function addText(){
   const row=document.createElement('div')
   row.className='vstack gap-3 border-top pt-3'
   const label=creation.elements.content.closest('label').cloneNode(true)
+  label.querySelector('.rich-text')?.remove()
   const input=label.querySelector('textarea')
+  input.hidden=false
   input.name='extraContent[]'
   input.value=''
   row.append(label)
@@ -28,7 +31,7 @@ function addText(){
   row.append(remove)
   extra.append(row)
   countTexts()
-  input.focus()
+  input.rich.focus()
   return row
 }
 creation.querySelector('#addText').onclick=addText
@@ -94,7 +97,7 @@ for(const group of groups){
       return
     }
     category.value=group.dataset.group
-    creation.elements.content.focus()
+    creation.elements.content.rich.focus()
   }
 }
 setupTextOrder(document.querySelector('.text-groups'),creation.elements.csrf.value,()=>filter.onchange())
@@ -124,21 +127,11 @@ for(const entry of entries){
   const summary=entry.querySelector('[data-text]')
   const raw=summary.dataset.original??summary.textContent
   const content=()=>form?.elements.content.value??raw
-  if(raw.includes('[color=#') || raw.includes('[size=') || raw.includes('[font=')){
+  if(raw.includes('*') || raw.includes('++') || raw.includes('[color=#') || raw.includes('[size=') || raw.includes('[font=')){
     summary.dataset.original=raw
     for(const element of [summary,entry.querySelector('p.template-content')]){
       if(!element)continue
-      element.replaceChildren(...textRuns(raw).map(({text,mode,color,size,font})=>{
-        const span=document.createElement('span')
-        span.textContent=text
-        if(font)previewPassage(span,font,mode)
-        if(size)span.style.fontSize=size+'pt'
-        if(color)span.style.color=color
-        if(mode&1)span.style.fontStyle='italic'
-        if(mode&2)span.style.fontWeight='bold'
-        if(mode&4)span.style.textDecoration='underline'
-        return span
-      }))
+      element.replaceChildren(...textRuns(raw).map(passageSpan))
     }
   }
   entry.querySelector('[data-clone]').onclick=()=>{
@@ -146,11 +139,13 @@ for(const entry of entries){
     if(creation.elements.content.value || extra.childElementCount){
       const row=addText()
       row.querySelector('textarea').value=content()
+      row.querySelector('textarea').rich.reload()
       return
     }
     creation.elements.category.value=entry.dataset.category
     creation.elements.content.value=content()
-    creation.elements.content.focus()
+    creation.elements.content.rich.reload()
+    creation.elements.content.rich.focus()
   }
   if(form)entry.querySelector('[data-delete]').onclick=()=>{
     dialog.querySelector('p').textContent=content().slice(0,200)+(content().length>200?'…':'')
