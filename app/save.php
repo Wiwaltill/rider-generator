@@ -161,6 +161,7 @@ if($operation!=='delete'){
         || (count($p)>=6 && !validRiderLayout($p[5])) || !(validFields($p[0],6)
             || (validFields($p[0],9) && in_array($p[0][6],['compact','long'],true)))
         || !validStage($p[1]) || !validBlocks($p[4])) stopRequest(422,'Projekt ungültig');
+    if(!validPassageFonts($db,$user,riderPassages($p)))stopRequest(422,'Schrift nicht verfügbar.');
     foreach([$p[2],$p[3]] as $rows){
         if(!is_array($rows) || !array_is_list($rows)) stopRequest(422,'Liste ungültig');
         foreach($rows as $row) if(!validFields($row,3)) stopRequest(422,'Zeile ungültig');

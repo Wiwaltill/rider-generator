@@ -52,17 +52,40 @@ function validTrueType(string $bytes,?string &$cut,?array &$range=null): bool {
 }
 
 const RIDER_FONT_FIELDS=['titleFont','headingFont','bodyFont','italicFont','boldFont','boldItalicFont'];
+function passageFontIds(string $text): array {
+    preg_match_all('/\[font=([a-f0-9]{32}(?:,(?:[a-f0-9]{32})?){0,3})\]/',$text,$matches);
+    $ids=[];
+    foreach($matches[1] as $token)
+        foreach(explode(',',$token) as $id)if($id!=='')$ids[$id]=true;
+    return array_keys($ids);
+}
+function riderPassages(array $project): string {
+    return json_encode([$project[0]??[],$project[4]??[]],JSON_THROW_ON_ERROR);
+}
+function validPassageFonts(PDO $db,array $user,string $text): bool {
+    foreach(passageFontIds($text) as $id)if(!availableFont($db,$user,$id))return false;
+    return true;
+}
+function templateUsesFont(PDO $db,string $id,?int $uid=null): bool {
+    if(!$db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='templates'")->fetchColumn())return false;
+    $rows=sql($db,'SELECT content FROM templates WHERE instr(content,?)>0'.($uid===null?'':' AND (owner=? OR shared=1)'),
+        $uid===null?[$id]:[$id,$uid]);
+    foreach($rows as $row)if(in_array($id,passageFontIds($row['content']),true))return true;
+    return false;
+}
 function availableFont(PDO $db,array $user,string $id): bool {
     if(in_array($id,['Helvetica','Arial','Sans','Serif','Mono','Roboto','NotoSerif','NotoSansMono'],true)) return true;
     if(!preg_match('/^[a-f0-9]{32}$/D',$id)) return false;
     fontTable($db);
     $owner=sql($db,'SELECT owner FROM rider_fonts WHERE id=?',[$id])->fetchColumn();
     if($owner===false) return false;
-    if($owner===$user['id']) return true;
+    if($owner===$user['id'] || templateUsesFont($db,$id,$user['id'])) return true;
     $rows=sql($db,'SELECT r.body,r.owner,s.access FROM riders r LEFT JOIN shares s ON s.rider=r.id AND s.uid=? WHERE instr(r.body,?)>0',[$user['id'],$id]);
     foreach($rows as $row){
         if(!riderAccess($user,$row)) continue;
-        $layout=json_decode($row['body'],true,16)[5]??[];
+        $project=json_decode($row['body'],true,16);
+        if(in_array($id,passageFontIds(riderPassages($project)),true))return true;
+        $layout=$project[5]??[];
         foreach(RIDER_FONT_FIELDS as $field)
             if(($layout[$field]??null)===$id)return true;
     }
@@ -70,6 +93,7 @@ function availableFont(PDO $db,array $user,string $id): bool {
 }
 
 function fontInUse(PDO $db,string $id): bool {
+    if(templateUsesFont($db,$id))return true;
     $sources=['riders'=>'body'];
     if($db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='layout_templates'")->fetchColumn())
         $sources['layout_templates']='layout';
@@ -77,6 +101,7 @@ function fontInUse(PDO $db,string $id): bool {
         $rows=sql($db,"SELECT $column FROM $table WHERE instr($column,?)>0",[$id]);
         foreach($rows as $row){
             $data=json_decode($row[$column],true,16,JSON_THROW_ON_ERROR);
+            if($table==='riders' && in_array($id,passageFontIds(riderPassages($data)),true))return true;
             $layout=$table==='riders'?($data[5]??[]):$data;
             foreach(RIDER_FONT_FIELDS as $field)
                 if(($layout[$field]??null)===$id)return true;
@@ -108,7 +133,7 @@ function handleFonts(PDO $db,array $user,array $data): void {
         if($current===false)stopRequest(404,'Schrift nicht gefunden.');
         if(($data['previous']??null)!==$current)stopRequest(409,'Schrift wurde geändert. Bitte Seite neu laden.');
         if($operation==='delete'){
-            if(fontInUse($db,$id))stopRequest(409,'Diese Schrift wird noch in einem Rider oder einer Layoutvorlage verwendet.');
+            if(fontInUse($db,$id))stopRequest(409,'Diese Schrift wird noch in einem Rider oder einer Vorlage verwendet.');
             sql($db,'DELETE FROM rider_fonts WHERE owner=? AND id=?',[$owner,$id]);
         }else{
             $name=is_string($data['name']??null)?trim($data['name']):'';

@@ -110,6 +110,8 @@
 <?php endif ?>
 <?php if($page==='design' || $page==='editor'): ?>
 <script src="jspdf/jspdf.umd.min.js"></script>
+<?php endif ?>
+<?php if(in_array($page,['design','editor','texts'],true)): ?>
 <script src="fonts.js?v=<?= filemtime(__DIR__.'/../public/fonts.js') ?>"></script>
 <?php endif ?>
 <?php if($page==='design'): ?>

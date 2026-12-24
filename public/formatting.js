@@ -1,13 +1,14 @@
 'use strict'
 // One star switches italic, two bold, three both. ++ toggles underline. Only paired markers
 // within the same paragraph count, so stray stars remain literal text.
-// Only complete, same-line colour and size pairs are formatting.
+// Only complete, same-line style pairs are formatting.
 function styleSpans(line,key){
-  const pattern=key==='size'?/\[size=([89]|[12]\d|3[0-5]|(?:[89]|[12]\d|3[0-5])\.5|36)\]|\[\/size\]/g:/\[color=(#[\da-fA-F]{6})\]|\[\/color\]/g
+  const pattern=key==='font'?/\[font=(Helvetica|Arial|Sans|Serif|Mono|Roboto|NotoSerif|NotoSansMono|[a-f0-9]{32}(?:,(?:[a-f0-9]{32})?){0,3})\]|\[\/font\]/g:
+    key==='size'?/\[size=([89]|[12]\d|3[0-5]|(?:[89]|[12]\d|3[0-5])\.5|36)\]|\[\/size\]/g:/\[color=(#[\da-fA-F]{6})\]|\[\/color\]/g
   const spans=[]
   let open
   for(const match of line.matchAll(pattern)){
-    if(match[1])open={start:match.index,from:match.index+match[0].length,[key]:key==='size'?Number(match[1]):match[1].toLowerCase()}
+    if(match[1])open={start:match.index,from:match.index+match[0].length,[key]:key==='size'?Number(match[1]):key==='font'?match[1]:match[1].toLowerCase()}
     else if(open){
       spans.push({...open,to:match.index,end:match.index+match[0].length})
       open=null
@@ -35,7 +36,7 @@ function textRuns(text){
       }
       markers.push(marker)
     }
-    for(const key of ['color','size']){
+    for(const key of ['color','size','font']){
       for(const span of styleSpans(line,key)){
         markers.push({start:span.start,end:span.from,key,value:span[key]},{start:span.to,end:span.end,key})
       }
@@ -69,6 +70,7 @@ function formatButtons(hidden=false){
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-underline aria-label="Unterstreichen" title="Unterstreichen (Cmd/Strg + U)"><i class="bi bi-type-underline"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-ink aria-label="Schriftfarbe" aria-haspopup="dialog" title="Schriftfarbe"><i class="bi bi-palette"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-size aria-label="Schriftgröße" aria-haspopup="dialog" title="Schriftgröße">Aa</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-font aria-label="Schriftart" aria-haspopup="dialog" title="Schriftart">Schriftart</button>
   </span>`
 }
 function toggleFormat(input,bit){
@@ -134,6 +136,7 @@ document.addEventListener('click',event=>{
   if(!button)return
   const target=button.closest('[data-format-tools]').nextElementSibling
   const input=target.matches('textarea')?target:target.querySelector('textarea')
+  if(button.hasAttribute('data-inline-font'))return chooseStyle(input,'font')
   if(button.hasAttribute('data-ink'))return chooseStyle(input,'color')
   if(button.hasAttribute('data-inline-size'))return chooseStyle(input,'size')
   toggleFormat(input,button.hasAttribute('data-underline')?4:button.hasAttribute('data-bold')?2:1)
@@ -189,7 +192,8 @@ function chooseStyle(input,key){
   }
   const project=input.closest('#editor')?active():null
   const sizing=key==='size'
-  const logo=!sizing && project?.[5]?.logo
+  const choosingFont=key==='font'
+  const logo=key==='color' && project?.[5]?.logo
   const fallback=project?typeColors(project).bodyColor:'#202020'
   const lineStart=value.lastIndexOf('\n',start-1)+1
   const lineEnd=value.indexOf('\n',start)
@@ -199,13 +203,14 @@ function chooseStyle(input,key){
   dialog.className='border-0 rounded-3 bg-body text-body shadow p-3'
   dialog.setAttribute('aria-labelledby','inkTitle')
   dialog.innerHTML=`<div class="d-flex align-items-center justify-content-between mb-3">
-    <h2 class="h5 mb-0" id="inkTitle">${sizing?'Schriftgröße':'Schriftfarbe'}</h2>
+    <h2 class="h5 mb-0" id="inkTitle">${choosingFont?'Schriftart':sizing?'Schriftgröße':'Schriftfarbe'}</h2>
     <button class="btn-close" aria-label="Schließen" type="button"></button>
   </div>
   <div class="mb-3 text-break" id="inkSample"></div>
   <div id="inkPalette" class="mb-3" hidden></div>
   <form>
-    ${sizing?`<label class="form-label" for="passageSize">Schriftgröße in pt</label>
+    ${choosingFont?`<label class="form-label" for="passageFamily">Schriftfamilie</label>
+    <select class="form-select" id="passageFamily" required><option value="">Familie auswählen</option></select>`:sizing?`<label class="form-label" for="passageSize">Schriftgröße in pt</label>
     <input id="passageSize" type="number" class="form-control" min="8" max="36" step="0.5" required>
     <div class="form-text">8 bis 36 pt in Schritten von 0,5 pt</div>`:`
     <label for="inkHex" class="form-label">Eigene Farbe</label>
@@ -215,7 +220,7 @@ function chooseStyle(input,key){
     </div>`}
     <div class="form-text" role="status"></div>
     <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
-      <button type="button" class="btn btn-outline-secondary" data-clear-ink>${sizing?'Standardgröße':'Standardfarbe'}</button>
+      <button type="button" class="btn btn-outline-secondary" data-clear-ink>${choosingFont?'Standardschrift':sizing?'Standardgröße':'Standardfarbe'}</button>
       <button class="btn btn-primary" type="submit">Übernehmen</button>
     </div>
   </form>`
@@ -241,7 +246,25 @@ function chooseStyle(input,key){
     input.dispatchEvent(new Event('input',{bubbles:true}))
   }
   const size=dialog.querySelector('#passageSize')
-  if(sizing){
+  const family=dialog.querySelector('#passageFamily')
+  if(family){
+    family.onchange=()=>{
+      if(family.value)previewPassage(sample,family.value)
+      else sample.removeAttribute('style')
+    }
+    const populate=async items=>{
+      for(const group of await fontFamilies(items)){
+        const token=passageToken(group)
+        const selected=group.some(c=>c.id===current?.font.split(',')[0])
+        family.add(new Option(group[0].name,token,false,selected))
+      }
+      family.onchange()
+    }
+    fontRequest('list').then(data=>data.items).catch(()=>{
+      message.textContent='Eigene Schriften konnten nicht geladen werden.'
+      return []
+    }).then(populate).catch(error=>{message.textContent=error.message})
+  }else if(sizing){
     size.value=current?.size??(project?typeSizes(project).bodySize:10.5)
     size.oninput=()=>{if(size.validity.valid)sample.style.fontSize=size.value+'pt'}
     size.oninput()
@@ -251,7 +274,7 @@ function chooseStyle(input,key){
     picker.value=current?.color||fallback
     picker.oninput()
   }
-  dialog.querySelector('form').onsubmit=event=>{event.preventDefault();apply(sizing?size.valueAsNumber:picker.value)}
+  dialog.querySelector('form').onsubmit=event=>{event.preventDefault();apply(family?family.value:sizing?size.valueAsNumber:picker.value)}
   dialog.querySelector('[data-clear-ink]').onclick=()=>apply(null)
   dialog.querySelector('.btn-close').onclick=()=>dialog.close()
   dialog.onclose=()=>dialog.remove()

@@ -16,7 +16,7 @@ async function fontRequest(operation,fields={}){
     method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('[name=csrf]').value},
     body:JSON.stringify({operation,...fields})
   })
-  if(response.status===401)riderLoginRequired()
+  if(response.status===401 && typeof riderLoginRequired==='function')riderLoginRequired()
   if(!response.ok)throw Error([404,409,422].includes(response.status)?await response.text():'Schrift nicht verfügbar.')
   return response.json()
 }
@@ -177,6 +177,43 @@ function weightOptions(cuts){
   for(const {min,max} of cuts)for(let i=min;i<=max;i++)values.add(i)
   return [...values].sort((a,b)=>a-b)
 }
+async function fontFamilies(items){
+  const families=bundledFonts.map(id=>{
+    const name=variableFamilies[id]||(systemFonts[id]?id:'Liberation '+id)
+    return variableFamilies[id]?[{id,name,min:100,max:900}]:[400,700].map(w=>({id,name,min:w,max:w}))
+  })
+  const uploaded=new Map()
+  for(const cut of await Promise.all(items.map(familyCut))){
+    if(!uploaded.has(cut.name))uploaded.set(cut.name,[])
+    uploaded.get(cut.name).push(cut)
+  }
+  families.push(...uploaded.values())
+  return families
+}
+// Store the selected cuts so shared riders do not depend on the viewer's library.
+function passageToken(family){
+  const normal=family.filter(c=>!c.italic)
+  const base=closestCut(normal.length?normal:family,400)
+  if(bundledFonts.includes(base.id))return base.id
+  const cuts=inlineFonts(family,base,Math.max(base.min,Math.min(base.max,400)))
+  return [base.id,cuts.italicFont,cuts.boldFont===base.id?null:cuts.boldFont,cuts.boldItalicFont].join(',').replace(/,+$/,'')
+}
+function passageFace(token,mode){
+  const [base,italic,bold,both]=token.split(',')
+  const bundled=bundledFonts.includes(base)
+  const id=[base,italic,bold,both||bold||italic][mode&3]||base
+  return {id,weight:mode&2?700:400,italic:bundled && !!(mode&1) && base!=='NotoSansMono'}
+}
+async function previewPassage(el,token,mode=0){
+  const {id,weight,italic}=passageFace(token,mode)
+  el.dataset.passageFont=token
+  try{
+    const font=await riderFont(id,weight>=550,italic)
+    if(el.dataset.passageFont!==token)return
+    el.style.fontFamily=font.key
+    el.style.fontVariationSettings=font.range?'"wght" '+weight:''
+  }catch{el.title='Schrift nicht verfügbar.'}
+}
 function bindFonts(style){
   const panel=$('#fontPanel'),status=$('#fontStatus')
   const controls=[$('#titleFont'),$('#headingFont'),$('#bodyFont')]
@@ -223,16 +260,7 @@ function bindFonts(style){
     choose(commit)
   }
   async function populate({items}){
-    const families=bundledFonts.map(id=>{
-      const name=variableFamilies[id]||(systemFonts[id]?id:'Liberation '+id)
-      return variableFamilies[id]?[{id,name,min:100,max:900}]:[400,700].map(w=>({id,name,min:w,max:w}))
-    })
-    const uploaded=new Map()
-    for(const cut of await Promise.all(items.map(familyCut))){
-      if(!uploaded.has(cut.name))uploaded.set(cut.name,[])
-      uploaded.get(cut.name).push(cut)
-    }
-    families.push(...uploaded.values())
+    const families=await fontFamilies(items)
     for(const select of controls){
       const id=style[select.id]||'Sans'
       const choices=families.slice()

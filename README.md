@@ -21,6 +21,8 @@ Markiere eine Passage im Fließtext und drücke **Cmd+B** für Fett, **Cmd+I** f
 
 Für eine einzelne **Schriftfarbe** markiere den Text und öffne das Palettensymbol. Im Rider übernimmt ein Klick eine Logofarbe oder eine ihrer Abstufungen. Alternativ kannst du hier und in der Textbausteinbibliothek eine eigene Farbe wählen oder einen Hexwert eingeben. Die Markierung `[color=#123456]Text[/color]` speichert die konkrete Farbe. „Standardfarbe“ setzt die markierte Passage auf die Fließtextfarbe des jeweiligen Riders zurück.
 
+Über **Schriftart** kannst du einer markierten Passage eine mitgelieferte oder unter **Design** hochgeladene Schriftfamilie zuweisen. **Standardschrift** stellt für die Auswahl wieder die Fließtextschrift des Riders ein. Beim Teilen eines Riders oder Textbausteins werden die verwendeten Schriftschnitte für die Empfänger zugänglich.
+
 Markiere im Textbaustein eine Passage und wähle **Aa**, um ihre Größe von 8 bis 36 pt in Schritten von 0,5 pt einzustellen. **Standardgröße** übernimmt wieder die Fließtextgröße des Riders.
 
 Unter **PDF-Layout → Schriftgrößen** kannst du Titel (12–44 pt), Überschriften (9–24 pt) und Fließtext (8–16 pt) in Schritten von 0,5 pt einstellen. Die Werte werden im Rider und in Layoutvorlagen gespeichert. **Schriftgrößen zurücksetzen** stellt die Standardwerte der aktuellen Fassung wieder her. Größere Texte können zusätzliche Seiten benötigen. Die Schriftgrößen in der Bühnenplangrafik und in den laufenden Kopf- und Fußzeilen bleiben gleich.

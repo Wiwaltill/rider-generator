@@ -25,9 +25,16 @@ async function riderDocument(project){
     (style.headingWeight??700)===(style.titleWeight??700)
   const groups=sectionGroups(project)
   const inlineNames=['','Emphasis','Strong','StrongItalic']
+  const passages=new Map()
   const marked=new Set()
   for(const text of [contact,project[0][7],project[0][8],...groups.flat().map(row=>row[2])]){
-    if(text?.includes('*'))for(const {mode} of textRuns(text))if(mode&3)marked.add(mode&3)
+    if(!text)continue
+    for(const {mode,font} of textRuns(text)){
+      if(font){
+        const key=font+':'+(mode&3)
+        if(!passages.has(key))passages.set(key,{...passageFace(font,mode),name:'Passage'+passages.size})
+      }else if(mode&3)marked.add(mode&3)
+    }
   }
   async function loadInline(){
     const faces={}
@@ -66,6 +73,11 @@ async function riderDocument(project){
   const [body,title,headings,inline]=await Promise.all([
     loadFont('bodyFont'),loadFont('titleFont'),sharedHeading?null:loadFont('headingFont'),loadInline()
   ])
+  for(const face of passages.values()){
+    const {id,weight,italic,name}=face
+    const data=await pdfFont({bodyFont:id,bodyWeight:weight},'bodyFont',italic)
+    registerPdfFont(doc,data,false,name)
+  }
   for(const [mode,data] of Object.entries(inline))registerPdfFont(doc,data,false,inlineNames[mode])
   if(body)registerPdfFont(doc,body,false)
   if(title)registerPdfFont(doc,title,true)
@@ -156,9 +168,13 @@ async function riderDocument(project){
   }
   function room(height){if(y+height>bottom)startPage(true)}
   // Preserve jsPDF's normal wrapping unless a paragraph contains emphasis.
-  function bodyFace(mode,color,size=bodySize){
+  function bodyFace(mode,color,size=bodySize,token){
     font(size,false,color)
     mode&=3
+    if(token){
+      doc.setFont(passages.get(token+':'+mode).name,'normal')
+      return
+    }
     if(!mode)return
     if(native('bodyFont')){
       const bold=(mode&2) || usesBold(style,'bodyFont')
@@ -167,13 +183,13 @@ async function riderDocument(project){
   }
   function bodyLines(text,max){
     bodyFace(0,bodyColor)
-    if(!/\*|\+\+|\[color=#|\[size=/.test(text) || !textRuns(text).some(run=>run.mode || run.color || run.size))return doc.splitTextToSize(text,max)
+    if(!/\*|\+\+|\[color=#|\[size=|\[font=/.test(text) || !textRuns(text).some(run=>run.mode || run.color || run.size || run.font))return doc.splitTextToSize(text,max)
     const lines=[]
     for(const paragraph of text.split('\n')){
       let line=[],x=0
       function flush(){lines.push(line);line=[];x=0}
-      for(const {mode,text:part,color,size=bodySize} of textRuns(paragraph)){
-        bodyFace(mode,bodyColor,size)
+      for(const {mode,text:part,color,size=bodySize,font:token} of textRuns(paragraph)){
+        bodyFace(mode,bodyColor,size,token)
         for(const word of part.match(/\s+|\S+/gu)||[]){
           const width=doc.getTextWidth(word)
           if(x && x+width>max){
@@ -184,8 +200,8 @@ async function riderDocument(project){
           chunks.forEach((value,i)=>{
             if(i)flush()
             const last=line.at(-1)
-            if(last?.mode===mode && last.color===color && last.size===size)last.value+=value
-            else line.push({value,x,mode,color,size})
+            if(last?.mode===mode && last.color===color && last.size===size && last.token===token)last.value+=value
+            else line.push({value,x,mode,color,size,token})
             x+=doc.getTextWidth(value)
           })
         }
@@ -209,7 +225,7 @@ async function riderDocument(project){
       doc.text(line,x,top)
     }else for(const run of line){
       const ink=run.color||color
-      bodyFace(run.mode,ink,run.size)
+      bodyFace(run.mode,ink,run.size,run.token)
       doc.text(run.value,x+run.x,top)
       if(run.mode&4){
         const value=run===line.at(-1)?run.value.trimEnd():run.value

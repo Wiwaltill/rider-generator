@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/fonts.php';
 function installTemplates(PDO $db): void {
     $db->exec('CREATE TABLE IF NOT EXISTS template_seeds(name TEXT PRIMARY KEY)');
     $seed='production-requirements';
@@ -157,6 +158,7 @@ function changeTemplate(PDO $db,array $user,array $library): int {
             if($texts[$i]==='' || strlen($texts[$i])>80000)
                 throw new DomainException('Bitte den Text in Baustein '.($i+1).' prüfen.');
         }
+        if(!validPassageFonts($db,$user,implode("\n",$texts)))throw new DomainException('Schrift nicht verfügbar.');
         $shared=(int)($user['role']==='admin' && isset($_POST['shared']));
         if($existing && $existing['owner']!==$user['id']) $shared=1;
         if(!$id){
