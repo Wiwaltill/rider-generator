@@ -446,7 +446,8 @@ function byMHz(a,b){
 function radioLines(radio){
   if(!radio)return ''
   return radio.channels.filter(channel=>channel.selected).sort(byMHz).map(({name,mhz,kind})=>
-    [kind==='reserve'?'Reserve':kind==='coordination'?'Koordination':'',radio.showNames?name:'',mhz+' MHz']
+    !radio.showNames?mhz+' MHz':
+    [kind==='reserve'?'Reserve':kind==='coordination'?'Koordination':'',name,mhz+' MHz']
       .filter(Boolean).join(' · ')).join('\n')
 }
 function sectionText([,,text,,radio]){
