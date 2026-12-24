@@ -70,7 +70,8 @@ function frequencyShow(text){
     if(!/^\d{1,10}(?:[.,]\d+)?$/.test(value))return null
     return radioMHz(value,node.getAttribute('units')||node.getAttribute('unit')||node.closest('mic_channels')?.getAttribute('units')||'kHz')
   }
-  const lines=[],seen=new Set(),extra=[]
+  const lines=[],seen=new Set(),extra=[],inventory=new Map()
+  const key=name=>name.normalize('NFC').toLowerCase()
   let skipped=0,duplicates=0
   for(const node of xml.querySelectorAll('show > inventory > device > channel > frequency')){
     const value=mhz(node)
@@ -78,7 +79,10 @@ function frequencyShow(text){
     const name=node.parentElement.querySelector(':scope > channel_name')?.textContent.trim().replace(/\s+/g,' ')
     if(seen.has(value))duplicates++
     seen.add(value)
-    lines.push({name:name||'Kanal '+(lines.length+1),mhz:value,kind:'channel',selected:true})
+    const channel={name:name||'Kanal '+(lines.length+1),mhz:value,kind:'channel',selected:true}
+    lines.push(channel)
+    // Only explicit, unique inventory labels can identify a coordination alternative.
+    if(name)inventory.set(key(name),inventory.has(key(name))?null:channel)
   }
   for(const node of xml.querySelectorAll('show > coordinated_data_root > mic_channels > freq_entry > value')){
     const value=mhz(node)
@@ -86,6 +90,12 @@ function frequencyShow(text){
     if(seen.has(value))continue
     seen.add(value)
     const name=node.parentElement.querySelector(':scope > source_name')?.textContent.trim().replace(/\s+/g,' ')||''
+    const match=inventory.get(key(name))
+    if(match){
+      match.tunings??=[match.mhz]
+      match.tunings.push(value)
+      continue
+    }
     extra.push({name,mhz:value,kind:'coordination',selected:false})
   }
   if(!lines.length && !extra.length)throw Error('Keine unterstützten Funkfrequenzen in der Show gefunden.')
@@ -114,6 +124,7 @@ function bindFrequencyImport(panel){
   edit.onclick=()=>open()
   function open(lines=[],extra=[],message=''){
     const saved=section[4]?.channels||[]
+    if(lines.reduce((n,c)=>n+(c.tunings?.length||1),0)+extra.length>1000)throw Error('Die Datei enthält mehr als 1.000 Frequenzeinträge.')
     if(lines.length+extra.length+saved.length>1000)throw Error('Pro Abschnitt sind bis zu 1.000 Funkstrecken möglich.')
     const dialog=document.createElement('dialog')
     dialog.className='frequency-dialog border-0 rounded-3 bg-body text-body shadow p-3'
@@ -177,11 +188,34 @@ function bindFrequencyImport(panel){
         value.value=channel.mhz
         const entry={box,name,value,kind:channel.kind}
         entries.add(entry)
-        const validate=()=>value.setCustomValidity(/^\d{1,10}([.,]\d{1,6})?$/.test(value.value.trim()) && radioMHz(value.value.trim(),'MHz')?'':'Positive MHz-Zahl mit bis zu sechs Nachkommastellen eingeben.')
-        value.oninput=validate
-        validate()
-        row.querySelector('button').onclick=()=>{entries.delete(entry);row.remove();sync()}
         field.append(row)
+        let picker
+        if(channel.tunings){
+          entry.tunings=channel.tunings
+          picker=document.createElement('select')
+          picker.className='form-select form-select-sm my-1'
+          picker.setAttribute('aria-label','Frequenzquelle für '+channel.name)
+          picker.add(new Option('Eigene Frequenz',''))
+          for(const [i,mhz] of channel.tunings.entries()){
+            picker.add(new Option((i?'Koordination':'Geräteinventar')+' · '+mhz+' MHz',mhz))
+          }
+          picker.onchange=()=>{
+            if(picker.value)value.value=picker.value
+            else value.select()
+            validate()
+          }
+          field.append(picker)
+        }
+        const validate=()=>value.setCustomValidity(/^\d{1,10}([.,]\d{1,6})?$/.test(value.value.trim()) && radioMHz(value.value.trim(),'MHz')?'':'Positive MHz-Zahl mit bis zu sechs Nachkommastellen eingeben.')
+        value.oninput=()=>{
+          validate()
+          if(picker){
+            const mhz=radioMHz(value.value.trim(),'MHz')
+            picker.value=entry.tunings.includes(mhz)?mhz:''
+          }
+        }
+        value.oninput()
+        row.querySelector('button').onclick=()=>{entries.delete(entry);picker?.remove();row.remove();sync()}
         return name
       }
       channels.forEach(append)
@@ -205,8 +239,8 @@ function bindFrequencyImport(panel){
     dialog.onclose=()=>dialog.remove()
     find('form').onsubmit=e=>{
       e.preventDefault()
-      const channels=Array.from(entries,({box,name,value,kind})=>({
-        selected:box.checked,name:name.value.trim(),mhz:radioMHz(value.value.trim(),'MHz'),kind
+      const channels=Array.from(entries,({box,name,value,kind,tunings})=>({
+        selected:box.checked,name:name.value.trim(),mhz:radioMHz(value.value.trim(),'MHz'),kind,...(tunings?{tunings}:{})
       })).sort(byMHz)
       section[4]={channels,showNames:names.checked}
       dialog.close()
@@ -233,6 +267,7 @@ function bindFrequencyImport(panel){
       const text=new TextDecoder(encoding).decode(bytes)
       const {lines,skipped,extra=[],duplicates=0}=show?frequencyShow(text):frequencyReport(text)
       open(lines,extra,(lines.length+extra.length)+' erkannt · '+skipped+' übersprungen. '+
+        (lines.some(c=>c.tunings)?'Gleichnamige Koordinationswerte sind am Kanal auswählbar. ':'')+
         (duplicates?'Mehrere Kanäle haben dieselbe Frequenz. ':'')+
         (extra.length?'Koordinationswerte sind nicht unbedingt in Betrieb. ':'')+
         'Bitte Frequenzen und Einheiten prüfen.')

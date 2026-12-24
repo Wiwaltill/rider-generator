@@ -81,15 +81,23 @@ function validStage(mixed $items): bool {
     }
     return true;
 }
+function validMHz(mixed $value): bool {
+    return is_string($value) && preg_match('/^\d{1,10},\d{3,6}$/D',$value) && (float)str_replace(',','.',$value)>0;
+}
 function validRadioList(mixed $radio): bool {
     if(!is_array($radio) || count($radio)!==2 || !is_bool($radio['showNames']??null)
         || !is_array($radio['channels']??null) || !array_is_list($radio['channels']) || count($radio['channels'])>1000) return false;
     foreach($radio['channels'] as $channel){
+        if(is_array($channel) && array_key_exists('tunings',$channel)){
+            $values=$channel['tunings'];
+            if(($channel['kind']??null)!=='channel' || !is_array($values) || !array_is_list($values) || count($values)<2) return false;
+            foreach($values as $value) if(!validMHz($value)) return false;
+            unset($channel['tunings']);
+        }
         if(!is_array($channel) || count($channel)!==4 || !is_bool($channel['selected']??null)
             || !in_array($channel['kind']??null,['channel','reserve','coordination'],true)
             || !is_string($channel['name']??null) || strlen($channel['name'])>1024 || preg_match('/[\r\n]/',$channel['name'])
-            || !is_string($channel['mhz']??null) || !preg_match('/^\d{1,10},\d{3,6}$/D',$channel['mhz'])
-            || (float)str_replace(',','.',$channel['mhz'])<=0) return false;
+            || !validMHz($channel['mhz']??null)) return false;
     }
     return true;
 }
