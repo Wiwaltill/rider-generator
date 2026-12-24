@@ -431,7 +431,27 @@ const assert=require('node:assert/strict')
  await p.waitForSelector('article ol')
  assert(await p.isChecked('[name=edition][value=long]'))
  assert.equal(await p.locator('article ol li').last().textContent(),'Bühnenplan')
- assert.equal(await p.locator('article section:last-child .plot').count(),1)
+ assert.equal(await p.locator('article section:last-of-type .plot').count(),1)
+ await p.evaluate(async()=>{
+   const sample=structuredClone(active())
+   sample[0]=['Produktion','Veranstaltung','Ort','2026-03-15','3.2','','compact','','']
+   sample[4]=[['text','Hinweise','Text','1']]
+   sample[5]=standardLayout()
+   for(const edition of ['compact','long']){
+     sample[0][6]=edition
+     const doc=await riderDocument(sample)
+     for(let page=1;page<=doc.getNumberOfPages();page++){
+       const commands=doc.internal.pages[page].filter(cmd=>cmd.includes('Version 3.2') || cmd.includes('15.03.2026'))
+       if(page===1 && edition==='long'){
+         if(commands.length)throw Error('Unexpected cover footer')
+         continue
+       }
+       if(commands.length!==1 || !commands[0].includes('Version 3.2 · 15.03.2026'))throw Error('Incorrect footer')
+       const y=Number(commands[0].match(/([\d.]+) Td/)[1])/doc.internal.scaleFactor
+       if(Math.abs(y-10)>.1)throw Error('Incorrect footer position')
+     }
+   }
+ })
  // Contacts inherit the resolved body colour even without a separate override.
  await p.evaluate(async()=>{
    const sample=structuredClone(active())

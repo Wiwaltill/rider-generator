@@ -134,7 +134,6 @@ async function riderDocument(project){
       font(titleSize,true,titleColor)
       y=16+titleSize*.32
       write(plain?'Technical Rider':'TECHNICAL RIDER',titleSize,true,titleColor,titleStep)
-      if(version)write('Version '+version,9,true,blue,5)
       if(logo){
         const w=Math.min(110,picture.width*style.size/picture.height)
         y+=placeLogo(left+w/2,y,w,style.size)+5
@@ -158,11 +157,6 @@ async function riderDocument(project){
           doc.text(row,105,y,{align:'center'})
           y+=titleStep
         }
-      }
-      if(version){
-        font(8.5,true,blue)
-        doc.text(fit('Version '+version,width),right,y,{align:'right'})
-        y+=5
       }
     }
   }
@@ -313,9 +307,8 @@ async function riderDocument(project){
     if(names.length>6)names.splice(5,Infinity,fit(names.slice(5).join(' '),width))
     names.forEach((value,i)=>doc.text(value,105,y+14+i*10,{align:'center'}))
     startPage(true)
-    if(version)write('Version '+version,10,true,blue)
   }
-  write([event,venue,date.split('-').reverse().join('.')].filter(Boolean).join('   ·   '),11,true,style.bodyColor??muted,5.5)
+  write([event,venue].filter(Boolean).join('   ·   '),11,true,style.bodyColor??muted,5.5)
   const [, , , , , , ,intro,other]=project[0]
   const contents=[]
   if(!compact && intro){y+=4;write(intro);y+=3}
@@ -372,12 +365,22 @@ async function riderDocument(project){
     doc.link(left,entry.y-leading+1,width,leading+2,{pageNumber:entry.target})
   }
   const pages=doc.getNumberOfPages()
+  font(8,false,'#666666')
+  const details=footerDetails(version,date)
+  const dateOnly=footerDetails('',date)
+  const suffix=dateOnly && version.trim()?' · '+dateOnly:''
+  const center=doc.getTextWidth(details)>76?fit(footerDetails(version,''),76-doc.getTextWidth(suffix))+suffix:details
+  const nameWidth=center?width/2-doc.getTextWidth(center)/2:135
   for(let page=1+coverPages;page<=pages;page++){
     doc.setPage(page)
     doc.setDrawColor(line).setLineWidth(.3).line(left,281,right,281)
     font(8.5,false,muted)
-    doc.text(fit(production,135),left,287)
+    doc.text(fit(production,nameWidth),left,287)
     doc.text('Seite '+(page-coverPages)+' / '+(pages-coverPages),right,287,{align:'right'})
+    if(center){
+      font(8,false,'#666666')
+      doc.text(center,105,287,{align:'center'})
+    }
   }
   return doc
 }

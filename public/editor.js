@@ -309,16 +309,18 @@ function preview(){
     ${style.logo?'<img alt="Bandlogo" src="'+e(style.logo)+'">':''}
     <strong>Technical Rider</strong>
     ${!style.logo||style.showName?'<h1>'+e(name||'Neue Produktion')+'</h1>':''}
-    </div><div class="new-page kicker">${e(name||'Neue Produktion')}<span>${version?'Version '+e(version):''}</span></div>`:paperHeader(style,name,version)
+    </div><div class="new-page kicker">${e(name||'Neue Produktion')}</div>`:paperHeader(style,name)
+  const details=footerDetails(version,date)
   paper.innerHTML=header+`
-    <p>${[event,venue,date.split('-').reverse().join('.')].filter(Boolean).map(e).join(' · ')}</p>
+    <p>${[event,venue].filter(Boolean).map(e).join(' · ')}</p>
     ${long && intro?'<p>'+formattedText(intro)+'</p>':''}
     <div class="${long && contact && other?'pair':''}">${[contact,long?other:''].filter(Boolean).map(value=>'<p>'+formattedText(value)+'</p>').join('')}</div>
     ${long && groups.length?'<h3>Inhalt</h3><ol>'+groups.map(([[,label]])=>'<li>'+e(label)+'</li>').join('')+'</ol>':''}
     ${groups.map(group=>{
       const classes=[group[0][3]?'new-page':'',group.length===2?'pair':''].join(' ')
       return `<section class="${classes}">${group.map(row=>'<div>'+section(row)+'</div>').join('')}</section>`
-    }).join('')}`
+    }).join('')}
+    ${details?'<div class="small text-center mt-3">'+e(details)+'</div>':''}`
   applyTextColors(paper)
   // Replacing the paper can temporarily collapse its scrollable height.
   viewport.scrollTop=scrollTop

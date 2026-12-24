@@ -454,11 +454,13 @@ function sectionGroups(project){
   }
   return groups
 }
-function paperHeader(style,name,version){
+function footerDetails(version,date){
+  return [version.trim()?'Version '+version.trim():'',date.split('-').reverse().join('.')].filter(Boolean).join(' · ')
+}
+function paperHeader(style,name){
   const logo=style.logo?`<img alt="Kundenlogo" src="${escapeText(style.logo)}">`:''
   const title='<h1>'+escapeText(name||'Neue Produktion')+'</h1>'
-  const annotation=version?'Version '+escapeText(version):''
-  if(['standard','classic'].includes(style.header))return `<div class="kicker"><strong>Technical Rider</strong> <span>${annotation}</span></div>${logo}${!logo||style.showName?title:''}`
+  if(['standard','classic'].includes(style.header))return `<div class="kicker"><strong>Technical Rider</strong></div>${logo}${!logo||style.showName?title:''}`
   return `<div class="customer-heading ${style.header}">${logo}<strong>Technical Rider</strong></div>
-    ${!logo||style.showName?title:''}<div class="version">${annotation}</div>`
+    ${!logo||style.showName?title:''}`
 }
