@@ -134,6 +134,27 @@ const assert=require('node:assert/strict')
  assert.equal(await typing.innerText(),'Links Mitte Ende rechts')
  await typing.press('Control+z')
  assert.equal(await p.inputValue('#moreTexts textarea'),decorated)
+ const brush=p.locator('#moreTexts [data-format-brush]')
+ await brush.click()
+ assert.equal(await brush.getAttribute('aria-pressed'),'true')
+ await p.keyboard.press('Escape')
+ assert.equal(await brush.getAttribute('aria-pressed'),'false')
+ await typing.evaluate(el=>getSelection().collapse(el.firstChild.firstChild,2))
+ await brush.click()
+ const brushTarget=p.locator('#newText [name=content] + .rich-text')
+ await brushTarget.evaluate(el=>{
+   const node=document.createTreeWalker(el,NodeFilter.SHOW_TEXT).nextNode()
+   getSelection().setBaseAndExtent(node,0,node,5)
+ })
+ await p.locator('#newText [data-format-brush]').first().click()
+ assert.equal(await brush.getAttribute('aria-pressed'),'false')
+ assert.deepEqual(await brushTarget.evaluate(el=>{
+   const {text,mode,font,color,size}=textRuns(el.previousElementSibling.value)[0]
+   return {text,mode,font,color,size}
+ }),{text:'Bitte',mode:7,font:'Roboto:575',color:'#134fb0',size:19})
+ assert.equal(await typing.innerText(),'Links Mitte Ende rechts')
+ await brushTarget.press('Control+z')
+ assert.equal(await p.inputValue('#newText [name=content]'),'Bitte den rückwärtigen Bühneneingang öffnen.')
  await typing.fill('Zwei Stellplätze reservieren.')
  await p.locator('#moreTexts textarea').evaluate(el=>{
    const node=document.createTreeWalker(el.rich,NodeFilter.SHOW_TEXT).nextNode()

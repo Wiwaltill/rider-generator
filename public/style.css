@@ -330,8 +330,11 @@ body:has(.drag-lift),body:has(.drag-lift) *{cursor:grabbing!important;user-selec
 [data-format-tools]:not([hidden]) { display:flex; flex-wrap:wrap; column-gap:.25rem; align-items:center }
 [data-part] > .flex-grow-1 { min-width:0 }
 [data-format-tools] button { transition:none }
+[data-format-tools] button:has(i) { padding-inline:.35rem }
 [data-inline-font] { flex:1 1 7rem; min-width:0; max-width:13rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 [data-inline-size] { width:4.5rem; white-space:nowrap }
 [data-ink] { position:relative }
 .format-swatch { position:absolute; inset:auto 5px 2px; height:4px; background:currentColor; border-radius:2px; box-shadow:0 0 0 1px var(--bs-body-bg) }
 .format-mixed .format-swatch { background:linear-gradient(90deg,currentColor 50%,var(--bs-body-bg) 50%) }
+
+.painting-format .rich-text { cursor:crosshair; outline:2px dashed var(--brand); outline-offset:1px }

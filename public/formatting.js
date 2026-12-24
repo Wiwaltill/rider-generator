@@ -69,6 +69,7 @@ function formatButtons(hidden=false){
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-italic aria-label="Kursiv" title="Kursiv (Cmd/Strg + I)"><i class="bi bi-type-italic"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-underline aria-label="Unterstreichen" title="Unterstreichen (Cmd/Strg + U)"><i class="bi bi-type-underline"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-ink aria-label="Schriftfarbe" aria-haspopup="dialog" title="Schriftfarbe"><i class="bi bi-palette"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-format-brush aria-pressed="false" aria-label="Formatierung übertragen" title="Formatierung übertragen"><i class="bi bi-brush"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-clear-format aria-label="Formatierung entfernen" title="Formatierung entfernen"><i class="bi bi-eraser"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-size aria-label="Schriftgröße" aria-haspopup="dialog" title="Schriftgröße">Aa</button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-font aria-label="Schriftart" aria-haspopup="dialog" title="Schriftart und Schriftstärke">Schriftart</button>
@@ -209,6 +210,23 @@ function toolbarState(tools,box,styles,caretStyle){
   }))
   display([{}])
 }
+// Keep only style properties, never the source text or a reference to its field.
+let formatBrush=null
+function setFormatBrush(style){
+  formatBrush=style
+  document.body.classList.toggle('painting-format',!!style)
+  for(const button of document.querySelectorAll('[data-format-brush]')){
+    button.classList.toggle('active',!!style)
+    button.setAttribute('aria-pressed',String(!!style))
+    button.title=style?'Ziel markieren · Esc zum Abbrechen':'Formatierung übertragen'
+  }
+}
+document.addEventListener('keydown',event=>{
+  if(formatBrush && event.key==='Escape'){
+    event.preventDefault()
+    setFormatBrush(null)
+  }
+})
 function richField(input){
   if(input.rich)return
   const box=document.createElement('div')
@@ -233,6 +251,7 @@ function richField(input){
     return pending||caret
   }
   toolbarState(tools,box,styles,caretStyle)
+  if(formatBrush)setFormatBrush(formatBrush)
   const undo=[],redo=[]
   function render(runs=textRuns(input.value)){
     box.replaceChildren()
@@ -324,10 +343,31 @@ function richField(input){
     return {before,inside,after}
   }
   function format(key,bit){
+    if(formatBrush && key!=='brush')setFormatBrush(null)
     remember()
     const runs=read()
     const value=runs.map(run=>run.text).join('')
     let [start,end]=selection
+    if(key==='brush'){
+      if(!formatBrush){
+        const source=start===end?pending||caret:partition(runs,start,end).inside.find(run=>run.text.trim())
+        if(!source)return PortalToast('Bitte zuerst eine Textpassage markieren.','info')
+        const {mode,color,size,font}=source
+        setFormatBrush({mode,color,size,font})
+        select([end,end])
+        PortalToast('Jetzt Zieltext markieren. Esc bricht ab.','info')
+        return
+      }
+      const style=formatBrush
+      setFormatBrush(null)
+      if(start===end)return
+      const {before,after}=partition(runs,start,end)
+      const result=encodeRuns([...before,{...style,text:value.slice(start,end)},...after])
+      if(result===input.value)return
+      checkpoint()
+      commit(result,[start,end])
+      return
+    }
     if(key==='clear'){
       if(start===end){
         pending={mode:0}
@@ -368,6 +408,13 @@ function richField(input){
     if(bit)apply()
     else chooseStyle(input,key,inside[0],value.slice(start,end),apply,()=>select([start,end]))
   }
+  // Wait for the end of a mouse selection. Touch and keyboard users confirm
+  // with the brush after adjusting the selection handles.
+  box.addEventListener('pointerup',event=>{
+    if(!formatBrush || event.pointerType!=='mouse' || event.button!==0)return
+    const sel=getSelection()
+    if(!sel.isCollapsed && box.contains(sel.anchorNode) && box.contains(sel.focusNode))format('brush')
+  })
   box.onblur=()=>remember()
   box.rememberCaret=remember
   tools.onmousedown=e=>{remember();e.preventDefault()}
@@ -375,6 +422,7 @@ function richField(input){
     const button=e.target.closest('button')
     if(!button)return
     const d=button.dataset
+    if('formatBrush' in d)return format('brush')
     if('clearFormat' in d)return format('clear')
     if('bold' in d || 'italic' in d || 'underline' in d)format(null,'bold' in d?2:'italic' in d?1:4)
     else format('ink' in d?'color':'inlineSize' in d?'size':'font')
@@ -388,6 +436,7 @@ function richField(input){
     else historyStep(!e.shiftKey)
   }
   box.onbeforeinput=e=>{
+    if(formatBrush)setFormatBrush(null)
     if(e.inputType.startsWith('history')){
       e.preventDefault()
       historyStep(e.inputType==='historyUndo')
