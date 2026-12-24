@@ -324,3 +324,14 @@ body:has(.drag-lift),body:has(.drag-lift) *{cursor:grabbing!important;user-selec
 .frequency-list [type=text]{min-width:0}
 
 .rich-text { white-space:pre-wrap; overflow-wrap:anywhere; min-height:6rem; cursor:text; user-select:text; -webkit-user-select:text }
+
+[data-format-tools] .btn.active { background:var(--brand); border-color:var(--brand); color:var(--brand-ink) }
+[data-format-tools] .format-mixed { border-style:dashed; box-shadow:inset 0 -3px var(--brand) }
+[data-format-tools]:not([hidden]) { display:flex; flex-wrap:wrap; column-gap:.25rem; align-items:center }
+[data-part] > .flex-grow-1 { min-width:0 }
+[data-format-tools] button { transition:none }
+[data-inline-font] { flex:1 1 7rem; min-width:0; max-width:13rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+[data-inline-size] { width:4.5rem; white-space:nowrap }
+[data-ink] { position:relative }
+.format-swatch { position:absolute; inset:auto 5px 2px; height:4px; background:currentColor; border-radius:2px; box-shadow:0 0 0 1px var(--bs-body-bg) }
+.format-mixed .format-swatch { background:linear-gradient(90deg,currentColor 50%,var(--bs-body-bg) 50%) }

@@ -119,6 +119,96 @@ function passageSpan({text,mode,color,size,font}){
   if(font)previewPassage(span,font,mode)
   return span
 }
+// One listener for all fields, including dynamically added and reordered blocks.
+document.addEventListener('selectionchange',()=>{
+  document.activeElement?.updateFormatTools?.()
+})
+function toolbarState(tools,box,styles){
+  const buttons=[...tools.querySelectorAll('button')]
+  const [bold,italic,underline,ink,size,font]=['bold','italic','underline','ink','inline-size','inline-font'].map(key=>tools.querySelector('[data-'+key+']'))
+  const titles=new Map(buttons.map(button=>[button,button.title]))
+  const swatch=document.createElement('span')
+  swatch.className='format-swatch'
+  ink.append(swatch)
+  let last='',revision=0
+  function state(button,value,detail=''){
+    const mixed=value==='mixed'
+    button.classList.toggle('active',value===true)
+    button.classList.toggle('format-mixed',mixed)
+    if(!button.hasAttribute('aria-haspopup'))button.setAttribute('aria-pressed',String(value))
+    const suffix=mixed?'Gemischt':detail
+    button.title=titles.get(button)+(suffix?' · '+suffix:'')
+    button.setAttribute('aria-description',suffix)
+  }
+  function common(values){
+    return values.every(v=>v===values[0])?values[0]:'mixed'
+  }
+  function update(){
+    const sel=getSelection()
+    if(!sel.rangeCount || !box.contains(sel.anchorNode) || !box.contains(sel.focusNode))return
+    const range=sel.getRangeAt(0)
+    let selected=[]
+    if(range.collapsed){
+      let node=range.startContainer
+      if(node===box)node=box.childNodes[Math.max(0,range.startOffset-1)]
+      selected=[styles.get(node?.parentNode===box?node:node?.parentNode)||{}]
+    }else{
+      const walker=document.createTreeWalker(box,NodeFilter.SHOW_TEXT)
+      let node
+      while((node=walker.nextNode())){
+        if(!range.intersectsNode(node))continue
+        const start=node===range.startContainer?range.startOffset:0
+        const end=node===range.endContainer?range.endOffset:node.length
+        if(node.data.slice(start,end).trim())selected.push(styles.get(node.parentNode)||{})
+      }
+    }
+    display(selected.length?selected:[{}])
+  }
+  function display(selected){
+    const flag=bit=>common(selected.map(run=>!!(run.mode&bit)))
+    const values=[flag(2),flag(1),flag(4),...['color','size','font'].map(key=>common(selected.map(run=>run[key])))]
+    const signature=JSON.stringify(values)
+    if(signature===last)return
+    last=signature
+    const version=++revision
+    const [b,i,u,color,pt,token]=values
+    state(bold,b)
+    state(italic,i)
+    state(underline,u)
+    const project=box.closest('#editor')?active():null
+    const layout=project?riderDesign(project):null
+    const tone=color||(project?typeColors(project).bodyColor:null)
+    swatch.style.backgroundColor=tone && tone!=='mixed'?tone:''
+    state(ink,color==='mixed'?'mixed':!!color,tone||'Standardfarbe')
+    const points=pt||(project?typeSizes(project).bodySize:null)
+    size.textContent=pt==='mixed'?'—':points?String(points).replace('.',',')+' pt':'Aa'
+    state(size,pt==='mixed'?'mixed':!!pt,points?size.textContent:'Standardgröße')
+    const showFont=label=>{
+      if(version!==revision)return
+      font.textContent=label
+      state(font,token==='mixed'?'mixed':!!token,label)
+    }
+    if(token==='mixed')return showFont('Gemischt')
+    if(!token && !layout)return showFont('Schriftart')
+    const [files,weight]=(token||layout.bodyFont||'Sans').split(':')
+    const id=files.split(',')[0]
+    const strength=Number(weight)||(token?400:layout.bodyWeight??400)
+    if(bundledFonts.includes(id)){
+      const name=variableFamilies[id]||(systemFonts[id]?id:'Liberation '+id)
+      return showFont(name+' · '+strength)
+    }
+    showFont('Schriftart')
+    riderFont(id).then(({name})=>familyCut({id,name})).then(cut=>{
+      showFont(cut.name+' · '+Math.max(cut.min,Math.min(strength,cut.max)))
+    }).catch(()=>showFont('Schrift nicht verfügbar'))
+  }
+  box.updateFormatTools=update
+  box.addEventListener('focus',update)
+  box.addEventListener('blur',()=>queueMicrotask(()=>{
+    if(!document.activeElement?.closest('dialog,[data-format-tools]'))display([{}])
+  }))
+  display([{}])
+}
 function richField(input){
   if(input.rich)return
   const box=document.createElement('div')
@@ -134,6 +224,7 @@ function richField(input){
   input.after(box)
   const tools=(input.closest('label')||input).previousElementSibling
   const styles=new WeakMap()
+  toolbarState(tools,box,styles)
   let selection=[0,0]
   const undo=[],redo=[]
   function render(){
@@ -183,6 +274,7 @@ function richField(input){
     sel.removeAllRanges()
     sel.addRange(range)
     selection=[start,end]
+    box.updateFormatTools()
   }
   function snapshot(){return {value:input.value,selection}}
   function commit(value,range,redraw=true){
@@ -273,6 +365,7 @@ function richField(input){
       select([box.textContent.length,box.textContent.length])
     }
     commit(encodeRuns(read()),null,false)
+    box.updateFormatTools()
     remember()
   }
   box.ondrop=e=>e.preventDefault()
