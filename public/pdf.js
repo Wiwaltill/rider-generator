@@ -124,12 +124,8 @@ async function riderDocument(project){
     if(next){
       if(!plain)doc.setFillColor(blue).rect(left,12,width,1,'F')
       font(12,true)
-      doc.text(fit(production,130),left,22)
+      doc.text('Technical Rider',left,22)
       if(logo)placeLogo(right-19,15,38,10)
-      else{
-        font(8,true,blue)
-        doc.text(plain?'Technical Rider':'TECHNICAL RIDER',right,22,{align:'right'})
-      }
       y=31
       return
     }

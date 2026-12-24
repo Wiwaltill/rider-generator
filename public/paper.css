@@ -38,6 +38,8 @@ article.rider-paper{container-type:inline-size;color:var(--ink)}
 .rider-paper :is(.customer-heading,.rider-cover,.kicker) strong{color:var(--titleColor);font-size:var(--titleSize);line-height:1.15}
 .rider-paper .customer-heading{flex-wrap:wrap}
 .rider-paper .kicker{flex-wrap:wrap;align-items:center}
+.rider-paper .new-page.kicker{text-transform:none;letter-spacing:normal}
+.rider-paper .new-page.kicker img{height:5.62cqw;max-width:21.35%;margin:0;object-position:center}
 .rider-paper h3{color:var(--headingColor);font-family:var(--headingFont,sans-serif);font-variation-settings:"wght" var(--headingWeight,700);font-size:var(--headingSize);line-height:1.2}
 .rider-paper.compact h3{font-size:var(--headingSize)}
 .rider-paper :is(p,ol){color:var(--bodyColor);font-size:var(--bodySize)}

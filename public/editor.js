@@ -268,7 +268,7 @@ function preview(){
     ${style.logo?'<img alt="Bandlogo" src="'+e(style.logo)+'">':''}
     <strong>Technical Rider</strong>
     ${!style.logo||style.showName?'<h1>'+e(name||'Neue Produktion')+'</h1>':''}
-    </div><div class="new-page kicker">${e(name||'Neue Produktion')}</div>`:paperHeader(style,name)
+    </div><div class="new-page kicker">Technical Rider${style.logo?'<img alt="Bandlogo" src="'+e(style.logo)+'">':''}</div>`:paperHeader(style,name)
   const details=footerDetails(version,date)
   paper.innerHTML=header+`
     <p>${[event,venue].filter(Boolean).map(e).join(' · ')}</p>

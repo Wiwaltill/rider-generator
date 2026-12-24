@@ -656,6 +656,10 @@ const assert=require('node:assert/strict')
      sample[0][6]=edition
      const doc=await riderDocument(sample)
      for(let page=1;page<=doc.getNumberOfPages();page++){
+       if(page>1){
+         const titles=doc.internal.pages[page].filter(cmd=>cmd.includes('(Technical Rider) Tj'))
+         if(titles.length!==1 || Math.abs(Number(titles[0].match(/([\d.]+) [\d.]+ Td/)[1])/doc.internal.scaleFactor-16)>.01)throw Error('Incorrect continuation header')
+       }
        const commands=doc.internal.pages[page].filter(cmd=>cmd.includes('Version 3.2') || cmd.includes('15.03.2026'))
        const labels=doc.internal.pages[page].filter(cmd=>cmd.includes('(Seite '))
        if(page===1 && edition==='long'){
