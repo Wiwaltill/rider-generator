@@ -118,6 +118,22 @@ const assert=require('node:assert/strict')
  assert.equal(await p.inputValue('#moreTexts textarea'),'**Test** aXb')
  await typing.press('Control+z')
  assert.equal(await p.inputValue('#moreTexts textarea'),'**Test** ab')
+ // Reset a partial selection spanning several styles, then restore it in one step.
+ const decorated='[font=Roboto:575][size=19][color=#134fb0]++***Links Mitte***++[/color][/size][/font] *Ende rechts*'
+ await typing.evaluate((el,text)=>{
+   el.previousElementSibling.value=text
+   el.reload()
+   getSelection().setBaseAndExtent(el.firstChild.firstChild,6,el.lastChild.firstChild,4)
+ },decorated)
+ await p.click('#moreTexts [data-clear-format]')
+ assert.deepEqual(await typing.evaluate(el=>textRuns(el.previousElementSibling.value).map(
+   run=>[run.text,run.mode,run.color||'',run.size||0,run.font||''])),[
+   ['Links',7,'#134fb0',19,'Roboto:575'],[' Mitte Ende ',0,'',0,''],['rechts',1,'',0,'']
+ ])
+ assert.equal(await p.evaluate(()=>getSelection().toString()),'Mitte Ende')
+ assert.equal(await typing.innerText(),'Links Mitte Ende rechts')
+ await typing.press('Control+z')
+ assert.equal(await p.inputValue('#moreTexts textarea'),decorated)
  await typing.fill('Zwei Stellplätze reservieren.')
  await p.locator('#moreTexts textarea').evaluate(el=>{
    const node=document.createTreeWalker(el.rich,NodeFilter.SHOW_TEXT).nextNode()

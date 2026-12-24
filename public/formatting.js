@@ -69,6 +69,7 @@ function formatButtons(hidden=false){
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-italic aria-label="Kursiv" title="Kursiv (Cmd/Strg + I)"><i class="bi bi-type-italic"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-underline aria-label="Unterstreichen" title="Unterstreichen (Cmd/Strg + U)"><i class="bi bi-type-underline"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-ink aria-label="Schriftfarbe" aria-haspopup="dialog" title="Schriftfarbe"><i class="bi bi-palette"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-clear-format aria-label="Formatierung entfernen" title="Formatierung entfernen"><i class="bi bi-eraser"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-size aria-label="Schriftgröße" aria-haspopup="dialog" title="Schriftgröße">Aa</button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-font aria-label="Schriftart" aria-haspopup="dialog" title="Schriftart und Schriftstärke">Schriftart</button>
   </span>`
@@ -327,6 +328,19 @@ function richField(input){
     const runs=read()
     const value=runs.map(run=>run.text).join('')
     let [start,end]=selection
+    if(key==='clear'){
+      if(start===end){
+        pending={mode:0}
+        select([start,start])
+        return
+      }
+      const {before,inside,after}=partition(runs,start,end)
+      if(!inside.some(run=>run.mode || run.color || run.size || run.font))return
+      checkpoint()
+      const plain={mode:0,text:value.slice(start,end)}
+      commit(encodeRuns([...before,plain,...after]),[start,end])
+      return
+    }
     if(start===end){
       const current=pending||caret
       function prepare(setting){
@@ -361,6 +375,7 @@ function richField(input){
     const button=e.target.closest('button')
     if(!button)return
     const d=button.dataset
+    if('clearFormat' in d)return format('clear')
     if('bold' in d || 'italic' in d || 'underline' in d)format(null,'bold' in d?2:'italic' in d?1:4)
     else format('ink' in d?'color':'inlineSize' in d?'size':'font')
   }
@@ -376,7 +391,17 @@ function richField(input){
     if(e.inputType.startsWith('history')){
       e.preventDefault()
       historyStep(e.inputType==='historyUndo')
-    }else{remember();checkpoint()}
+    }else{
+      remember()
+      checkpoint()
+      // Chromium may clone styled spans on replacement, triggering style-src-attr.
+      // Let the browser insert into an empty field for a full-text replacement.
+      if(e.inputType==='insertText' && !e.isComposing && e.data && selection[0]===0 &&
+          selection[1]>0 && selection[1]===box.textContent.length){
+        box.replaceChildren()
+        select([0,0])
+      }
+    }
   }
   // Let the browser finish composing accented characters before styling them.
   box.oncompositionstart=()=>{
