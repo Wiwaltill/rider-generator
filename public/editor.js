@@ -35,7 +35,8 @@ function textParts(value){
 function formattedText(text){
   return textRuns(text).map(({text,mode})=>{
     const value=mode&1?'<em>'+escapeText(text)+'</em>':escapeText(text)
-    return mode&2?'<strong>'+value+'</strong>':value
+    const styled=mode&2?'<strong>'+value+'</strong>':value
+    return mode&4?'<u>'+styled+'</u>':styled
   }).join('')
 }
 function partEditor(value,row){
@@ -302,8 +303,8 @@ function preview(){
     </div><div class="new-page kicker">${e(name||'Neue Produktion')}<span>${version?'Version '+e(version):''}</span></div>`:paperHeader(style,name,version)
   paper.innerHTML=header+`
     <p>${[event,venue,date.split('-').reverse().join('.')].filter(Boolean).map(e).join(' · ')}</p>
-    ${long && intro?'<p>'+e(intro)+'</p>':''}
-    <div class="${long && contact && other?'pair':''}">${[contact,long?other:''].filter(Boolean).map(value=>'<p>'+e(value)+'</p>').join('')}</div>
+    ${long && intro?'<p>'+formattedText(intro)+'</p>':''}
+    <div class="${long && contact && other?'pair':''}">${[contact,long?other:''].filter(Boolean).map(value=>'<p>'+formattedText(value)+'</p>').join('')}</div>
     ${long && groups.length?'<h3>Inhalt</h3><ol>'+groups.map(([[,label]])=>'<li>'+e(label)+'</li>').join('')+'</ol>':''}
     ${groups.map(group=>{
       const classes=[group[0][3]?'new-page':'',group.length===2?'pair':''].join(' ')

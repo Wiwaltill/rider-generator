@@ -27,7 +27,7 @@ async function riderDocument(project){
   const inlineNames=['','Emphasis','Strong','StrongItalic']
   const marked=new Set()
   for(const text of [contact,project[0][7],project[0][8],...groups.flat().map(row=>row[2])]){
-    if(text?.includes('*'))for(const {mode} of textRuns(text))if(mode)marked.add(mode)
+    if(text?.includes('*'))for(const {mode} of textRuns(text))if(mode&3)marked.add(mode&3)
   }
   async function loadInline(){
     const faces={}
@@ -158,6 +158,7 @@ async function riderDocument(project){
   // Preserve jsPDF's normal wrapping unless a paragraph contains emphasis.
   function bodyFace(mode,color){
     font(bodySize,false,color)
+    mode&=3
     if(!mode)return
     if(native('bodyFont')){
       const bold=(mode&2) || usesBold(style,'bodyFont')
@@ -166,7 +167,7 @@ async function riderDocument(project){
   }
   function bodyLines(text,max){
     bodyFace(0,bodyColor)
-    if(!text.includes('*') || !textRuns(text).some(run=>run.mode))return doc.splitTextToSize(text,max)
+    if((!text.includes('*') && !text.includes('++')) || !textRuns(text).some(run=>run.mode))return doc.splitTextToSize(text,max)
     const lines=[]
     for(const paragraph of text.split('\n')){
       let line=[],x=0
@@ -200,6 +201,12 @@ async function riderDocument(project){
     }else for(const run of line){
       bodyFace(run.mode,color)
       doc.text(run.value,x+run.x,top)
+      if(run.mode&4){
+        const value=run===line.at(-1)?run.value.trimEnd():run.value
+        const start=x+run.x,baseline=top+bodySize*.055
+        if(value)doc.setDrawColor(color).setLineWidth(bodySize*.018)
+          .line(start,baseline,start+doc.getTextWidth(value),baseline)
+      }
     }
   }
   function write(text,size=bodySize,bold=false,color=bodyColor,spacing=leading,family='Rider'){
