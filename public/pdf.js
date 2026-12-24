@@ -167,12 +167,12 @@ async function riderDocument(project){
   }
   function bodyLines(text,max){
     bodyFace(0,bodyColor)
-    if((!text.includes('*') && !text.includes('++')) || !textRuns(text).some(run=>run.mode))return doc.splitTextToSize(text,max)
+    if(!/\*|\+\+|\[color=#/.test(text) || !textRuns(text).some(run=>run.mode || run.color))return doc.splitTextToSize(text,max)
     const lines=[]
     for(const paragraph of text.split('\n')){
       let line=[],x=0
       function flush(){lines.push(line);line=[];x=0}
-      for(const {mode,text:part} of textRuns(paragraph)){
+      for(const {mode,text:part,color} of textRuns(paragraph)){
         bodyFace(mode,bodyColor)
         for(const word of part.match(/\s+|\S+/gu)||[]){
           const width=doc.getTextWidth(word)
@@ -184,8 +184,8 @@ async function riderDocument(project){
           chunks.forEach((value,i)=>{
             if(i)flush()
             const last=line.at(-1)
-            if(last?.mode===mode)last.value+=value
-            else line.push({value,x,mode})
+            if(last?.mode===mode && last.color===color)last.value+=value
+            else line.push({value,x,mode,color})
             x+=doc.getTextWidth(value)
           })
         }
@@ -199,12 +199,13 @@ async function riderDocument(project){
       bodyFace(0,color)
       doc.text(line,x,top)
     }else for(const run of line){
-      bodyFace(run.mode,color)
+      const ink=run.color||color
+      bodyFace(run.mode,ink)
       doc.text(run.value,x+run.x,top)
       if(run.mode&4){
         const value=run===line.at(-1)?run.value.trimEnd():run.value
         const start=x+run.x,baseline=top+bodySize*.055
-        if(value)doc.setDrawColor(color).setLineWidth(bodySize*.018)
+        if(value)doc.setDrawColor(ink).setLineWidth(bodySize*.018)
           .line(start,baseline,start+doc.getTextWidth(value),baseline)
       }
     }

@@ -33,11 +33,15 @@ function textParts(value){
   return parts
 }
 function formattedText(text){
-  return textRuns(text).map(({text,mode})=>{
+  return textRuns(text).map(({text,mode,color})=>{
     const value=mode&1?'<em>'+escapeText(text)+'</em>':escapeText(text)
     const styled=mode&2?'<strong>'+value+'</strong>':value
-    return mode&4?'<u>'+styled+'</u>':styled
+    const content=mode&4?'<u>'+styled+'</u>':styled
+    return color?'<span data-ink-color="'+color+'">'+content+'</span>':content
   }).join('')
+}
+function applyTextColors(root){
+  for(const el of root.querySelectorAll('[data-ink-color]'))el.style.color=el.dataset.inkColor
 }
 function partEditor(value,row){
   const parts=textParts(value)
@@ -237,6 +241,7 @@ function insertLibraryText(rows,button){
   }
 }
 function bindSectionCards(){
+  applyTextColors($('#editor'))
   document.querySelectorAll('#riderSections [data-frequency-import]').forEach(bindFrequencyImport)
   document.querySelectorAll('#riderSections,[data-parts]').forEach(bindBlockOrder)
 }
@@ -310,6 +315,7 @@ function preview(){
       const classes=[group[0][3]?'new-page':'',group.length===2?'pair':''].join(' ')
       return `<section class="${classes}">${group.map(row=>'<div>'+section(row)+'</div>').join('')}</section>`
     }).join('')}`
+  applyTextColors(paper)
   // Replacing the paper can temporarily collapse its scrollable height.
   viewport.scrollTop=scrollTop
   schedulePreview()
@@ -403,6 +409,7 @@ $('#editor').onclick = ({target})=>{
     const input=card.querySelector('textarea'),label=card.querySelector('[data-part-text]')
     const edit=input.hidden
     label.innerHTML=formattedText(input.value || 'Leerer Baustein')
+    applyTextColors(label)
     card.querySelector('[data-format-tools]').hidden=!edit
     label.hidden=edit
     input.hidden=!edit

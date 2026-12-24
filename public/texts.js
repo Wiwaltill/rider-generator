@@ -121,7 +121,24 @@ filter.onchange=search.oninput=()=>{
 }
 for(const entry of entries){
   const form=entry.querySelector('form')
-  const content=()=>form?.elements.content.value ?? entry.querySelector('[data-text]').textContent
+  const summary=entry.querySelector('[data-text]')
+  const raw=summary.dataset.original??summary.textContent
+  const content=()=>form?.elements.content.value??raw
+  if(raw.includes('[color=#')){
+    summary.dataset.original=raw
+    for(const element of [summary,entry.querySelector('p.template-content')]){
+      if(!element)continue
+      element.replaceChildren(...textRuns(raw).map(({text,mode,color})=>{
+        const span=document.createElement('span')
+        span.textContent=text
+        if(color)span.style.color=color
+        if(mode&1)span.style.fontStyle='italic'
+        if(mode&2)span.style.fontWeight='bold'
+        if(mode&4)span.style.textDecoration='underline'
+        return span
+      }))
+    }
+  }
   entry.querySelector('[data-clone]').onclick=()=>{
     creator.open=true
     if(creation.elements.content.value || extra.childElementCount){
