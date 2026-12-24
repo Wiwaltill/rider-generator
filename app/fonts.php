@@ -53,7 +53,7 @@ function validTrueType(string $bytes,?string &$cut,?array &$range=null): bool {
 
 const RIDER_FONT_FIELDS=['titleFont','headingFont','bodyFont','italicFont','boldFont','boldItalicFont'];
 function passageFontIds(string $text): array {
-    preg_match_all('/\[font=([a-f0-9]{32}(?:,(?:[a-f0-9]{32})?){0,3})\]/',$text,$matches);
+    preg_match_all('/\[font=([a-f0-9]{32}(?:,(?:[a-f0-9]{32})?){0,3})(?::(?:[1-9][0-9]{0,2}|1000))?\]/',$text,$matches);
     $ids=[];
     foreach($matches[1] as $token)
         foreach(explode(',',$token) as $id)if($id!=='')$ids[$id]=true;

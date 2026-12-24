@@ -21,7 +21,7 @@ Markiere eine Passage im Fließtext und drücke **Cmd+B** für Fett, **Cmd+I** f
 
 Für eine einzelne **Schriftfarbe** markiere den Text und öffne das Palettensymbol. Im Rider übernimmt ein Klick eine Logofarbe oder eine ihrer Abstufungen. Alternativ kannst du hier und in der Textbausteinbibliothek eine eigene Farbe wählen oder einen Hexwert eingeben. Die Markierung `[color=#123456]Text[/color]` speichert die konkrete Farbe. „Standardfarbe“ setzt die markierte Passage auf die Fließtextfarbe des jeweiligen Riders zurück.
 
-Über **Schriftart** kannst du einer markierten Passage eine mitgelieferte oder unter **Design** hochgeladene Schriftfamilie zuweisen. **Standardschrift** stellt für die Auswahl wieder die Fließtextschrift des Riders ein. Beim Teilen eines Riders oder Textbausteins werden die verwendeten Schriftschnitte für die Empfänger zugänglich.
+Über **Schriftart** kannst du einer markierten Passage eine mitgelieferte oder unter **Design** hochgeladene Schriftfamilie zuweisen. Der Regler **Schriftstärke** bietet nur die verfügbaren Werte der gewählten Familie an. Bei einem einzelnen festen Schnitt bleibt er deaktiviert. Die Auswahl speichert Familie und Stärke zusammen. **Fett** wirkt zusätzlich auf die gewählte Grundstärke. **Standardschrift** stellt für die Auswahl wieder die Fließtextschrift des Riders ein. Beim Teilen eines Riders oder Textbausteins werden die verwendeten Schriftschnitte für die Empfänger zugänglich.
 
 Markiere im Textbaustein eine Passage und wähle **Aa**, um ihre Größe von 8 bis 36 pt in Schritten von 0,5 pt einzustellen. **Standardgröße** übernimmt wieder die Fließtextgröße des Riders.
 

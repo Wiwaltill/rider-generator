@@ -3,7 +3,7 @@
 // within the same paragraph count, so stray stars remain literal text.
 // Only complete, same-line style pairs are formatting.
 function styleSpans(line,key){
-  const pattern=key==='font'?/\[font=(Helvetica|Arial|Sans|Serif|Mono|Roboto|NotoSerif|NotoSansMono|[a-f0-9]{32}(?:,(?:[a-f0-9]{32})?){0,3})\]|\[\/font\]/g:
+  const pattern=key==='font'?/\[font=((?:Helvetica|Arial|Sans|Serif|Mono|Roboto|NotoSerif|NotoSansMono|[a-f0-9]{32}(?:,(?:[a-f0-9]{32})?){0,3})(?::(?:[1-9]\d{0,2}|1000))?)\]|\[\/font\]/g:
     key==='size'?/\[size=([89]|[12]\d|3[0-5]|(?:[89]|[12]\d|3[0-5])\.5|36)\]|\[\/size\]/g:/\[color=(#[\da-fA-F]{6})\]|\[\/color\]/g
   const spans=[]
   let open
@@ -46,7 +46,7 @@ function textRuns(text){
     const style={}
     for(const marker of markers){
       if(marker.key){
-        if(marker.start>from)runs.push({text:line.slice(from,marker.start),mode,...style})
+        if(marker.start>from)runs.push({text:line.slice(from,marker.start),mode,from,...style})
         style[marker.key]=marker.value
         from=marker.end
         continue
@@ -55,11 +55,11 @@ function textRuns(text){
       const width=marker.mode===4?2:marker.mode
       const unused=marker.end-marker.start-width
       const end=marker.start+(mode&marker.mode?0:unused)
-      if(end>from)runs.push({text:line.slice(from,end),mode,...style})
+      if(end>from)runs.push({text:line.slice(from,end),mode,from,...style})
       mode^=marker.mode
       from=end+width
     }
-    if(from<line.length)runs.push({text:line.slice(from),mode,...style})
+    if(from<line.length)runs.push({text:line.slice(from),mode,from,...style})
   }
   return runs
 }
@@ -70,7 +70,7 @@ function formatButtons(hidden=false){
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-underline aria-label="Unterstreichen" title="Unterstreichen (Cmd/Strg + U)"><i class="bi bi-type-underline"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-ink aria-label="Schriftfarbe" aria-haspopup="dialog" title="Schriftfarbe"><i class="bi bi-palette"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-size aria-label="Schriftgröße" aria-haspopup="dialog" title="Schriftgröße">Aa</button>
-    <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-font aria-label="Schriftart" aria-haspopup="dialog" title="Schriftart">Schriftart</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-font aria-label="Schriftart" aria-haspopup="dialog" title="Schriftart und Schriftstärke">Schriftart</button>
   </span>`
 }
 function toggleFormat(input,bit){
@@ -203,14 +203,19 @@ function chooseStyle(input,key){
   dialog.className='border-0 rounded-3 bg-body text-body shadow p-3'
   dialog.setAttribute('aria-labelledby','inkTitle')
   dialog.innerHTML=`<div class="d-flex align-items-center justify-content-between mb-3">
-    <h2 class="h5 mb-0" id="inkTitle">${choosingFont?'Schriftart':sizing?'Schriftgröße':'Schriftfarbe'}</h2>
+    <h2 class="h5 mb-0" id="inkTitle">${choosingFont?'Schriftart und Schriftstärke':sizing?'Schriftgröße':'Schriftfarbe'}</h2>
     <button class="btn-close" aria-label="Schließen" type="button"></button>
   </div>
   <div class="mb-3 text-break" id="inkSample"></div>
   <div id="inkPalette" class="mb-3" hidden></div>
   <form>
     ${choosingFont?`<label class="form-label" for="passageFamily">Schriftfamilie</label>
-    <select class="form-select" id="passageFamily" required><option value="">Familie auswählen</option></select>`:sizing?`<label class="form-label" for="passageSize">Schriftgröße in pt</label>
+    <select class="form-select" id="passageFamily" required><option value="">Familie auswählen</option></select>
+    <div class="mt-3" id="passageWeights" hidden>
+      <label for="passageWeight">Schriftstärke <output for="passageWeight"></output></label>
+      <input type="range" class="form-range" id="passageWeight" aria-describedby="passageWeightNote">
+      <div class="form-text" id="passageWeightNote"></div>
+    </div>`:sizing?`<label class="form-label" for="passageSize">Schriftgröße in pt</label>
     <input id="passageSize" type="number" class="form-control" min="8" max="36" step="0.5" required>
     <div class="form-text">8 bis 36 pt in Schritten von 0,5 pt</div>`:`
     <label for="inkHex" class="form-label">Eigene Farbe</label>
@@ -248,14 +253,47 @@ function chooseStyle(input,key){
   const size=dialog.querySelector('#passageSize')
   const family=dialog.querySelector('#passageFamily')
   if(family){
+    const panel=dialog.querySelector('#passageWeights'),slider=panel.querySelector('input')
+    const submit=dialog.querySelector('[type=submit]')
+    const layout=project?riderDesign(project):{}
+    const [files,setting]=(current?.font||layout.bodyFont||(project?'Sans':'Helvetica')).split(':')
+    const ids=files.split(',').filter(Boolean)
+    const line=value.slice(lineStart,lineEnd<0?undefined:lineEnd)
+    const mode=textRuns(line).find(run=>run.from+run.text.length>start-lineStart)?.mode||0
+    const groups=new Map()
+    submit.disabled=true
     family.onchange=()=>{
-      if(family.value)previewPassage(sample,family.value)
-      else sample.removeAttribute('style')
+      const group=groups.get(family.value)
+      panel.hidden=submit.disabled=!group
+      if(!group)return
+      const selected=group.find(c=>c.id===ids[0])
+      const italic=!!(mode&1)
+      const matching=group.filter(c=>!!c.italic===italic)
+      const cuts=matching.length?matching:group
+      const target=selected?Number(setting)||(current?400:layout.bodyWeight??400):400
+      const read=configureWeight(slider,panel.querySelector('output'),panel.querySelector('.form-text'),cuts,target)
+      function update(){
+        const weight=read()
+        const token=passageToken(group,weight)+(weight===400?'':':'+weight)
+        family.dataset.token=token
+        previewPassage(sample,token,mode)
+      }
+      slider.oninput=update
+      update()
     }
     const populate=async items=>{
-      for(const group of await fontFamilies(items)){
+      const choices=await fontFamilies(items)
+      // Shared riders can reference cuts outside the current user's own library.
+      if(!choices.some(group=>group.some(c=>c.id===ids[0]))){
+        if(!current)ids.push(layout.italicFont,layout.boldFont,layout.boldItalicFont)
+        const shared=await Promise.all([...new Set(ids.filter(Boolean))].map(async id=>
+          familyCut({id,name:(await riderFont(id)).name})))
+        choices.push(shared)
+      }
+      for(const group of choices){
         const token=passageToken(group)
-        const selected=group.some(c=>c.id===current?.font.split(',')[0])
+        const selected=group.some(c=>c.id===ids[0])
+        groups.set(token,group)
         family.add(new Option(group[0].name,token,false,selected))
       }
       family.onchange()
@@ -274,7 +312,7 @@ function chooseStyle(input,key){
     picker.value=current?.color||fallback
     picker.oninput()
   }
-  dialog.querySelector('form').onsubmit=event=>{event.preventDefault();apply(family?family.value:sizing?size.valueAsNumber:picker.value)}
+  dialog.querySelector('form').onsubmit=event=>{event.preventDefault();apply(family?family.dataset.token:sizing?size.valueAsNumber:picker.value)}
   dialog.querySelector('[data-clear-ink]').onclick=()=>apply(null)
   dialog.querySelector('.btn-close').onclick=()=>dialog.close()
   dialog.onclose=()=>dialog.remove()

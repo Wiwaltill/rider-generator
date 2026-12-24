@@ -177,6 +177,24 @@ function weightOptions(cuts){
   for(const {min,max} of cuts)for(let i=min;i<=max;i++)values.add(i)
   return [...values].sort((a,b)=>a-b)
 }
+function configureWeight(input,output,note,cuts,target){
+  const weights=weightOptions(cuts)
+  const index=weights.reduce((best,w,i)=>Math.abs(w-target)<Math.abs(weights[best]-target)?i:best,0)
+  const step=weights[1]-weights[0]
+  const sparse=weights.some((w,i)=>i && w-weights[i-1]!==step)
+  input.min=sparse?0:weights[0]
+  input.max=sparse?weights.length-1:weights.at(-1)
+  input.step=sparse?1:step||1
+  input.disabled=weights.length===1
+  input.value=sparse?index:weights[index]
+  note.textContent=weights.length>12?cuts.map(c=>c.min===c.max?c.min:c.min+'–'+c.max).join(' · '):weights.join(' · ')
+  return ()=>{
+    const weight=sparse?weights[Number(input.value)]:Number(input.value)
+    output.value=weight
+    input.setAttribute('aria-valuetext',String(weight))
+    return weight
+  }
+}
 async function fontFamilies(items){
   const families=bundledFonts.map(id=>{
     const name=variableFamilies[id]||(systemFonts[id]?id:'Liberation '+id)
@@ -191,18 +209,20 @@ async function fontFamilies(items){
   return families
 }
 // Store the selected cuts so shared riders do not depend on the viewer's library.
-function passageToken(family){
+function passageToken(family,weight=400){
   const normal=family.filter(c=>!c.italic)
-  const base=closestCut(normal.length?normal:family,400)
+  const base=closestCut(normal.length?normal:family,weight)
   if(bundledFonts.includes(base.id))return base.id
-  const cuts=inlineFonts(family,base,Math.max(base.min,Math.min(base.max,400)))
+  const cuts=inlineFonts(family,base,weight)
   return [base.id,cuts.italicFont,cuts.boldFont===base.id?null:cuts.boldFont,cuts.boldItalicFont].join(',').replace(/,+$/,'')
 }
 function passageFace(token,mode){
-  const [base,italic,bold,both]=token.split(',')
+  const [files,setting]=token.split(':')
+  const [base,italic,bold,both]=files.split(',')
+  const weight=Number(setting)||400
   const bundled=bundledFonts.includes(base)
   const id=[base,italic,bold,both||bold||italic][mode&3]||base
-  return {id,weight:mode&2?700:400,italic:bundled && !!(mode&1) && base!=='NotoSansMono'}
+  return {id,weight:mode&2?Math.min(variableFamilies[base]?900:1000,boldWeight(weight)):weight,italic:bundled && !!(mode&1) && base!=='NotoSansMono'}
 }
 async function previewPassage(el,token,mode=0){
   const {id,weight,italic}=passageFace(token,mode)
@@ -211,6 +231,7 @@ async function previewPassage(el,token,mode=0){
     const font=await riderFont(id,weight>=550,italic)
     if(el.dataset.passageFont!==token)return
     el.style.fontFamily=font.key
+    el.style.fontSynthesis='none'
     el.style.fontVariationSettings=font.range?'"wght" '+weight:''
   }catch{el.title='Schrift nicht verfügbar.'}
 }
@@ -225,24 +246,13 @@ function bindFonts(style){
     italic.checked=current?current.italic:!normal.length
     italic.parentElement.hidden=!normal.length || !slanted.length
     const cuts=italic.checked?slanted:normal
-    const weights=weightOptions(cuts)
     const target=current && current.min===current.max?current.min:style[key]??(field==='bodyFont'?400:700)
-    const index=weights.reduce((best,w,i)=>Math.abs(w-target)<Math.abs(weights[best]-target)?i:best,0)
-    const step=weights[1]-weights[0]
-    const sparse=weights.some((w,i)=>i && w-weights[i-1]!==step)
-    input.min=sparse?0:weights[0]
-    input.max=sparse?weights.length-1:weights.at(-1)
-    input.step=sparse?1:step||1
-    input.disabled=weights.length===1
-    input.value=sparse?index:weights[index]
     container.hidden=false
     const note=$('#'+key+'Note')
-    note.textContent=weights.length>12?cuts.map(c=>c.min===c.max?c.min:c.min+'–'+c.max).join(' · '):weights.join(' · ')
+    const readWeight=configureWeight(input,output,note,cuts,target)
     if(!normal.length)note.textContent+=' · Kursiv'
     function choose(update){
-      const weight=sparse?weights[Number(input.value)]:Number(input.value)
-      output.value=weight
-      input.setAttribute('aria-valuetext',String(weight))
+      const weight=readWeight()
       if(!update)return
       const cut=closestCut(cuts,weight)
       style[field]=cut.id
