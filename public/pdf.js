@@ -5,7 +5,7 @@ async function stageImage(items,style,size){
   await image.decode()
   const canvas=document.createElement('canvas')
   canvas.width=2200
-  canvas.height=1188
+  canvas.height=canvas.width*stagePrintHeight/1000
   const context=canvas.getContext('2d')
   context.fillStyle='white'
   context.fillRect(0,0,canvas.width,canvas.height)
@@ -343,14 +343,11 @@ async function riderDocument(project){
     if(page)startPage(true)
     if(group.length===2 && pair(group))continue
     if(kind==='1'){
-      const height=width*.54
-      heading(label,height+8)
+      const height=width*stagePrintHeight/1000
+      heading(label,height+1)
       if(!compact)contents[index].target=doc.getNumberOfPages()
       doc.addImage(await stageImage(stage,style,project[6]),'PNG',left,y,width,height,undefined,'FAST')
-      y+=height+5
-      font(8,true,muted)
-      doc.text((plain?'Publikum':'P U B L I K U M')+stageCaption(project[6]),105,y,{align:'center'})
-      y+=3
+      y+=height+1
       for(const position of stageLegend(stage))write('#'+position.number+'  '+position.label)
     }else{
       for(const [,headingText,paragraph] of group){

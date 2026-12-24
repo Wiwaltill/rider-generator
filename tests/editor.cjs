@@ -1194,6 +1194,12 @@ const assert=require('node:assert/strict')
  await p.fill('#stageWidth','10')
  await p.fill('#stageDepth','6.25')
  await p.click('#stageSize button[type=submit]')
+ for(const selector of ['#editor .audience','article .plot .audience']){
+   const caption=p.locator(selector)
+   assert.equal(await caption.textContent(),'Publikum · Bühne 10 × 6,25 m')
+   assert.equal(await caption.getAttribute('font-family'),'Arial,sans-serif')
+   assert.equal(await caption.getAttribute('font-weight'),'bold')
+ }
  const checkScale=async()=>{
    assert.equal((await p.locator('article').textContent()).split(measure).length,2)
    assert.deepEqual(await p.evaluate(()=>stageLegend(active()[1])),[])

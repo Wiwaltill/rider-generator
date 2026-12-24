@@ -39,6 +39,10 @@ function stageLegend(items){
 const symbolSize=item=>(item?.sizePercent??100)/100
 const frameX=60,frameY=45
 const metres=cm=>(cm/100).toLocaleString('de-DE',{maximumFractionDigits:2})
+const stagePrintHeight=580
+function audienceLabel(size,y,color){
+  return `<text class="audience" x="500" y="${y}" text-anchor="middle" fill="${color}" font-family="Arial,sans-serif" font-weight="bold" font-size="19">Publikum${stageCaption(size)}</text>`
+}
 function stageCaption(size){
   return size?' · Bühne '+metres(size.widthCm)+' × '+metres(size.depthCm)+' m':''
 }
@@ -119,17 +123,19 @@ function stageSvg(items,editable=false,style=null,size){
   const background=style?.paper??'#f7fafc'
   const layers=items.map((item,i)=>({item,i})).sort((a,b)=>Number(b.item.type==='riser')-Number(a.item.type==='riser'))
   const grid=!!floor || editable || style?.header==='classic'
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540" class="plot" aria-label="Bühnenplan aus Sicht des Publikums">
+  const height=editable?540:stagePrintHeight
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${height}" viewBox="0 0 1000 ${height}" class="plot" aria-label="Bühnenplan aus Sicht des Publikums">
     <defs><pattern id="${editable?'gridEdit':'gridPrint'}" x="${floor?.left??0}" y="${floor?.top??0}" width="${step}" height="${step}" patternUnits="userSpaceOnUse"><path d="M${step} 0H0V${step}" stroke="#dbe4ed" stroke-width="1.5" fill="none"/></pattern></defs>
     <rect ${area} fill="${background}" stroke="${grid?'#96adbf':background}" stroke-width="3"/>
     <rect ${area} opacity="${grid?1:0}" fill="url(#${editable?'gridEdit':'gridPrint'})"/>
     ${layers.map(({item,i})=>`<g data-layer="${i}" transform="translate(${item.x} ${item.y})" ${editable?`data-item="${i}" tabindex="0" role="button" aria-label="${escapeText(item.label)}"`:''}>
       ${editable?hitArea(item,floor):''}
       ${stageSymbol(item,i,legibleText(background),floor)}</g>`).join('')}
+    ${editable?'':audienceLabel(size,568,legibleText('#ffffff'))}
   </svg>`
 }
 function stagePreview(items,style,size){
-  return stageSvg(items,false,style,size)+'<div class="audience">PUBLIKUM'+stageCaption(size)+'</div>'+stageLegend(items).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
+  return stageSvg(items,false,style,size)+stageLegend(items).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
 }
 let selected=-1
 // The clipboard belongs to the authenticated session, including other open tabs.
@@ -209,7 +215,7 @@ function stageEditor(items,size){
       ${size?'<div class="form-text">Raster 1 × 1 m · Riser maßstabsgetreu, Instrumente symbolisch. <button type="button" class="btn btn-link btn-sm p-0" id="clearStageSize">Maße entfernen</button></div><div class="text-danger small" id="stageOverflow" role="status"></div>':''}
     </form>
     <div class="instrument-bar mb-3">${tools}</div>
-    <div id="board">${stageSvg(items,true,null,size)}</div><div class="audience mb-3">PUBLIKUM${stageCaption(size)}</div>
+    <div id="board">${stageSvg(items,true,null,size)}</div><svg class="plot mb-3" width="1000" height="40" viewBox="0 0 1000 40">${audienceLabel(size,28,'currentColor')}</svg>
     <div class="row g-2 align-items-end">
       <label class="col-sm-4">Position<select class="form-select" id="position">${items.map((item,i)=>`<option value="${i}">${i+1}. ${escapeText(item.label)}</option>`).join('')}</select></label>
       <label class="col">Beschriftung<input class="form-control" id="instrumentLabel" maxlength="160" placeholder="z. B. Bass · M2"></label>
