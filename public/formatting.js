@@ -1,12 +1,13 @@
 'use strict'
 // One star switches italic, two bold, three both. ++ toggles underline. Only paired markers
 // within the same paragraph count, so stray stars remain literal text.
-// Only complete, same-line hex colour pairs are formatting.
-function colorSpans(line){
+// Only complete, same-line colour and size pairs are formatting.
+function styleSpans(line,key){
+  const pattern=key==='size'?/\[size=([89]|[12]\d|3[0-5]|(?:[89]|[12]\d|3[0-5])\.5|36)\]|\[\/size\]/g:/\[color=(#[\da-fA-F]{6})\]|\[\/color\]/g
   const spans=[]
   let open
-  for(const match of line.matchAll(/\[color=(#[\da-fA-F]{6})\]|\[\/color\]/g)){
-    if(match[1])open={start:match.index,from:match.index+match[0].length,color:match[1].toLowerCase()}
+  for(const match of line.matchAll(pattern)){
+    if(match[1])open={start:match.index,from:match.index+match[0].length,[key]:key==='size'?Number(match[1]):match[1].toLowerCase()}
     else if(open){
       spans.push({...open,to:match.index,end:match.index+match[0].length})
       open=null
@@ -34,16 +35,18 @@ function textRuns(text){
       }
       markers.push(marker)
     }
-    const colors=colorSpans(line)
-    for(const span of colors){
-      markers.push({start:span.start,end:span.from,color:span.color},{start:span.to,end:span.end,color:null})
+    for(const key of ['color','size']){
+      for(const span of styleSpans(line,key)){
+        markers.push({start:span.start,end:span.from,key,value:span[key]},{start:span.to,end:span.end,key})
+      }
     }
-    if(colors.length)markers.sort((a,b)=>a.start-b.start)
-    let from=0,mode=0,color=null
+    markers.sort((a,b)=>a.start-b.start)
+    let from=0,mode=0
+    const style={}
     for(const marker of markers){
-      if('color' in marker){
-        if(marker.start>from)runs.push({text:line.slice(from,marker.start),mode,color})
-        color=marker.color
+      if(marker.key){
+        if(marker.start>from)runs.push({text:line.slice(from,marker.start),mode,...style})
+        style[marker.key]=marker.value
         from=marker.end
         continue
       }
@@ -51,11 +54,11 @@ function textRuns(text){
       const width=marker.mode===4?2:marker.mode
       const unused=marker.end-marker.start-width
       const end=marker.start+(mode&marker.mode?0:unused)
-      if(end>from)runs.push({text:line.slice(from,end),mode,color})
+      if(end>from)runs.push({text:line.slice(from,end),mode,...style})
       mode^=marker.mode
       from=end+width
     }
-    if(from<line.length)runs.push({text:line.slice(from),mode,color})
+    if(from<line.length)runs.push({text:line.slice(from),mode,...style})
   }
   return runs
 }
@@ -65,6 +68,7 @@ function formatButtons(hidden=false){
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-italic aria-label="Kursiv" title="Kursiv (Cmd/Strg + I)"><i class="bi bi-type-italic"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-underline aria-label="Unterstreichen" title="Unterstreichen (Cmd/Strg + U)"><i class="bi bi-type-underline"></i></button>
     <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-ink aria-label="Schriftfarbe" aria-haspopup="dialog" title="Schriftfarbe"><i class="bi bi-palette"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-inline-size aria-label="Schriftgröße" aria-haspopup="dialog" title="Schriftgröße">Aa</button>
   </span>`
 }
 function toggleFormat(input,bit){
@@ -130,20 +134,21 @@ document.addEventListener('click',event=>{
   if(!button)return
   const target=button.closest('[data-format-tools]').nextElementSibling
   const input=target.matches('textarea')?target:target.querySelector('textarea')
-  if(button.hasAttribute('data-ink'))return chooseInk(input)
+  if(button.hasAttribute('data-ink'))return chooseStyle(input,'color')
+  if(button.hasAttribute('data-inline-size'))return chooseStyle(input,'size')
   toggleFormat(input,button.hasAttribute('data-underline')?4:button.hasAttribute('data-bold')?2:1)
 })
 
 // Split existing spans at the selection boundaries instead of nesting tags.
-function recolor(text,start,end,color){
+function setStyleRange(text,start,end,key,setting){
   let result='',first,last
   function append(value,ink,selected){
     if(!value)return
-    if(ink)result+='[color='+ink+']'
+    if(ink)result+='['+key+'='+ink+']'
     if(selected)first??=result.length
     result+=value
     if(selected)last=result.length
-    if(ink)result+='[/color]'
+    if(ink)result+='[/'+key+']'
   }
   let offset=0
   for(const line of text.split('\n')){
@@ -151,23 +156,23 @@ function recolor(text,start,end,color){
     if(start>=offset+line.length || end<=offset){
       result+=line
     }else{
-      const spans=colorSpans(line)
+      const spans=styleSpans(line,key)
       let from=0
       function segment(a,b,ink){
         let left=Math.max(a,Math.min(b,start-offset))
         let right=Math.max(a,Math.min(b,end-offset))
-        // Keep matching emphasis markers with their text when recolouring it.
+        // Keep matching emphasis markers with their text when formatting it.
         if(left<right){
           const prefix=line.slice(a,left),suffix=line.slice(right,b)
           if(/^[*+]{1,5}$/.test(prefix) && prefix===Array.from(suffix).reverse().join('')){left=a;right=b}
         }
         append(line.slice(a,left),ink,false)
-        append(line.slice(left,right),color,true)
+        append(line.slice(left,right),setting,true)
         append(line.slice(right,b),ink,false)
       }
       for(const span of spans){
         segment(from,span.start,null)
-        segment(span.from,span.to,span.color)
+        segment(span.from,span.to,span[key])
         from=span.end
       }
       segment(from,line.length,null)
@@ -176,37 +181,41 @@ function recolor(text,start,end,color){
   }
   return {result,first,last}
 }
-function chooseInk(input){
+function chooseStyle(input,key){
   const {value,selectionStart:start,selectionEnd:end}=input
   if(!value.slice(start,end).trim()){
     input.focus({preventScroll:true})
     return PortalToast('Bitte zuerst eine Textpassage markieren.','info')
   }
   const project=input.closest('#editor')?active():null
-  const logo=project?.[5]?.logo
+  const sizing=key==='size'
+  const logo=!sizing && project?.[5]?.logo
   const fallback=project?typeColors(project).bodyColor:'#202020'
   const lineStart=value.lastIndexOf('\n',start-1)+1
   const lineEnd=value.indexOf('\n',start)
-  const current=colorSpans(value.slice(lineStart,lineEnd<0?undefined:lineEnd))
+  const current=styleSpans(value.slice(lineStart,lineEnd<0?undefined:lineEnd),key)
     .find(span=>lineStart+span.start<=start && lineStart+span.end>=end)
   const dialog=document.createElement('dialog')
   dialog.className='border-0 rounded-3 bg-body text-body shadow p-3'
   dialog.setAttribute('aria-labelledby','inkTitle')
   dialog.innerHTML=`<div class="d-flex align-items-center justify-content-between mb-3">
-    <h2 class="h5 mb-0" id="inkTitle">Schriftfarbe</h2>
+    <h2 class="h5 mb-0" id="inkTitle">${sizing?'Schriftgröße':'Schriftfarbe'}</h2>
     <button class="btn-close" aria-label="Schließen" type="button"></button>
   </div>
   <div class="mb-3 text-break" id="inkSample"></div>
   <div id="inkPalette" class="mb-3" hidden></div>
   <form>
+    ${sizing?`<label class="form-label" for="passageSize">Schriftgröße in pt</label>
+    <input id="passageSize" type="number" class="form-control" min="8" max="36" step="0.5" required>
+    <div class="form-text">8 bis 36 pt in Schritten von 0,5 pt</div>`:`
     <label for="inkHex" class="form-label">Eigene Farbe</label>
     <div class="input-group">
       <input id="inkPicker" class="form-control form-control-color" type="color" aria-label="Farbe wählen">
       <input id="inkHex" class="form-control" required pattern="#?[0-9a-fA-F]{6}" maxlength="7" placeholder="#123456">
-    </div>
+    </div>`}
     <div class="form-text" role="status"></div>
     <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
-      <button type="button" class="btn btn-outline-secondary" data-clear-ink>Standardfarbe</button>
+      <button type="button" class="btn btn-outline-secondary" data-clear-ink>${sizing?'Standardgröße':'Standardfarbe'}</button>
       <button class="btn btn-primary" type="submit">Übernehmen</button>
     </div>
   </form>`
@@ -221,12 +230,8 @@ function chooseInk(input){
     for(const tone of palette.querySelectorAll('[data-tone]'))tone.setAttribute('aria-pressed',String(tone.dataset.tone===picker.value))
     message.textContent=project && luminance(color)>.18?'Geringer Kontrast auf Weiß.':''
   }
-  picker.oninput=()=>{hex.value=picker.value.toUpperCase();sync(picker.value)}
-  hex.oninput=()=>{if(hex.validity.valid)sync('#'+hex.value.replace('#',''))}
-  picker.value=current?.color||fallback
-  picker.oninput()
-  function apply(color){
-    const {result,first,last}=recolor(value,start,end,color)
+  function apply(setting){
+    const {result,first,last}=setStyleRange(value,start,end,key,setting)
     if(first==null){message.textContent='Bitte Text innerhalb der Formatierung markieren.';return}
     if(input.maxLength>=0 && result.length>input.maxLength){message.textContent='Für diese Formatierung ist der Text zu lang.';return}
     dialog.close()
@@ -235,12 +240,24 @@ function chooseInk(input){
     input.setSelectionRange(first,last)
     input.dispatchEvent(new Event('input',{bubbles:true}))
   }
-  dialog.querySelector('form').onsubmit=event=>{event.preventDefault();apply(picker.value)}
+  const size=dialog.querySelector('#passageSize')
+  if(sizing){
+    size.value=current?.size??(project?typeSizes(project).bodySize:10.5)
+    size.oninput=()=>{if(size.validity.valid)sample.style.fontSize=size.value+'pt'}
+    size.oninput()
+  }else{
+    picker.oninput=()=>{hex.value=picker.value.toUpperCase();sync(picker.value)}
+    hex.oninput=()=>{if(hex.validity.valid)sync('#'+hex.value.replace('#',''))}
+    picker.value=current?.color||fallback
+    picker.oninput()
+  }
+  dialog.querySelector('form').onsubmit=event=>{event.preventDefault();apply(sizing?size.valueAsNumber:picker.value)}
   dialog.querySelector('[data-clear-ink]').onclick=()=>apply(null)
   dialog.querySelector('.btn-close').onclick=()=>dialog.close()
   dialog.onclose=()=>dialog.remove()
   document.body.append(dialog)
   dialog.showModal()
+  if(size){size.focus();size.select()}
   if(logo){
     palette.hidden=false
     palette.textContent='Logofarben werden ermittelt …'

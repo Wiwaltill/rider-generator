@@ -33,14 +33,16 @@ function textParts(value){
   return parts
 }
 function formattedText(text){
-  return textRuns(text).map(({text,mode,color})=>{
+  return textRuns(text).map(({text,mode,color,size})=>{
     const value=mode&1?'<em>'+escapeText(text)+'</em>':escapeText(text)
     const styled=mode&2?'<strong>'+value+'</strong>':value
     const content=mode&4?'<u>'+styled+'</u>':styled
-    return color?'<span data-ink-color="'+color+'">'+content+'</span>':content
+    const colored=color?'<span data-ink-color="'+color+'">'+content+'</span>':content
+    return size?'<span data-inline-pt="'+size+'">'+colored+'</span>':colored
   }).join('')
 }
 function applyTextColors(root){
+  for(const el of root.querySelectorAll('[data-inline-pt]'))el.style.fontSize=el.dataset.inlinePt+'pt'
   for(const el of root.querySelectorAll('[data-ink-color]'))el.style.color=el.dataset.inkColor
 }
 function partEditor(value,row){

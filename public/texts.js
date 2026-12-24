@@ -124,13 +124,14 @@ for(const entry of entries){
   const summary=entry.querySelector('[data-text]')
   const raw=summary.dataset.original??summary.textContent
   const content=()=>form?.elements.content.value??raw
-  if(raw.includes('[color=#')){
+  if(raw.includes('[color=#') || raw.includes('[size=')){
     summary.dataset.original=raw
     for(const element of [summary,entry.querySelector('p.template-content')]){
       if(!element)continue
-      element.replaceChildren(...textRuns(raw).map(({text,mode,color})=>{
+      element.replaceChildren(...textRuns(raw).map(({text,mode,color,size})=>{
         const span=document.createElement('span')
         span.textContent=text
+        if(size)span.style.fontSize=size+'pt'
         if(color)span.style.color=color
         if(mode&1)span.style.fontStyle='italic'
         if(mode&2)span.style.fontWeight='bold'

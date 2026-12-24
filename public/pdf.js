@@ -156,8 +156,8 @@ async function riderDocument(project){
   }
   function room(height){if(y+height>bottom)startPage(true)}
   // Preserve jsPDF's normal wrapping unless a paragraph contains emphasis.
-  function bodyFace(mode,color){
-    font(bodySize,false,color)
+  function bodyFace(mode,color,size=bodySize){
+    font(size,false,color)
     mode&=3
     if(!mode)return
     if(native('bodyFont')){
@@ -167,13 +167,13 @@ async function riderDocument(project){
   }
   function bodyLines(text,max){
     bodyFace(0,bodyColor)
-    if(!/\*|\+\+|\[color=#/.test(text) || !textRuns(text).some(run=>run.mode || run.color))return doc.splitTextToSize(text,max)
+    if(!/\*|\+\+|\[color=#|\[size=/.test(text) || !textRuns(text).some(run=>run.mode || run.color || run.size))return doc.splitTextToSize(text,max)
     const lines=[]
     for(const paragraph of text.split('\n')){
       let line=[],x=0
       function flush(){lines.push(line);line=[];x=0}
-      for(const {mode,text:part,color} of textRuns(paragraph)){
-        bodyFace(mode,bodyColor)
+      for(const {mode,text:part,color,size=bodySize} of textRuns(paragraph)){
+        bodyFace(mode,bodyColor,size)
         for(const word of part.match(/\s+|\S+/gu)||[]){
           const width=doc.getTextWidth(word)
           if(x && x+width>max){
@@ -184,8 +184,8 @@ async function riderDocument(project){
           chunks.forEach((value,i)=>{
             if(i)flush()
             const last=line.at(-1)
-            if(last?.mode===mode && last.color===color)last.value+=value
-            else line.push({value,x,mode,color})
+            if(last?.mode===mode && last.color===color && last.size===size)last.value+=value
+            else line.push({value,x,mode,color,size})
             x+=doc.getTextWidth(value)
           })
         }
@@ -194,18 +194,27 @@ async function riderDocument(project){
     }
     return lines
   }
+  function lineHeight(row){
+    if(!Array.isArray(row))return leading
+    return row.reduce((height,run)=>Math.max(height,leading*run.size/bodySize),leading)
+  }
+  function bodyHeight(lines){
+    return lines.reduce((height,row)=>height+lineHeight(row),0)
+  }
   function drawBody(line,x,top,color=bodyColor){
+    // Share a baseline and reserve extra room for ascenders and descenders.
+    top+=(lineHeight(line)-leading)*.72
     if(typeof line==='string'){
       bodyFace(0,color)
       doc.text(line,x,top)
     }else for(const run of line){
       const ink=run.color||color
-      bodyFace(run.mode,ink)
+      bodyFace(run.mode,ink,run.size)
       doc.text(run.value,x+run.x,top)
       if(run.mode&4){
         const value=run===line.at(-1)?run.value.trimEnd():run.value
-        const start=x+run.x,baseline=top+bodySize*.055
-        if(value)doc.setDrawColor(ink).setLineWidth(bodySize*.018)
+        const start=x+run.x,baseline=top+run.size*.055
+        if(value)doc.setDrawColor(ink).setLineWidth(run.size*.018)
           .line(start,baseline,start+doc.getTextWidth(value),baseline)
       }
     }
@@ -216,11 +225,12 @@ async function riderDocument(project){
     const clean=text.replace(/\r\n?/g,'\n').replaceAll('\t','    ')
     const lines=bold?doc.splitTextToSize(clean,width-1):bodyLines(clean,width-1)
     for(const row of lines){
-      room(spacing)
+      const advance=bold?spacing:lineHeight(row)
+      room(advance)
       font(size,bold,color,family)
       if(bold)doc.text(row,left,y)
       else drawBody(row,left,y,color)
-      y+=spacing
+      y+=advance
     }
   }
   const headingFamily=sharedHeading?'Rider':'Heading'
@@ -241,7 +251,7 @@ async function riderDocument(project){
       const titles=doc.splitTextToSize(compact||plain?label:label.toUpperCase(),columnWidth)
       font(bodySize,false,bodyColor)
       const lines=bodyLines(text,columnWidth)
-      return {titles,lines,height:(titles.length+1)*headingStep+(lines.length+1)*leading+2}
+      return {titles,lines,height:(titles.length+1)*headingStep+bodyHeight(lines)+leading+2}
     })
     const height=Math.max(...prepared.map(col=>col.height))
     if(height>bottom-31)return false
@@ -252,7 +262,11 @@ async function riderDocument(project){
       font(headingSize,true,headingColor,headingFamily)
       titles.forEach((value,i)=>doc.text(value,x,y+headingStep*(i+1)))
       font(bodySize,false,bodyColor)
-      lines.forEach((value,i)=>drawBody(value,x,y+1+titles.length*headingStep+(i+1)*leading))
+      let top=y+1+titles.length*headingStep+leading
+      for(const row of lines){
+        drawBody(row,x,top)
+        top+=lineHeight(row)
+      }
     })
     y+=height
     return true
@@ -293,10 +307,11 @@ async function riderDocument(project){
     font(bodySize,false,bodyColor)
     const contacts=[contact,other].map(value=>bodyLines(value,84))
     for(let i=0;i<Math.max(...contacts.map(rows=>rows.length));i++){
-      room(leading)
+      const advance=Math.max(...contacts.map(rows=>lineHeight(rows[i])))
+      room(advance)
       font(bodySize,false,style.bodyColor??muted)
       contacts.forEach((rows,j)=>{if(rows[i])drawBody(rows[i],left+j*92,y,style.bodyColor??muted)})
-      y+=leading
+      y+=advance
     }
   }else write(contact||(!compact && other),bodySize,false,style.bodyColor??muted)
   if(!compact && groups.length){
@@ -327,8 +342,8 @@ async function riderDocument(project){
     }else{
       for(const [,headingText,paragraph] of group){
         font(bodySize,false,bodyColor)
-        const lines=bodyLines(paragraph,width-1).length
-        heading(headingText,lines<12?lines*leading:2*leading)
+        const lines=bodyLines(paragraph,width-1)
+        heading(headingText,bodyHeight(lines.length<12?lines:lines.slice(0,2)))
         if(!compact)contents[index].target=doc.getNumberOfPages()
         write(paragraph)
       }
