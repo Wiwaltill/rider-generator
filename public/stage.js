@@ -40,6 +40,18 @@ const symbolSize=item=>(item?.sizePercent??100)/100
 const frameX=60,frameY=45
 const metres=cm=>(cm/100).toLocaleString('de-DE',{maximumFractionDigits:2})
 const stagePrintHeight=580
+function audienceY(items,floor){
+  let bottom=floor?floor.top+floor.height:538
+  items.forEach((item,i)=>{
+    const bounds=symbolBounds(item,floor)
+    if(Math.abs(item.x-500)<bounds.x+155)bottom=Math.max(bottom,item.y+bounds.y)
+    const caption=captionPlacement(item,i,floor)
+    if(Math.abs(item.x+caption.x-500)<155+caption.width/2){
+      bottom=Math.max(bottom,item.y+caption.y+(item.type==='riser'?19:0))
+    }
+  })
+  return Math.min(563,bottom+24)
+}
 function audienceLabel(size,y,color){
   return `<text class="audience" x="500" y="${y}" text-anchor="middle" fill="${color}" font-family="Arial,sans-serif" font-weight="bold" font-size="19">Publikum${stageCaption(size)}</text>`
 }
@@ -100,7 +112,7 @@ function captionPlacement(item,i,floor){
   const defaultY=riser?symbolBounds(item,floor).y+18:frameY*symbolSize(item)+20
   const x=Math.max(margin-item.x,Math.min(item.labelX??0,1000-margin-item.x))
   const y=Math.max(fontSize+2-item.y,Math.min(item.labelY??defaultY,(riser?514:533)-item.y))
-  return {x,y,label,fontSize,dimensions}
+  return {x,y,label,fontSize,dimensions,width}
 }
 function stageSymbol(item,i,labelColor='#132d46',floor){
   const {x,y,label,fontSize,dimensions}=captionPlacement(item,i,floor)
@@ -131,7 +143,7 @@ function stageSvg(items,editable=false,style=null,size){
     ${layers.map(({item,i})=>`<g data-layer="${i}" transform="translate(${item.x} ${item.y})" ${editable?`data-item="${i}" tabindex="0" role="button" aria-label="${escapeText(item.label)}"`:''}>
       ${editable?hitArea(item,floor):''}
       ${stageSymbol(item,i,legibleText(background),floor)}</g>`).join('')}
-    ${editable?'':audienceLabel(size,568,legibleText('#ffffff'))}
+    ${audienceLabel(size,audienceY(items,floor),editable?'currentColor':legibleText('#ffffff'))}
   </svg>`
 }
 function stagePreview(items,style,size){
@@ -215,7 +227,7 @@ function stageEditor(items,size){
       ${size?'<div class="form-text">Raster 1 × 1 m · Riser maßstabsgetreu, Instrumente symbolisch. <button type="button" class="btn btn-link btn-sm p-0" id="clearStageSize">Maße entfernen</button></div><div class="text-danger small" id="stageOverflow" role="status"></div>':''}
     </form>
     <div class="instrument-bar mb-3">${tools}</div>
-    <div id="board">${stageSvg(items,true,null,size)}</div><svg class="plot mb-3" width="1000" height="40" viewBox="0 0 1000 40">${audienceLabel(size,28,'currentColor')}</svg>
+    <div id="board" class="mb-5">${stageSvg(items,true,null,size)}</div>
     <div class="row g-2 align-items-end">
       <label class="col-sm-4">Position<select class="form-select" id="position">${items.map((item,i)=>`<option value="${i}">${i+1}. ${escapeText(item.label)}</option>`).join('')}</select></label>
       <label class="col">Beschriftung<input class="form-control" id="instrumentLabel" maxlength="160" placeholder="z. B. Bass · M2"></label>
@@ -591,12 +603,19 @@ function setupStage(items,pasted){
     if(labelStart.items[index].label!==items[index].label)remember(labelStart)
     labelStart=null
   }
+  let audienceFrame
   function paint(i,output=$('article svg.plot [data-layer="'+i+'"]')){
     const item=items[i]
     const transform=`translate(${item.x} ${item.y})`
     const symbol=stageSymbol(item,i,legibleText(riderStyles.classic.paper),floor)
     nodes[i].setAttribute('transform',transform)
     nodes[i].innerHTML=hitArea(item,floor)+symbol
+    if(!audienceFrame)audienceFrame=requestAnimationFrame(()=>{
+      audienceFrame=null
+      if(!board.isConnected)return
+      const y=audienceY(items,floor)
+      for(const caption of document.querySelectorAll('#board .audience,article .audience'))caption.setAttribute('y',y)
+    })
     if(output){
       output.setAttribute('transform',transform)
       output.innerHTML=symbol

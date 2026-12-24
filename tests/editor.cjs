@@ -1191,6 +1191,10 @@ const assert=require('node:assert/strict')
  assert.equal(await p.inputValue('[data-dimension="depthCm"]'),'250')
  assert(await p.evaluate(async()=> (await riderDocument(active())).output().length>1000))
  await capture('riser')
+ assert(await p.evaluate(()=>[null,{widthCm:1000,depthCm:625},{widthCm:1200,depthCm:300}].every(size=>{
+   const floor=stageFloor(size)
+   return audienceY([],floor)===(floor?floor.top+floor.height:538)+24
+ })))
  await p.fill('#stageWidth','10')
  await p.fill('#stageDepth','6.25')
  await p.click('#stageSize button[type=submit]')

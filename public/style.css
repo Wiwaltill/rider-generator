@@ -217,7 +217,8 @@ svg.plot{height:auto;max-width:100%;user-select:none}
 #board [data-item]:active{cursor:grabbing}
 #board .chosen .handle,#board [data-item]:focus-visible .handle{stroke:var(--brand);stroke-width:3;fill:rgba(var(--brand-rgb),.08)}
 #board [data-item]:hover .handle{stroke:#448ac8;stroke-width:3}
-#board svg{touch-action:none}
+#board svg{touch-action:none;overflow:visible}
+.plot .audience{pointer-events:none}
 #board .turn-tool line{stroke:var(--brand)}
 #board [data-turn]{fill:var(--brand);cursor:grab}
 #board [data-turn] path{stroke:var(--brand-ink);pointer-events:none}
