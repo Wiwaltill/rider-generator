@@ -108,7 +108,11 @@ Alternativ in [Shure Wireless Workbench 7](https://content-files.shure.com/Pubs/
 
 Nach der Dateiauswahl öffnet sich ein Dialog. Inventar und CSV sind vorausgewählt, zusätzliche Koordinationswerte zunächst abgewählt. Prüfe Namen und MHz-Werte und wähle die gewünschten Zeilen einzeln oder gruppenweise aus. **Kanalnamen im Rider anzeigen** steuert die Ausgabe für den gesamten Abschnitt.
 
-**Übernehmen** speichert die Liste samt Auswahl und Namen im Rider. Weitere Importe ergänzen bestehende Einträge. Auch abgewählte Zeilen bleiben für Personen mit Zugriff auf das Projekt verfügbar. Entferne unerwünschte Daten vor dem Speichern über den Papierkorb. Die Quelldatei bleibt lokal. Über **Funkstrecken bearbeiten** kannst du die Liste später ändern und manuell ergänzen. Pro Abschnitt sind bis zu 1.000 Einträge möglich.
+**Übernehmen** speichert die Liste samt Auswahl und Namen im Rider. Beim erneuten Import ist **Ergänzen** vorausgewählt. **Ersetzen** entfernt beim Bestätigen alle bisherigen Funkstrecken des Abschnitts einschließlich abgewählter Einträge. Freitext bleibt erhalten.
+
+**Alle Inventarfrequenzen** und **Alle Koordinationsfrequenzen** wählen jeweils die Werte einer Quelle aus. Beim Import gilt die Auswahl nur für die neue Datei. Beim Bearbeiten gilt sie für den gespeicherten Abschnitt. Gibt es mehrere Koordinationswerte pro Kanal, wird der erste verfügbare Wert vorausgewählt. Über das Dropdown kannst du ihn ändern.
+
+Auch abgewählte Zeilen bleiben für Personen mit Zugriff auf das Projekt verfügbar. Entferne unerwünschte Daten vor dem Speichern über den Papierkorb. Die Quelldatei bleibt lokal. Über **Funkstrecken bearbeiten** kannst du die Liste später ändern und manuell ergänzen. Pro Abschnitt sind bis zu 1.000 Einträge möglich.
 
 Vorschau und PDF zeigen nur die markierten Einträge aufsteigend nach MHz. Vorhandener Freitext bleibt unverändert. Der Import führt keine Frequenzkoordination durch.
 

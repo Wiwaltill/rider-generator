@@ -70,7 +70,7 @@ function frequencyShow(text){
     if(!/^\d{1,10}(?:[.,]\d+)?$/.test(value))return null
     return radioMHz(value,node.getAttribute('units')||node.getAttribute('unit')||node.closest('mic_channels')?.getAttribute('units')||'kHz')
   }
-  const lines=[],seen=new Set(),extra=[],inventory=new Map()
+  const lines=[],seen=new Set(),extra=[],inventory=new Map(),byFrequency=new Map()
   const key=name=>name.normalize('NFC').toLowerCase()
   let skipped=0,duplicates=0
   for(const node of xml.querySelectorAll('show > inventory > device > channel > frequency')){
@@ -81,18 +81,24 @@ function frequencyShow(text){
     seen.add(value)
     const channel={name:name||'Kanal '+(lines.length+1),mhz:value,kind:'channel',selected:true}
     lines.push(channel)
+    byFrequency.set(value,byFrequency.has(value)?null:channel)
     // Only explicit, unique inventory labels can identify a coordination alternative.
     if(name)inventory.set(key(name),inventory.has(key(name))?null:channel)
   }
   for(const node of xml.querySelectorAll('show > coordinated_data_root > mic_channels > freq_entry > value')){
     const value=mhz(node)
     if(!value){skipped++;continue}
-    if(seen.has(value))continue
-    seen.add(value)
     const name=node.parentElement.querySelector(':scope > source_name')?.textContent.trim().replace(/\s+/g,' ')||''
     const match=inventory.get(key(name))
+    if(seen.has(value)){
+      // A shared frequency belongs to both sets, but needs only one row.
+      const shared=match?.mhz===value?match:byFrequency.get(value)
+      if(shared && !shared.tunings)shared.tunings=[value,value]
+      continue
+    }
+    seen.add(value)
     if(match){
-      match.tunings??=[match.mhz]
+      if(!match.tunings || match.tunings[1]===match.mhz)match.tunings=[match.mhz]
       match.tunings.push(value)
       continue
     }
@@ -125,7 +131,7 @@ function bindFrequencyImport(panel){
   function open(lines=[],extra=[],message=''){
     const saved=section[4]?.channels||[]
     if(lines.reduce((n,c)=>n+(c.tunings?.length||1),0)+extra.length>1000)throw Error('Die Datei enthält mehr als 1.000 Frequenzeinträge.')
-    if(lines.length+extra.length+saved.length>1000)throw Error('Pro Abschnitt sind bis zu 1.000 Funkstrecken möglich.')
+    const importing=lines.length+extra.length>0
     const dialog=document.createElement('dialog')
     dialog.className='frequency-dialog border-0 rounded-3 bg-body text-body shadow p-3'
     dialog.setAttribute('aria-labelledby','radio-title')
@@ -134,8 +140,22 @@ function bindFrequencyImport(panel){
         <h2 class="h5 mb-0" id="radio-title">Funkfrequenzen</h2>
         <button type="button" class="btn-close" aria-label="Schließen" data-cancel></button>
       </div>
-      <div class="small text-body-secondary mt-2" data-message></div>
-      <div class="overflow-auto my-2" data-groups></div>
+      <div class="overflow-auto my-2">
+        <fieldset class="mb-2" data-mode>
+          <legend class="fs-6 fw-semibold mb-1">Vorhandene Funkstrecken (${saved.length})</legend>
+          <label class="me-3"><input class="form-check-input" type="radio" name="mode" checked> Ergänzen</label>
+          <label><input class="form-check-input" type="radio" name="mode" data-replace> Ersetzen</label>
+        </fieldset>
+        <div class="small text-body-secondary mb-2" data-message></div>
+        <div data-sources>
+          <div class="small mb-1">${importing?'Auswahl für diese Datei':'Auswahl für diesen Abschnitt'}</div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-inventory>Alle Inventarfrequenzen</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-coordination>Alle Koordinationsfrequenzen</button>
+          </div>
+        </div>
+        <div data-groups></div>
+      </div>
       <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
         <label><input class="form-check-input" type="checkbox" data-names> Kanalnamen im Rider anzeigen</label>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-add>+ Funkstrecke</button>
@@ -150,10 +170,29 @@ function bindFrequencyImport(panel){
     const groups=find('[data-groups]'),names=find('[data-names]'),add=find('[data-add]')
     find('[data-message]').textContent=message
     names.checked=section[4]?.showNames??true
+    const replace=find('[data-replace]'),submit=find('[type=submit]')
+    find('[data-mode]').hidden=!importing || !saved.length
+    find('[data-mode]').onchange=sync
     const entries=new Set()
+    const activeEntries=()=>Array.from(entries).filter(entry=>!replace.checked || !entry.previous)
+    function chooseSource(coordination){
+      for(const {box,value,tunings,kind,previous,manual} of entries){
+        if(manual || (importing && previous))continue
+        box.checked=coordination?kind==='coordination' || !!tunings:kind==='channel'
+        if(tunings){
+          value.value=tunings[coordination?1:0]
+          value.oninput()
+        }
+      }
+      sync()
+    }
+    find('[data-inventory]').onclick=()=>chooseSource(false)
+    find('[data-coordination]').onclick=()=>chooseSource(true)
     function sync(){
       let total=0
       for(const group of groups.children){
+        group.disabled=replace.checked && group.hasAttribute('data-previous')
+        if(group.disabled){group.hidden=true;continue}
         const all=group.querySelector('[data-select-all]')
         const count=group.querySelectorAll('[data-radio-channel]').length
         const n=group.querySelectorAll('[data-radio-channel]:checked').length
@@ -162,11 +201,18 @@ function bindFrequencyImport(panel){
         group.hidden=!count
         total+=n
       }
-      add.disabled=entries.size>=1000
-      find('output').textContent=total+' von '+entries.size+' ausgewählt'
+      const current=activeEntries()
+      const source=current.filter(e=>!e.manual && (!importing || !e.previous))
+      find('[data-sources]').hidden=!source.some(e=>e.tunings || e.kind==='coordination')
+      find('[data-inventory]').disabled=!source.some(e=>e.kind==='channel')
+      add.disabled=current.length>=1000
+      submit.disabled=current.length>1000 || (replace.checked && !current.length)
+      submit.textContent=replace.checked?'Funkstrecken ersetzen':'Übernehmen'
+      find('output').textContent=current.length>1000?'Maximal 1.000 Funkstrecken. Bitte reduzieren oder ersetzen.':total+' von '+current.length+' ausgewählt'
     }
-    function group(title,channels){
+    function group(title,channels,previous=false,manual=false){
       const field=document.createElement('fieldset')
+      if(previous)field.dataset.previous=''
       field.innerHTML=`<legend class="fs-6 fw-semibold my-2">${title}</legend>
         <label class="small"><input type="checkbox" class="form-check-input" data-select-all> Alle auswählen</label>`
       field.querySelector('input').onchange=e=>{
@@ -186,17 +232,18 @@ function bindFrequencyImport(panel){
         box.setAttribute('aria-label',(channel.name+' '+channel.mhz+' MHz').trim())
         name.value=channel.name
         value.value=channel.mhz
-        const entry={box,name,value,kind:channel.kind}
+        const entry={box,name,value,kind:channel.kind,previous,manual}
         entries.add(entry)
         field.append(row)
         let picker
-        if(channel.tunings){
-          entry.tunings=channel.tunings
+        if(channel.tunings)entry.tunings=channel.tunings
+        if(channel.tunings?.some(mhz=>mhz!==channel.tunings[0])){
           picker=document.createElement('select')
           picker.className='form-select form-select-sm my-1'
           picker.setAttribute('aria-label','Frequenzquelle für '+channel.name)
           picker.add(new Option('Eigene Frequenz',''))
           for(const [i,mhz] of channel.tunings.entries()){
+            if(i && mhz===channel.tunings[0])continue
             picker.add(new Option((i?'Koordination':'Geräteinventar')+' · '+mhz+' MHz',mhz))
           }
           picker.onchange=()=>{
@@ -225,9 +272,9 @@ function bindFrequencyImport(panel){
     group('Reserve',lines.filter(c=>c.kind==='reserve'))
     group('Frequenzkoordination',extra)
     for(const [kind,title] of [['channel','Funkstrecken'],['reserve','Reserve'],['coordination','Koordination']]){
-      group('Gespeichert · '+title,saved.filter(c=>c.kind===kind))
+      group('Gespeichert · '+title,saved.filter(c=>c.kind===kind),true)
     }
-    const manual=group('Neue Funkstrecken',[])
+    const manual=group('Neue Funkstrecken',[],false,true)
     add.onclick=()=>{
       const name=manual({selected:true,name:'',mhz:'',kind:'channel'})
       sync()
@@ -239,7 +286,8 @@ function bindFrequencyImport(panel){
     dialog.onclose=()=>dialog.remove()
     find('form').onsubmit=e=>{
       e.preventDefault()
-      const channels=Array.from(entries,({box,name,value,kind,tunings})=>({
+      if(submit.disabled)return
+      const channels=activeEntries().map(({box,name,value,kind,tunings})=>({
         selected:box.checked,name:name.value.trim(),mhz:radioMHz(value.value.trim(),'MHz'),kind,...(tunings?{tunings}:{})
       })).sort(byMHz)
       section[4]={channels,showNames:names.checked}
@@ -267,7 +315,7 @@ function bindFrequencyImport(panel){
       const text=new TextDecoder(encoding).decode(bytes)
       const {lines,skipped,extra=[],duplicates=0}=show?frequencyShow(text):frequencyReport(text)
       open(lines,extra,(lines.length+extra.length)+' erkannt · '+skipped+' übersprungen. '+
-        (lines.some(c=>c.tunings)?'Gleichnamige Koordinationswerte sind am Kanal auswählbar. ':'')+
+        (lines.some(c=>c.tunings && c.tunings[1]!==c.mhz)?'Gleichnamige Koordinationswerte sind am Kanal auswählbar. ':'')+
         (duplicates?'Mehrere Kanäle haben dieselbe Frequenz. ':'')+
         (extra.length?'Koordinationswerte sind nicht unbedingt in Betrieb. ':'')+
         'Bitte Frequenzen und Einheiten prüfen.')
