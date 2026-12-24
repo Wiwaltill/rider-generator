@@ -79,24 +79,38 @@ function symbolTransform(item){
   const scale=wide?1-.22*Math.abs(Math.sin(angle*Math.PI/180)):1
   return `rotate(${angle}) scale(${scale*symbolSize(item)})`
 }
+const captionMetrics=document.createElement('canvas').getContext('2d')
+function captionPlacement(item,i,floor){
+  const riser=item.type==='riser'
+  const label=longLabel(item.label)?'#'+(i+1)+' '+instruments[item.type][0]:item.label||(riser?'Riser':'')
+  const fontSize=riser?17:label.length>13?16:19
+  captionMetrics.font='bold '+fontSize+'px Arial,sans-serif'
+  let width=captionMetrics.measureText(label).width
+  const dimensions=riser?riserMeasures(item):''
+  if(riser){
+    captionMetrics.font='16px Arial,sans-serif'
+    width=Math.max(width,captionMetrics.measureText(dimensions).width)
+  }
+  // Offsets are relative to the symbol centre, in the unrotated SVG viewBox.
+  const margin=Math.ceil(width/2)+6
+  const defaultY=riser?symbolBounds(item,floor).y+18:frameY*symbolSize(item)+20
+  const x=Math.max(margin-item.x,Math.min(item.labelX??0,1000-margin-item.x))
+  const y=Math.max(fontSize+2-item.y,Math.min(item.labelY??defaultY,(riser?514:533)-item.y))
+  return {x,y,label,fontSize,dimensions}
+}
 function stageSymbol(item,i,labelColor='#132d46',floor){
-  const short=!longLabel(item.label)
-  const label=short?item.label:'#'+(i+1)+' '+instruments[item.type][0]
+  const {x,y,label,fontSize,dimensions}=captionPlacement(item,i,floor)
   if(item.type==='riser'){
-    const {w,h,y}=symbolBounds(item,floor)
-    const caption=label||'Riser'
-    const dimensions=riserMeasures(item)
-    const margin=Math.max(110,caption.length*8,dimensions.length*4.6)
-    const offset=Math.max(margin-item.x,Math.min(0,1000-margin-item.x))
+    const {w,h}=symbolBounds(item,floor)
     return `<g transform="rotate(${item.angle??0})">
       <rect x="${-w}" y="${-h}" width="${2*w}" height="${2*h}" fill="#b9cddd" fill-opacity=".52" stroke="#486580" stroke-width="3"/>
       <path d="M${-w} ${-h}L${w} ${h}M${w} ${-h}L${-w} ${h}" stroke="#728da5" stroke-dasharray="6 5" fill="none"/>
-      </g><g transform="translate(${offset} ${y})" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif">
-      <text y="18" font-size="17" font-weight="bold">${escapeText(caption)}</text>
-      <text y="37" font-size="16">${dimensions}</text></g>`
+      </g><g data-caption="" transform="translate(${x} ${y})" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif">
+      <text font-size="${fontSize}" font-weight="bold">${escapeText(label)}</text>
+      <text y="19" font-size="16">${dimensions}</text></g>`
   }
   return `<g transform="${symbolTransform(item)}" stroke="#20354b" fill="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${instruments[item.type][1]}</g>
-    <text y="${frameY*symbolSize(item)+20}" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="${label.length>13?16:19}">${escapeText(label)}</text>`
+    <text data-caption="" x="${x}" y="${y}" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="${fontSize}">${escapeText(label)}</text>`
 }
 function stageSvg(items,editable=false,style=null,size){
   const floor=stageFloor(size)
@@ -200,6 +214,9 @@ function stageEditor(items,size){
       <label class="col-sm-4">Position<select class="form-select" id="position">${items.map((item,i)=>`<option value="${i}">${i+1}. ${escapeText(item.label)}</option>`).join('')}</select></label>
       <label class="col">Beschriftung<input class="form-control" id="instrumentLabel" maxlength="160" placeholder="z. B. Bass · M2"></label>
       <div class="col-auto"><button class="btn btn-outline-danger" id="removeItem" aria-label="Position entfernen"><i class="bi bi-trash"></i></button></div>
+    </div>
+    <div class="form-text">Ziehe den Text im Plan, um nur die Beschriftung zu verschieben.
+      <button type="button" class="btn btn-link btn-sm p-0" id="resetCaption">Textposition zurücksetzen</button>
     </div>
     <fieldset id="riserDimensions" class="mt-3" hidden>
       <legend class="fs-6 fw-semibold">Riser-Maße</legend>
@@ -373,7 +390,22 @@ function setupStage(items,pasted){
     field.disabled=selected<0
     field.placeholder=selection.size>1?'Mehrfachauswahl':'z. B. Bass · M2'
     $('#removeItem').disabled=!selection.size
+    updateCaptionReset()
     drawSelection()
+  }
+  function updateCaptionReset(){
+    $('#resetCaption').disabled=![...selection].some(i=>items[i].labelX!=null)
+  }
+  $('#resetCaption').onclick=()=>{
+    if(drag || !selection.size)return
+    remember()
+    for(const i of selection){
+      delete items[i].labelX
+      delete items[i].labelY
+      paint(i)
+    }
+    updateCaptionReset()
+    save()
   }
   function focusSelection(){
     if(selection.size)nodes[selection.values().next().value].focus({preventScroll:true})
@@ -567,7 +599,7 @@ function setupStage(items,pasted){
   function stageChanged(before){
     return before.indices.some(i=>{
       const a=before.items[i],b=items[i]
-      return a.x!==b.x || a.y!==b.y || a.widthCm!==b.widthCm || a.depthCm!==b.depthCm || (a.angle??0)!==(b.angle??0) || (a.sizePercent??100)!==(b.sizePercent??100)
+      return a.labelX!==b.labelX || a.labelY!==b.labelY || a.x!==b.x || a.y!==b.y || a.widthCm!==b.widthCm || a.depthCm!==b.depthCm || (a.angle??0)!==(b.angle??0) || (a.sizePercent??100)!==(b.sizePercent??100)
     })
   }
   function resizeRiser(dx,dy){
@@ -702,7 +734,10 @@ function setupStage(items,pasted){
       return
     }
     drag={pointer:e.pointerId,start,before:captureStage(),...snapshot()}
-    if(turning){
+    if(node && e.target.closest('[data-caption]')){
+      const i=Number(node.dataset.item)
+      drag.caption={i,...captionPlacement(items[i],i,floor)}
+    }else if(turning){
       const {x,y}=drag.box
       drag.initial=Math.atan2(start.y-y,start.x-x)
       board.classList.add('turning')
@@ -714,7 +749,19 @@ function setupStage(items,pasted){
     if(drag?.pointer!==e.pointerId)return
     const p=point(e),{start,box}=drag
     const dx=p.x-start.x,dy=p.y-start.y
-    if(drag.base){
+    if(drag.caption){
+      const {i,x,y}=drag.caption
+      if(!drag.moved && Math.hypot(dx,dy)<3)return
+      drag.moved=true
+      const item=items[i]
+      const pos=captionPlacement({...item,labelX:x+dx,labelY:y+dy},i,floor)
+      item.labelX=Math.round(pos.x)
+      item.labelY=Math.round(pos.y)
+      board.classList.add('moving-caption')
+      paint(i)
+      updateCaptionReset()
+      save()
+    }else if(drag.base){
       const x=Math.min(start.x,p.x),y=Math.min(start.y,p.y)
       const width=Math.abs(dx),height=Math.abs(dy)
       for(const [key,value] of Object.entries({x,y,width,height}))marquee.setAttribute(key,value)
@@ -747,7 +794,7 @@ function setupStage(items,pasted){
     else if(stageChanged(drag.before))remember(drag.before)
     drag=null
     marquee.setAttribute('visibility','hidden')
-    board.classList.remove('turning','lifting')
+    board.classList.remove('turning','lifting','moving-caption')
     drawSelection()
   }
   board.onkeydown=e=>{

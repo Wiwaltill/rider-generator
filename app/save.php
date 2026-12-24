@@ -67,6 +67,10 @@ function validStage(mixed $items): bool {
             || (array_key_exists('angle',$item) && (!is_int($item['angle']) || $item['angle']<0 || $item['angle']>359))
             || !is_int($item['x']??null) || $item['x']<0 || $item['x']>1000
             || !is_int($item['y']??null) || $item['y']<0 || $item['y']>540) return false;
+        if(array_key_exists('labelX',$item) || array_key_exists('labelY',$item)){
+            if(!is_int($item['labelX']??null) || abs($item['labelX'])>1000
+                || !is_int($item['labelY']??null) || abs($item['labelY'])>540)return false;
+        }
         if($item['type']!=='riser' && ($item['x']<95 || $item['x']>905 || $item['y']<50 || $item['y']>469)) return false;
         if($item['type']==='riser'){
             foreach(['widthCm','depthCm','heightCm'] as $dimension){

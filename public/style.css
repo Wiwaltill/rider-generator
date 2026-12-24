@@ -338,3 +338,7 @@ body:has(.drag-lift),body:has(.drag-lift) *{cursor:grabbing!important;user-selec
 .format-mixed .format-swatch { background:linear-gradient(90deg,currentColor 50%,var(--bs-body-bg) 50%) }
 
 .painting-format .rich-text { cursor:crosshair; outline:2px dashed var(--brand); outline-offset:1px }
+
+#board [data-caption] { cursor:move; pointer-events:bounding-box }
+#board [data-caption]:hover { fill:var(--brand); paint-order:stroke; stroke:var(--bs-body-bg); stroke-width:2px }
+#board svg.moving-caption, #board svg.moving-caption * { cursor:grabbing }

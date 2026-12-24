@@ -70,6 +70,8 @@ Bei aktivierter Spaltenoption werden aufeinanderfolgende kurze Textbausteine paa
 
 ## Bühnenplan
 
+Ziehe im Bühnenplan den Text, um nur die Beschriftung zu verschieben. Auch in einer Gruppe bewegt sich dabei nur der angefasste Text. Name und Maße eines Risers bleiben zusammen. Beim Verschieben des Symbols folgt die Beschriftung. **Textposition zurücksetzen** stellt die automatische Position für die Auswahl wieder her.
+
 Unter **Bühne → Riser** fügst du ein Podest hinter den Instrumenten ein. Wähle es im Plan oder unter **Position** aus und gib Breite, Tiefe und Höhe in ganzen Zentimetern ein. Vorgabe sind 2 × 1 m bei 40 cm Höhe. Name und Maße stehen direkt am Riser. Die Legende unter dem Plan ergänzt nur ausgeschriebene Namen, die im Bild abgekürzt sind. Ohne Bühnenmaße ist die Darstellung schematisch. Mit den Eckgriffen änderst du dann die Symbolgröße unabhängig von den angegebenen Maßen.
 
 Für einen maßstabsgetreuen Plan gib unter **Bühne** die Bühnenbreite und -tiefe in Metern ein und klicke auf **Maße übernehmen**. Ein Rasterfeld entspricht 1 × 1 m. Die Riser folgen ihren tatsächlichen Maßen, auch nach einer Drehung. Wähle einen einzelnen Riser aus und ziehe eine seiner vier Ecken. Breite und Tiefe werden in ganzen Zentimetern aktualisiert, die Höhe bleibt gleich. Für exakte Werte kannst du auch direkt die Maßfelder bearbeiten. Instrumente bleiben Symbole. Die Bühnenmaße werden mit dem Rider und den Bühnenplanvorlagen gespeichert. **Maße entfernen** wechselt zurück zur schematischen Darstellung.
