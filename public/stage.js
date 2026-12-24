@@ -32,13 +32,9 @@ function stageItems(project){
   return project[1]
 }
 const longLabel=label=>label.length>18 || label.includes('\n') || /[MWÄÖÜ]{10}/.test(label)
-function stageLegend(items,size){
-  return items.flatMap((item,i)=>{
-    const measured=size && item.type==='riser'
-    if(!measured && !longLabel(item.label))return []
-    const label=measured?(item.label||'Riser')+' · '+riserMeasures(item):item.label
-    return [{number:i+1,label}]
-  })
+function stageLegend(items){
+  // Only labels abbreviated in the drawing need a legend entry.
+  return items.flatMap(({label},i)=>longLabel(label)?[{number:i+1,label}]:[])
 }
 const symbolSize=item=>(item?.sizePercent??100)/100
 const frameX=60,frameY=45
@@ -54,7 +50,7 @@ function stageFloor(size){
   return {unit,width,height,left:500-width/2,top:250-height/2}
 }
 function riserMeasures(item){
-  return metres(item.widthCm)+' × '+metres(item.depthCm)+' m · H '+item.heightCm+' cm'
+  return metres(item.widthCm)+' × '+metres(item.depthCm)+' m · Höhe '+item.heightCm+' cm'
 }
 function symbolBounds(item,floor){
   const size=symbolSize(item)
@@ -87,17 +83,17 @@ function stageSymbol(item,i,labelColor='#132d46',floor){
   const short=!longLabel(item.label)
   const label=short?item.label:'#'+(i+1)+' '+instruments[item.type][0]
   if(item.type==='riser'){
-    const {w,h,x,y}=symbolBounds(item,floor)
-    const inside=floor && (item.angle??0)%90===0 && x>=105 && y>=50
-    const caption=floor && short?'#'+(i+1)+' '+(label||'Riser'):label
+    const {w,h,y}=symbolBounds(item,floor)
+    const caption=label||'Riser'
     const dimensions=riserMeasures(item)
-    const offset=Math.max(110-item.x,Math.min(0,890-item.x))
+    const margin=Math.max(110,caption.length*8,dimensions.length*4.6)
+    const offset=Math.max(margin-item.x,Math.min(0,1000-margin-item.x))
     return `<g transform="rotate(${item.angle??0})">
       <rect x="${-w}" y="${-h}" width="${2*w}" height="${2*h}" fill="#b9cddd" fill-opacity=".52" stroke="#486580" stroke-width="3"/>
       <path d="M${-w} ${-h}L${w} ${h}M${w} ${-h}L${-w} ${h}" stroke="#728da5" stroke-dasharray="6 5" fill="none"/>
-      </g><g transform="translate(${offset} ${inside?-46:0})" text-anchor="middle" fill="${inside?'#132d46':labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="16">
-      <text y="${y+18}">${escapeText(caption)}</text>
-      <text y="${y+37}" textLength="198" lengthAdjust="spacingAndGlyphs">${dimensions}</text></g>`
+      </g><g transform="translate(${offset} ${y})" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif">
+      <text y="18" font-size="17" font-weight="bold">${escapeText(caption)}</text>
+      <text y="37" font-size="16">${dimensions}</text></g>`
   }
   return `<g transform="${symbolTransform(item)}" stroke="#20354b" fill="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${instruments[item.type][1]}</g>
     <text y="${frameY*symbolSize(item)+20}" text-anchor="middle" fill="${labelColor}" font-family="Arial,sans-serif" font-weight="bold" font-size="${label.length>13?16:19}">${escapeText(label)}</text>`
@@ -119,7 +115,7 @@ function stageSvg(items,editable=false,style=null,size){
   </svg>`
 }
 function stagePreview(items,style,size){
-  return stageSvg(items,false,style,size)+'<div class="audience">PUBLIKUM'+stageCaption(size)+'</div>'+stageLegend(items,size).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
+  return stageSvg(items,false,style,size)+'<div class="audience">PUBLIKUM'+stageCaption(size)+'</div>'+stageLegend(items).map(({number,label})=>'<p><b>#'+number+'</b> '+escapeText(label)+'</p>').join('')
 }
 let selected=-1
 // The clipboard belongs to the authenticated session, including other open tabs.

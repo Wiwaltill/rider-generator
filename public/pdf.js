@@ -351,7 +351,7 @@ async function riderDocument(project){
       font(8,true,muted)
       doc.text((plain?'Publikum':'P U B L I K U M')+stageCaption(project[6]),105,y,{align:'center'})
       y+=3
-      for(const position of stageLegend(stage,project[6]))write('#'+position.number+'  '+position.label)
+      for(const position of stageLegend(stage))write('#'+position.number+'  '+position.label)
     }else{
       for(const [,headingText,paragraph] of group){
         font(bodySize,false,bodyColor)

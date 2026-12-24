@@ -980,15 +980,15 @@ const assert=require('node:assert/strict')
  for(const type of extras)await p.click('[data-instrument="'+type+'"]')
  await p.click('[data-instrument="riser"]')
  const riser=p.locator('#board .chosen')
- assert.match(await riser.textContent(),/2 × 1 m · H 40 cm/)
+ assert.match(await riser.textContent(),/2 × 1 m · Höhe 40 cm/)
  for(const [key,value] of Object.entries({widthCm:300,depthCm:250,heightCm:60})){
    await p.fill('[data-dimension="'+key+'"]',String(value))
  }
  await p.locator('[data-dimension="heightCm"]').blur()
- const measure='3 × 2,5 m · H 60 cm'
+ const measure='3 × 2,5 m · Höhe 60 cm'
  assert.equal(await p.locator('article .plot > g').first().locator('text').last().textContent(),measure)
  await p.click('#undoStage')
- assert.match(await riser.textContent(),/H 40 cm/)
+ assert.match(await riser.textContent(),/Höhe 40 cm/)
  await p.click('#redoStage')
  assert((await riser.textContent()).includes(measure))
  await saved()
@@ -1003,8 +1003,13 @@ const assert=require('node:assert/strict')
  await p.fill('#stageDepth','6.25')
  await p.click('#stageSize button[type=submit]')
  const checkScale=async()=>{
-   assert((await p.locator('article').textContent()).includes('#7 Riser · '+measure))
+   assert.equal((await p.locator('article').textContent()).split(measure).length,2)
+   assert.deepEqual(await p.evaluate(()=>stageLegend(active()[1])),[])
+   assert.deepEqual(await p.evaluate(()=>stageLegend([{...active()[1][6],label:'Ein sehr langer Podestname'}])),[{number:1,label:'Ein sehr langer Podestname'}])
    for(const selector of ['#board svg','article .plot']){
+     const caption=p.locator(selector+' [data-layer="6"] text')
+     assert.deepEqual(await caption.allTextContents(),['Riser',measure])
+     assert.equal(await caption.last().getAttribute('textLength'),null)
      const [width,depth,rw,rd,step]=await p.locator(selector).evaluate(svg=>{
        const stage=svg.querySelector(':scope > rect')
        const platform=svg.querySelector('[data-layer] > g > rect')
