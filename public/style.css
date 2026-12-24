@@ -360,3 +360,15 @@ dialog.frequency-dialog{width:42rem;max-width:calc(100vw - 1rem)}
 @media(max-height:560px){
   .frequency-dialog form{max-height:none}
 }
+#fontFields{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:.5rem;align-items:end;font-size:.875rem}
+#fontFields .form-text{grid-column:1/-1;margin:0;font-size:.8125rem}
+#fontFields .form-control,#fontFields .btn{font-size:.875rem}
+#fontFields label,#fontFields button{margin-top:0!important}
+#fontUpload #fontStatus:empty{display:none}
+#fontList .font-cut{display:grid;grid-template-columns:minmax(7rem,22%) minmax(0,1fr) auto auto;gap:.5rem;align-items:center}
+#fontList .font-cut p{font-size:1.0625rem;line-height:1.35}
+@media(max-width:700px){
+  #fontFields{grid-template-columns:minmax(0,1fr)}
+  #fontList .font-cut{grid-template-columns:minmax(0,1fr) auto auto;row-gap:0}
+  #fontList .font-cut p{grid-column:1/-1;grid-row:2;font-size:1rem}
+}

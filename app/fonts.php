@@ -110,6 +110,10 @@ function fontInUse(PDO $db,string $id): bool {
     return false;
 }
 
+function fontFamilyName(string $name): string {
+    return preg_replace('/ · (?:Variabel |[0-9]{1,4}\b)[^·]*$/u','',$name);
+}
+
 function handleFonts(PDO $db,array $user,array $data): void {
     fontTable($db);
     $owner=$user['id'];
@@ -126,7 +130,24 @@ function handleFonts(PDO $db,array $user,array $data): void {
         echo json_encode($row,JSON_THROW_ON_ERROR);
         return;
     }
-    if(in_array($operation,['rename','delete'],true)){
+    if($operation==='deleteFamily'){
+        $family=$data['family']??null;
+        $expected=$data['ids']??null;
+        if(!is_string($family) || !is_array($expected) || !array_is_list($expected) || !$expected
+            || count(array_filter($expected,'is_string'))!==count($expected))stopRequest(422,'Ungültige Schriftfamilie.');
+        $db->exec('BEGIN IMMEDIATE');
+        $ids=[];
+        foreach(sql($db,'SELECT id,name FROM rider_fonts WHERE owner=? ORDER BY id',[$owner]) as $row){
+            if(fontFamilyName($row['name'])===$family)$ids[]=$row['id'];
+        }
+        sort($expected,SORT_STRING);
+        if($ids!==$expected)stopRequest(409,'Die Schriftfamilie hat sich geändert. Bitte Seite neu laden.');
+        foreach($ids as $fontId){
+            if(fontInUse($db,$fontId))stopRequest(409,'Ein Schnitt wird noch in einem Rider oder einer Vorlage verwendet. Die Familie bleibt erhalten.');
+        }
+        foreach($ids as $fontId)sql($db,'DELETE FROM rider_fonts WHERE owner=? AND id=?',[$owner,$fontId]);
+        $db->exec('COMMIT');
+    }elseif(in_array($operation,['rename','delete'],true)){
         if(!is_string($id))stopRequest(422,'Ungültige Schrift.');
         $db->exec('BEGIN IMMEDIATE');
         $current=sql($db,'SELECT name FROM rider_fonts WHERE owner=? AND id=?',[$owner,$id])->fetchColumn();
