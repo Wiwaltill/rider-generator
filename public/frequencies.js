@@ -158,6 +158,7 @@ function bindFrequencyImport(panel){
         <div data-changes hidden class="mt-3">
           <h3 class="fs-6 fw-semibold">Geänderte Frequenzen</h3>
           <div class="small text-body-secondary">Nur angehakte Änderungen werden übernommen. Die bisherige Kanalauswahl bleibt erhalten.</div>
+          <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-toggle-updates>Alle Änderungen auswählen</button>
         </div>
         <div data-groups></div>
       </div>
@@ -201,6 +202,16 @@ function bindFrequencyImport(panel){
     }
     find('[data-inventory]').onclick=()=>chooseSource(false)
     find('[data-coordination]').onclick=()=>chooseSource(true)
+    const toggleUpdates=find('[data-toggle-updates]')
+    function visibleUpdates(){
+      return Array.from(entries,e=>e.change).filter(change=>change && !change.card.hidden)
+    }
+    toggleUpdates.onclick=()=>{
+      const updates=visibleUpdates()
+      const select=updates.some(change=>!change.check.checked)
+      for(const change of updates)change.check.checked=select
+      sync()
+    }
     function matchSaved(){
       const changes=find('[data-changes]')
       const savedByName=new Map(),incoming=new Map()
@@ -281,6 +292,8 @@ function bindFrequencyImport(panel){
         if(duplicate)skipped++
       }
       changes.hidden=!proposals
+      toggleUpdates.textContent=visibleUpdates().every(change=>change.check.checked)
+        ?'Alle Änderungen abwählen':'Alle Änderungen auswählen'
       const note=find('[data-skipped]')
       note.hidden=!skipped
       note.textContent=skipped+' bereits vorhanden · unverändert'
