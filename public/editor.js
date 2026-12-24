@@ -67,7 +67,6 @@ function bindBlockOrder(list){
   const itemSelector=sections?'[data-section]':'[data-part]'
   const rows=active()[4]
   const indices=sections?rows.map((_,i)=>i).filter(i=>visibleBlock(rows[i])):null
-  let drag
   function move(from,to,destination=list){
     if(to<0 || (destination===list && (from===to || to>=list.children.length)))return
     if(sections){
@@ -109,73 +108,19 @@ function bindBlockOrder(list){
     }else move(from,to)
   }
   list.onpointerdown=e=>{
-    if(drag || e.button!==0 || !e.target.closest(handle))return
-    e.preventDefault()
+    if(!e.target.closest(handle))return
     const item=e.target.closest(itemSelector)
-    drag={item,id:e.pointerId,from:[...list.children].indexOf(item)}
-    list.setPointerCapture(e.pointerId)
-    startDragLift(item,e)
+    const from=[...list.children].indexOf(item)
+    startRiderSort(e,item,sections,(destination,to)=>move(from,to,destination))
   }
-  function position(y){
-    const item=drag.item
-    if(!sections){
-      drag.marker?.classList.remove('insert-before','insert-after')
-      const section=document.elementFromPoint(drag.x,y)?.closest('[data-section]')
-      const destination=section?.querySelector('[data-parts]')
-      drag.destination=destination
-      if(!destination)return
-      const children=[...destination.children]
-      const next=children.findIndex(child=>{
-        const rect=child.getBoundingClientRect()
-        return y<(rect.top+rect.bottom)/2
-      })
-      const gap=next<0?children.length:next
-      drag.to=gap-(destination===list && gap>drag.from?1:0)
-      if(destination===list && drag.to===drag.from)return
-      drag.marker=children[gap]||children.at(-1)
-      drag.marker.classList.add(next<0?'insert-after':'insert-before')
-      return
-    }
-    const target=[...list.children].find(other=>{
-      const rect=other.getBoundingClientRect()
-      return other!==item && y<(rect.top+rect.bottom)/2
-    })
-    if(target && item.nextElementSibling!==target)target.before(item)
-    else if(!target && item.nextElementSibling)list.append(item)
-  }
-  function autoScroll(){
-    if(!drag || !list.isConnected)return
-    const y=drag.y
-    const speed=y<85?-10:y>innerHeight-60?10:0
-    if(!speed)return
-    const before=scrollY
-    window.scrollBy({top:speed,behavior:'instant'})
-    if(before===scrollY)return
-    position(y)
-    drag.frame=requestAnimationFrame(autoScroll)
-  }
-  list.onpointermove=e=>{
-    if(drag?.id!==e.pointerId)return
-    drag.x=e.clientX
-    drag.y=e.clientY
-    position(drag.y)
-    cancelAnimationFrame(drag.frame)
-    drag.frame=requestAnimationFrame(autoScroll)
-  }
-  list.onpointerup=list.onpointercancel=list.onlostpointercapture=e=>{
-    if(drag?.id!==e.pointerId)return
-    cancelAnimationFrame(drag.frame)
-    const {item,from,destination,marker,to:dropIndex}=drag
-    marker?.classList.remove('insert-before','insert-after')
-    drag=null
-    if(!sections){
-      if(e.type==='pointerup' && destination)move(from,dropIndex,destination)
-      return
-    }
-    const to=[...list.children].indexOf(item)
-    if(e.type==='pointerup')move(from,to)
-    else if(from!==to)list.insertBefore(item,list.children[from+(to<from?1:0)]||null)
-  }
+}
+function startRiderSort(event,item,category,insert,clickable=false){
+  startDragSort(event,{item,board:$('#riderSections'),groupSelector:'[data-section]',rowSelector:'[data-part]',
+    category,clickable,container:section=>section.querySelector('[data-parts]'),
+    drop:(list,before)=>{
+      const others=[...list.children].filter(child=>child!==item)
+      insert(list,before?others.indexOf(before):others.length)
+    }})
 }
 function blockEditor(rows){
   const copies=[]
@@ -191,8 +136,10 @@ function blockEditor(rows){
       ${categories.map(category=>`<option>${escapeText(category)}</option>`).join('')}</select></div>
       <div class="col-sm-7"><input class="form-control" type="search" id="blockSearch" placeholder="Überschrift oder Inhalt suchen" aria-label="Bausteine suchen"></div>
     </div>
+    <p class="form-text mb-2">Klicke zum Hinzufügen oder ziehe einen Baustein am Griff in die gewünschte Kategorie.</p>
     <div id="blockChoices" class="overflow-auto">
       ${library.map((item,i)=>`<button type="button" class="text-tile w-100 text-start text-body d-flex align-items-center gap-2 p-2" data-choice="${i}">
+        <i class="bi bi-grip-vertical tile-grip text-body-secondary" data-choice-grip title="In eine Rider-Kategorie ziehen" aria-hidden="true"></i>
         <i class="tile-icon bi bi-file-text-fill" aria-hidden="true"></i>
         <span class="text-break flex-grow-1"><strong>${escapeText(item.category)}</strong>
           <span class="d-block small template-content" data-choice-text>${formattedText(item.content)}</span></span>
@@ -224,20 +171,26 @@ function sectionCards(rows){
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
     </div>`}).join('')
 }
-function insertLibraryText(rows,button){
+function insertLibraryText(rows,button,destination,to){
   const {category,content}=library[button.dataset.choice]
-  const row=rows.find(([kind,label])=>kind==='text' && label===category)
+  const row=destination?rows[destination.dataset.parts]:rows.find(([kind,label])=>kind==='text' && label===category)
   if(row){
     const parts=textParts(row[2])
     if(parts.length===1 && !parts[0].trim())parts.length=0
-    parts.push(content)
+    to=Math.min(to??parts.length,parts.length)
+    parts.splice(to,0,content)
     row[2]=parts
   }else rows.push(['text',category,[content],''])
   save()
   preview()
   $('#riderSections').innerHTML=sectionCards(rows)
   bindSectionCards()
-  $('#blockStatus').textContent=category+' · '+(row?row[2].length:1)+' im Rider'
+  if(destination){
+    const target=$('[data-parts="'+destination.dataset.parts+'"]').children[to]
+    target.querySelector('[data-move-part]').focus({preventScroll:true})
+    target.scrollIntoView({block:'nearest'})
+  }
+  $('#blockStatus').textContent=(row?.[1]||category)+' · '+(row?row[2].length:1)+' im Rider'
   const icon=button.querySelector('.bi-plus-lg')
   if(icon){
     icon.classList.replace('bi-plus-lg','bi-check-lg')
@@ -245,6 +198,7 @@ function insertLibraryText(rows,button){
   }
 }
 function bindSectionCards(){
+  document.querySelectorAll('#riderSections textarea[data-piece]').forEach(richField)
   applyTextColors($('#editor'))
   document.querySelectorAll('#riderSections [data-frequency-import]').forEach(bindFrequencyImport)
   document.querySelectorAll('#riderSections,[data-parts]').forEach(bindBlockOrder)
@@ -266,6 +220,11 @@ function bindChoices(){
     }
     $('#noChoices').hidden=matches>0
     choices.scrollTop=0
+  }
+  choices.onpointerdown=e=>{
+    const button=e.target.closest('[data-choice]')
+    if(!button || (e.pointerType==='touch' && !e.target.closest('[data-choice-grip]')))return
+    startRiderSort(e,button,false,(list,to)=>insertLibraryText(active()[4],button,list,to),true)
   }
   category.onchange=search.oninput=filter
   if($('#copyText')){
@@ -369,7 +328,7 @@ function render(pasted){
       refresh()
     }
   }
-  if(tab===0 || tab===4)document.querySelectorAll('#editor textarea[data-index]').forEach(richField)
+  if(tab===0)document.querySelectorAll('#editor textarea[data-index]').forEach(richField)
   if(tab===1)setupStage(data,pasted)
   if(tab===5)bindDesign(data)
   if(tab===4){

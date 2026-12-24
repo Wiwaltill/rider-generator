@@ -172,7 +172,7 @@ setupTexts()
 
 function setupTextOrder(board,csrf,update){
   const rows=group=>[...group.querySelectorAll('[data-template]')]
-  let busy=false,drag=null
+  let busy=false
   async function move(item,group,before){
     const categoryMove=group===board
     const cross=!categoryMove && item.closest('[data-group]')!==group
@@ -228,7 +228,7 @@ function setupTextOrder(board,csrf,update){
     grip.onkeydown=e=>{
       if(!['ArrowUp','ArrowDown'].includes(e.key))return
       e.preventDefault()
-      if(busy || drag)return
+      if(busy || sortActive)return
       const group=categoryMove?board:item.closest('[data-group]')
       const items=categoryMove?[...board.children]:rows(group),index=items.indexOf(item)
       const up=e.key==='ArrowUp'
@@ -240,67 +240,11 @@ function setupTextOrder(board,csrf,update){
       if(next)move(item,next,up?null:rows(next)[0]||null)
     }
     grip.onpointerdown=e=>{
-      if(e.button!==0 || busy || drag)return
-      e.preventDefault()
-      drag={item,categoryMove,id:e.pointerId,source:item.closest('[data-group]'),editable:!!item.querySelector('form')}
-      board.setPointerCapture(e.pointerId)
-      startDragLift(item,e)
+      if(busy)return
+      const source=item.closest('[data-group]')
+      startDragSort(e,{item,board,groupSelector:'[data-group]',rowSelector:'[data-template]',category:categoryMove,
+        allowed:group=>categoryMove || source===group || !!item.querySelector('form'),
+        drop:(group,before)=>move(item,group,before)})
     }
-  }
-  function clearMarker(){
-    drag.marker?.classList.remove('insert-before','insert-after','empty-target')
-  }
-  function position(){
-    clearMarker()
-    const {x,y,item,source,editable}=drag
-    const group=document.elementFromPoint(x,y)?.closest('[data-group]')
-    drag.group=null
-    if(!group || !board.contains(group))return
-    if(drag.categoryMove){
-      if(group===item)return
-      const after=!!(item.compareDocumentPosition(group)&Node.DOCUMENT_POSITION_FOLLOWING)
-      drag.group=board
-      drag.before=after?group.nextElementSibling:group
-      drag.marker=group
-      group.classList.add(after?'insert-after':'insert-before')
-      return
-    }
-    if(group!==source && !editable)return
-    const others=rows(group).filter(row=>row!==item)
-    const before=others.find(row=>{
-      const rect=row.getBoundingClientRect()
-      return y<(rect.top+rect.bottom)/2
-    })||null
-    if(group===source && item.nextElementSibling===before)return
-    drag.group=group
-    drag.before=before
-    drag.marker=before||others.at(-1)||group
-    drag.marker.classList.add(before?'insert-before':others.length?'insert-after':'empty-target')
-  }
-  function scroll(){
-    if(!drag || !board.isConnected)return
-    const speed=drag.y<85?-10:drag.y>innerHeight-60?10:0
-    if(!speed)return
-    const previous=scrollY
-    window.scrollBy({top:speed,behavior:'instant'})
-    if(previous===scrollY)return
-    position()
-    drag.frame=requestAnimationFrame(scroll)
-  }
-  board.onpointermove=e=>{
-    if(drag?.id!==e.pointerId)return
-    drag.x=e.clientX
-    drag.y=e.clientY
-    position()
-    cancelAnimationFrame(drag.frame)
-    drag.frame=requestAnimationFrame(scroll)
-  }
-  board.onpointerup=board.onlostpointercapture=board.onpointercancel=e=>{
-    if(drag?.id!==e.pointerId)return
-    cancelAnimationFrame(drag.frame)
-    clearMarker()
-    const {item,group,before}=drag
-    drag=null
-    if(e.type==='pointerup' && group)move(item,group,before)
   }
 }
