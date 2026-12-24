@@ -33,7 +33,10 @@ function textParts(value){
   return parts
 }
 function formattedText(text){
-  return text.split(riderEmphasis).map((part,i)=>i%2?'<em>'+escapeText(part)+'</em>':escapeText(part)).join('')
+  return textRuns(text).map(({text,mode})=>{
+    const value=mode&1?'<em>'+escapeText(text)+'</em>':escapeText(text)
+    return mode&2?'<strong>'+value+'</strong>':value
+  }).join('')
 }
 function partEditor(value,row){
   const parts=textParts(value)
@@ -42,7 +45,7 @@ function partEditor(value,row){
       <button type="button" class="btn tile-grip text-body-secondary" data-move-part title="In eine andere Kategorie ziehen oder mit den Pfeiltasten verschieben" aria-label="Baustein ${i+1} verschieben"><i class="bi bi-grip-vertical"></i></button>
       <div class="flex-grow-1 text-break">
         <div class="template-content" data-part-text ${text?'':'hidden'}>${formattedText(text)}</div>
-        <button type="button" class="btn btn-sm btn-outline-secondary mb-1" data-italic ${text?'hidden':''} aria-label="Kursiv" title="Kursiv (Cmd/Strg + I)"><i class="bi bi-type-italic"></i></button>
+        ${formatButtons(!!text)}
         <textarea ${text?'hidden':''} class="form-control" rows="3" aria-label="Baustein ${i+1}" data-row="${row}" data-index="2" data-piece="${i}">${escapeText(text)}</textarea>
       </div>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-edit-part aria-label="Baustein ${i+1} bearbeiten" aria-pressed="${!text}" title="Text im Rider bearbeiten"><i class="bi ${text?'bi-pencil':'bi-check-lg'}"></i></button>
@@ -323,7 +326,8 @@ function render(pasted){
   function field(label,i,row,kind='text'){
     const value = escapeText(row==null?data[i]??'':data[row][i])
     const attr = `class="form-control mt-1" data-index="${i}" data-row="${row??''}"`
-    return `<label class="w-100 mb-3">${label}${kind==='area'?`<textarea rows="3" ${attr}>${value}</textarea>`:`<input type="${kind}" ${attr} value="${value}">`}</label>`
+    if(kind==='area')return `<div class="mb-3"><label class="me-2" for="area${i}">${label}</label>${formatButtons()}<textarea id="area${i}" rows="3" ${attr}>${value}</textarea></div>`
+    return `<label class="w-100 mb-3">${label}<input type="${kind}" ${attr} value="${value}"></label>`
   }
   let html
   if(tab===0){
@@ -360,23 +364,6 @@ function render(pasted){
   }
 }
 function refresh(pasted){save(); render(pasted)}
-function toggleItalic(input){
-  const {selectionStart:start,selectionEnd:end,value}=input
-  const marked=start>0 && value[start-1]==='*' && value[end]==='*'
-  const text=value.slice(start,end)
-  const replacement=marked?text:'*'+text+'*'
-  input.setRangeText(replacement,marked?start-1:start,marked?end+1:end)
-  input.focus()
-  const shift=marked?-1:1
-  input.setSelectionRange(start+shift,end+shift)
-  input.dispatchEvent(new Event('input',{bubbles:true}))
-}
-$('#editor').addEventListener('keydown',event=>{
-  if((event.metaKey || event.ctrlKey) && event.key.toLowerCase()==='i' && event.target.matches('textarea[data-index]')){
-    event.preventDefault()
-    toggleItalic(event.target)
-  }
-})
 $('#editor').oninput = ({target:t})=>{
   const {index,row} = t.dataset
   if(index===undefined)return
@@ -410,13 +397,12 @@ $('#editor').onclick = ({target})=>{
     return
   }
   if('choice' in d)return insertLibraryText(data,button)
-  if('italic' in d)return toggleItalic(button.parentElement.querySelector('textarea'))
   if('editPart' in d){
     const card=button.closest('[data-part]')
     const input=card.querySelector('textarea'),label=card.querySelector('[data-part-text]')
     const edit=input.hidden
     label.innerHTML=formattedText(input.value || 'Leerer Baustein')
-    card.querySelector('[data-italic]').hidden=!edit
+    card.querySelector('[data-format-tools]').hidden=!edit
     label.hidden=edit
     input.hidden=!edit
     button.setAttribute('aria-pressed',String(edit))

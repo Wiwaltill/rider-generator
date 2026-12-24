@@ -23,30 +23,50 @@ async function riderDocument(project){
   const loadFont=field=>native(field)?null:pdfFont(style,field)
   const sharedHeading=style.headingFont===(style.titleFont||'Sans') &&
     (style.headingWeight??700)===(style.titleWeight??700)
-  const emphasis=riderEmphasis
   const groups=sectionGroups(project)
-  const marked=[contact,project[0][7],project[0][8],...groups.flat().map(row=>row[2])].some(text=>emphasis.test(text))
-  async function loadItalic(){
-    if(!marked || native('bodyFont'))return null
+  const inlineNames=['','Emphasis','Strong','StrongItalic']
+  const marked=new Set()
+  for(const text of [contact,project[0][7],project[0][8],...groups.flat().map(row=>row[2])]){
+    if(text?.includes('*'))for(const {mode} of textRuns(text))if(mode)marked.add(mode)
+  }
+  async function loadInline(){
+    const faces={}
+    if(!marked.size || native('bodyFont'))return faces
     const id=effectiveFamily(style,'bodyFont')
     const bundled=bundledFonts.includes(id)
-    if(id==='NotoSansMono')return null
-    let italicFont=bundled?id:style.italicFont
     let weight=style.bodyWeight??400
-    if(!bundled && !italicFont){
-      // Older riders only store the upright file.
+    let cuts=style
+    if(!bundled){
       const current=await familyCut({id,name:(await riderFont(id)).name})
-      if(current.italic)return null
       if(current.min===current.max)weight=current.min
-      const cuts=await Promise.all((await fontRequest('list')).items.map(familyCut))
-      italicFont=closestCut(cuts.filter(c=>c.name===current.name && c.italic),weight)?.id
+      // Older layouts only reference the body file and possibly its italic.
+      if([...marked].some(mode=>!style[['','italicFont','boldFont','boldItalicFont'][mode]])){
+        const items=(await fontRequest('list')).items
+        if(items.some(item=>item.id===id)){
+          const family=(await Promise.all(items.map(familyCut))).filter(c=>c.name===current.name)
+          cuts={...inlineFonts(family,current,weight),...style}
+        }
+      }
     }
-    return italicFont?pdfFont({italicFont,italicWeight:weight},'italicFont',bundled):null
+    await Promise.all([...marked].map(async mode=>{
+      const field=['','italicFont','boldFont','boldItalicFont'][mode]
+      const italic=!!(mode&1) && id!=='NotoSansMono'
+      let file=bundled?id:cuts[field]
+      let strong=!!(mode&2)
+      if(!file && mode===3){
+        file=cuts.boldFont||cuts.italicFont
+        strong=!!cuts.boldFont
+      }
+      if(!file || (bundled && !strong && !italic))return
+      const target=strong?boldWeight(weight):weight
+      faces[mode]=await pdfFont({[field]:file,[weightKey(field)]:target},field,bundled && italic)
+    }))
+    return faces
   }
-  const [body,title,headings,italicData]=await Promise.all([
-    loadFont('bodyFont'),loadFont('titleFont'),sharedHeading?null:loadFont('headingFont'),loadItalic()
+  const [body,title,headings,inline]=await Promise.all([
+    loadFont('bodyFont'),loadFont('titleFont'),sharedHeading?null:loadFont('headingFont'),loadInline()
   ])
-  if(italicData)registerPdfFont(doc,italicData,false,'Emphasis')
+  for(const [mode,data] of Object.entries(inline))registerPdfFont(doc,data,false,inlineNames[mode])
   if(body)registerPdfFont(doc,body,false)
   if(title)registerPdfFont(doc,title,true)
   if(headings)registerPdfFont(doc,headings,true,'Heading')
@@ -136,22 +156,23 @@ async function riderDocument(project){
   }
   function room(height){if(y+height>bottom)startPage(true)}
   // Preserve jsPDF's normal wrapping unless a paragraph contains emphasis.
-  function bodyFace(italic,color){
+  function bodyFace(mode,color){
     font(bodySize,false,color)
-    if(!italic)return
-    if(native('bodyFont'))doc.setFont('helvetica',usesBold(style,'bodyFont')?'bolditalic':'italic')
-    else if(italicData)doc.setFont('Emphasis','normal')
+    if(!mode)return
+    if(native('bodyFont')){
+      const bold=(mode&2) || usesBold(style,'bodyFont')
+      doc.setFont('helvetica',mode&1?(bold?'bolditalic':'italic'):'bold')
+    }else if(inline[mode])doc.setFont(inlineNames[mode],'normal')
   }
   function bodyLines(text,max){
-    bodyFace(false,bodyColor)
-    if(!emphasis.test(text))return doc.splitTextToSize(text,max)
+    bodyFace(0,bodyColor)
+    if(!text.includes('*') || !textRuns(text).some(run=>run.mode))return doc.splitTextToSize(text,max)
     const lines=[]
     for(const paragraph of text.split('\n')){
       let line=[],x=0
       function flush(){lines.push(line);line=[];x=0}
-      for(const [index,part] of paragraph.split(emphasis).entries()){
-        const italic=index%2===1
-        bodyFace(italic,bodyColor)
+      for(const {mode,text:part} of textRuns(paragraph)){
+        bodyFace(mode,bodyColor)
         for(const word of part.match(/\s+|\S+/gu)||[]){
           const width=doc.getTextWidth(word)
           if(x && x+width>max){
@@ -162,8 +183,8 @@ async function riderDocument(project){
           chunks.forEach((value,i)=>{
             if(i)flush()
             const last=line.at(-1)
-            if(last?.italic===italic)last.value+=value
-            else line.push({value,x,italic})
+            if(last?.mode===mode)last.value+=value
+            else line.push({value,x,mode})
             x+=doc.getTextWidth(value)
           })
         }
@@ -174,10 +195,10 @@ async function riderDocument(project){
   }
   function drawBody(line,x,top,color=bodyColor){
     if(typeof line==='string'){
-      bodyFace(false,color)
+      bodyFace(0,color)
       doc.text(line,x,top)
     }else for(const run of line){
-      bodyFace(run.italic,color)
+      bodyFace(run.mode,color)
       doc.text(run.value,x+run.x,top)
     }
   }

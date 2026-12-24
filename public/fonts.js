@@ -154,6 +154,24 @@ function closestCut(cuts,weight){
   const distance=cut=>Math.max(0,cut.min-weight,weight-cut.max)
   return cuts.slice().sort((a,b)=>distance(a)-distance(b) || (a.max-a.min)-(b.max-b.min) || a.min-b.min)[0]
 }
+function clearInlineFonts(style){
+  delete style.italicFont
+  delete style.boldFont
+  delete style.boldItalicFont
+}
+function boldWeight(weight){return weight<700?700:Math.min(1000,weight+100)}
+function inlineFonts(family,current,weight){
+  const selected={}
+  const slanted=family.filter(c=>c.italic)
+  const heavier=cuts=>closestCut(cuts.filter(c=>c.max>weight),boldWeight(weight))
+  const bold=heavier(family.filter(c=>c.italic===current.italic))
+  const italic=closestCut(slanted,weight)
+  const both=heavier(slanted)
+  if(italic && !current.italic)selected.italicFont=italic.id
+  if(bold)selected.boldFont=bold.id
+  if(both && !current.italic)selected.boldItalicFont=both.id
+  return selected
+}
 function weightOptions(cuts){
   const values=new Set()
   for(const {min,max} of cuts)for(let i=min;i<=max;i++)values.add(i)
@@ -194,8 +212,8 @@ function bindFonts(style){
       style[key]=weight
       select.selectedOptions[0].value=cut.id
       if(field==='bodyFont'){
-        delete style.italicFont
-        if(slanted.length && !cut.italic)style.italicFont=closestCut(slanted,weight).id
+        clearInlineFonts(style)
+        if(!bundledFonts.includes(cut.id))Object.assign(style,inlineFonts(family,cut,weight))
       }
       previewFonts($('article'),style)
       save()

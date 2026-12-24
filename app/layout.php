@@ -96,6 +96,7 @@
 <script src="bootstrap/bootstrap.bundle.min.js"></script>
 <script src="toast.js?v=<?= filemtime(__DIR__.'/../public/toast.js') ?>"></script>
 <?php if($page==='editor' || $page==='texts'): ?>
+<script src="formatting.js?v=<?= filemtime(__DIR__.'/../public/formatting.js') ?>"></script>
 <script src="drag-lift.js?v=<?= filemtime(__DIR__.'/../public/drag-lift.js') ?>"></script>
 <?php endif ?>
 <script src="management.js?v=<?= filemtime(__DIR__.'/../public/management.js') ?>"></script>

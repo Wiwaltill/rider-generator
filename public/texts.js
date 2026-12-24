@@ -1,5 +1,11 @@
 'use strict'
+function addFormatButtons(input){
+  const field=input.closest('label')||input
+  if(!field.previousElementSibling?.hasAttribute('data-format-tools'))
+    field.insertAdjacentHTML('beforebegin',formatButtons())
+}
 function setupTexts(){
+document.querySelectorAll('form[action="?action=template"] textarea').forEach(addFormatButtons)
 const creation=document.querySelector('#newText')
 const extra=creation.querySelector('#moreTexts')
 function countTexts(){
@@ -14,6 +20,7 @@ function addText(){
   input.name='extraContent[]'
   input.value=''
   row.append(label)
+  addFormatButtons(input)
   const remove=document.createElement('button')
   remove.type='button'
   remove.className='btn btn-sm btn-outline-danger align-self-start'
@@ -26,7 +33,7 @@ function addText(){
 }
 creation.querySelector('#addText').onclick=addText
 extra.onclick=event=>{
-  if(event.target.matches('button')){
+  if(event.target.matches('button') && !event.target.closest('[data-format-tools]')){
     event.target.parentElement.remove()
     countTexts()
   }

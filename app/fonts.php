@@ -51,6 +51,7 @@ function validTrueType(string $bytes,?string &$cut,?array &$range=null): bool {
     return !(unpack('n',$bytes,$tables['OS/2'][0]+8)[1] & 0x302);
 }
 
+const RIDER_FONT_FIELDS=['titleFont','headingFont','bodyFont','italicFont','boldFont','boldItalicFont'];
 function availableFont(PDO $db,array $user,string $id): bool {
     if(in_array($id,['Helvetica','Arial','Sans','Serif','Mono','Roboto','NotoSerif','NotoSansMono'],true)) return true;
     if(!preg_match('/^[a-f0-9]{32}$/D',$id)) return false;
@@ -62,7 +63,8 @@ function availableFont(PDO $db,array $user,string $id): bool {
     foreach($rows as $row){
         if(!riderAccess($user,$row)) continue;
         $layout=json_decode($row['body'],true,16)[5]??[];
-        if(in_array($id,[$layout['bodyFont']??null,$layout['titleFont']??null,$layout['headingFont']??null,$layout['italicFont']??null],true)) return true;
+        foreach(RIDER_FONT_FIELDS as $field)
+            if(($layout[$field]??null)===$id)return true;
     }
     return false;
 }
@@ -76,7 +78,7 @@ function fontInUse(PDO $db,string $id): bool {
         foreach($rows as $row){
             $data=json_decode($row[$column],true,16,JSON_THROW_ON_ERROR);
             $layout=$table==='riders'?($data[5]??[]):$data;
-            foreach(['titleFont','headingFont','bodyFont','italicFont'] as $field)
+            foreach(RIDER_FONT_FIELDS as $field)
                 if(($layout[$field]??null)===$id)return true;
         }
     }
