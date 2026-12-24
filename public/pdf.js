@@ -286,7 +286,7 @@ async function riderDocument(project){
     return true
   }
   // PDF links use physical pages. Printed page numbers exclude the cover.
-  const coverPages=compact?0:1
+  const firstFooterPage=compact?1:2
   if(compact){
     startPage()
     const nameSize=style.header==='classic'?titleSize:16
@@ -365,7 +365,7 @@ async function riderDocument(project){
   for(const entry of contents){
     doc.setPage(entry.page)
     font(bodySize,true,blue)
-    doc.text(String(entry.target-coverPages),right,entry.y,{align:'right'})
+    doc.text(String(entry.target),right,entry.y,{align:'right'})
     doc.link(left,entry.y-leading+1,width,leading+2,{pageNumber:entry.target})
   }
   const pages=doc.getNumberOfPages()
@@ -376,7 +376,7 @@ async function riderDocument(project){
     doc.setFontSize(size).setTextColor(color)
   }
   footerFace(footerSize,footerColor)
-  const pageLabel=page=>'Seite '+(page-coverPages)+' / '+(pages-coverPages)
+  const pageLabel=page=>'Seite '+page+' / '+pages
   const numberWidth=doc.getTextWidth(pageLabel(pages))+6
   const maxCenter=Math.min(76,width-2*numberWidth)
   const details=footerDetails(version,date)
@@ -384,7 +384,7 @@ async function riderDocument(project){
   const center=doc.getTextWidth(details)>maxCenter?fit(footerDetails(version,''),maxCenter-doc.getTextWidth(suffix))+suffix:details
   const nameWidth=center?(width-doc.getTextWidth(center))/2:width-numberWidth
   const baseline=287+Math.max(0,footerSize-9)*.35
-  for(let page=1+coverPages;page<=pages;page++){
+  for(let page=firstFooterPage;page<=pages;page++){
     doc.setPage(page)
     doc.setDrawColor(line).setLineWidth(.3).line(left,281,right,281)
     footerFace(legacy?8.5:footerSize,legacy?muted:footerColor)

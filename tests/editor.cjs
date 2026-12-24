@@ -442,10 +442,14 @@ const assert=require('node:assert/strict')
      const doc=await riderDocument(sample)
      for(let page=1;page<=doc.getNumberOfPages();page++){
        const commands=doc.internal.pages[page].filter(cmd=>cmd.includes('Version 3.2') || cmd.includes('15.03.2026'))
+       const labels=doc.internal.pages[page].filter(cmd=>cmd.includes('(Seite '))
        if(page===1 && edition==='long'){
+         if(labels.length)throw Error('Visible page number on cover')
          if(commands.length)throw Error('Unexpected cover footer')
          continue
        }
+       if(labels.length!==1 || !labels[0].includes('(Seite '+page+' / '+doc.getNumberOfPages()+')'))throw Error('Incorrect physical page number')
+       if(edition==='long' && page===2 && !doc.internal.pages[page].some(cmd=>cmd.includes('(3) Tj')))throw Error('Incorrect contents page reference')
        if(commands.length!==1 || !commands[0].includes('Version 3.2 · 15.03.2026'))throw Error('Incorrect footer')
        const y=Number(commands[0].match(/([\d.]+) Td/)[1])/doc.internal.scaleFactor
        if(Math.abs(y-10)>.1)throw Error('Incorrect footer position')

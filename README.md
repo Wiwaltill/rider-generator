@@ -9,7 +9,7 @@ Die Live-Vorschau zeigt die tatsächlichen PDF-Seiten einschließlich Seitenumbr
 Das Pfeilsymbol öffnet die große Vorschau im aktuellen Browserfenster. Mit **Esc** oder der Schließen-Schaltfläche geht es zurück. In beiden Ansichten passt **↕** das PDF an die sichtbare Seitenhöhe an, ein Klick auf die Prozentzahl an die Seitenbreite. Mit **+** und **−** lässt sich bis 250 % vergrößern und bei Bedarf auch unter 50 % bis zur Seitenhöhe verkleinern. Vergrößerte Seiten lassen sich mit der Maus oder per Wischgeste seitlich verschieben.
 
 - **Kompakt** ist die Voreinstellung. Bühnenplan und Texte folgen der Bausteinreihenfolge. Kurze Texte lassen sich unter PDF-Layout zweispaltig anordnen. Bei mehr Inhalt oder manuellen Seitenumbrüchen folgen weitere Seiten.
-- **Langfassung** beginnt mit einem unnummerierten Deckblatt mit Bandlogo und Titel. Auf dem zweiten Blatt beginnt die Zählung mit Seite 1. Dort folgen Einleitung, Kontakte und Inhaltsverzeichnis. Das PDF enthält ein verlinktes Inhaltsverzeichnis mit automatisch berechneten Seitenzahlen. Die Texte folgen einspaltig, der Bühnenplan kommt auf eine eigene Seite am Ende.
+- **Langfassung** beginnt mit einem Deckblatt mit Bandlogo und Titel. Es zählt als Seite 1 und trägt keine sichtbare Seitenzahl. Auf Seite 2 folgen Einleitung, Kontakte und Inhaltsverzeichnis. Das PDF enthält ein verlinktes Inhaltsverzeichnis mit automatisch berechneten Seitenzahlen. Die Texte folgen einspaltig, der Bühnenplan kommt auf eine eigene Seite am Ende.
 
 Beim Wechsel bleiben Einleitung, zweite Kontaktperson, Layout und Bausteine gespeichert. Einleitung und zweite Kontaktperson erscheinen nur in der Langfassung. Bestehende Rider ohne Auswahl öffnen sich in der Kompaktfassung.
 
