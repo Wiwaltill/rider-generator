@@ -85,6 +85,10 @@ function validMHz(mixed $value): bool {
     return is_string($value) && preg_match('/^\d{1,10},\d{3,6}$/D',$value) && (float)str_replace(',','.',$value)>0;
 }
 function validRadioList(mixed $radio): bool {
+    if(is_array($radio) && array_key_exists('columns',$radio)){
+        if(!in_array($radio['columns'],[1,2,3,4],true)) return false;
+        unset($radio['columns']);
+    }
     if(!is_array($radio) || count($radio)!==2 || !is_bool($radio['showNames']??null)
         || !is_array($radio['channels']??null) || !array_is_list($radio['channels']) || count($radio['channels'])>1000) return false;
     foreach($radio['channels'] as $channel){

@@ -258,6 +258,36 @@ async function riderDocument(project){
     write(title,headingSize,true,headingColor,headingStep,headingFamily)
     y+=Math.max(1,leading-headingStep+1)
   }
+  function frequencyRows({columns,lines}){
+    const step=(width+5)/columns
+    const rows=[]
+    for(let i=0;i<lines.length;i+=columns){
+      const cells=lines.slice(i,i+columns).map(text=>{
+        const max=step-6
+        const split=text.lastIndexOf(' · ')
+        const wrapped=bodyLines(text,max)
+        if(split<0 || wrapped.length===1)return wrapped
+        // Give the complete MHz value its own line below a long channel name.
+        return bodyLines(text.slice(0,split),max).concat(bodyLines(text.slice(split+3),max))
+      })
+      rows.push({cells,step,height:Math.max(...cells.map(bodyHeight))})
+    }
+    return rows
+  }
+  function drawFrequencies(rows){
+    for(const {cells,step,height} of rows){
+      // Keep wrapped names with their frequency, even across a page boundary.
+      if(height<=bottom-40)room(height)
+      const count=Math.max(...cells.map(lines=>lines.length))
+      for(let i=0;i<count;i++){
+        room(leading)
+        cells.forEach((lines,column)=>{
+          if(lines[i]!==undefined)drawBody(lines[i],left+column*step,y)
+        })
+        y+=leading
+      }
+    }
+  }
   function pair(group){
     const columnWidth=(width-9)/2
     const prepared=group.map(([,label,text])=>{
@@ -350,12 +380,19 @@ async function riderDocument(project){
       y+=height+1
       for(const position of stageLegend(stage))write('#'+position.number+'  '+position.label)
     }else{
-      for(const [,headingText,paragraph] of group){
+      for(const [,headingText,paragraph,,grid] of group){
         font(bodySize,false,bodyColor)
-        const lines=bodyLines(paragraph,width-1)
-        heading(headingText,bodyHeight(lines.length<12?lines:lines.slice(0,2)))
+        const text=grid?grid.notes.trim():paragraph
+        const lines=text?bodyLines(text,width-1):[]
+        const rows=grid?frequencyRows(grid):[]
+        const minimum=lines.length?bodyHeight(lines.length<12?lines:lines.slice(0,2)):Math.min(rows[0]?.height??0,leading*4)
+        heading(headingText,minimum)
         if(!compact)contents[index].target=doc.getNumberOfPages()
-        write(paragraph)
+        write(text)
+        if(grid){
+          if(text)y+=leading*.5
+          drawFrequencies(rows)
+        }
       }
     }
   }

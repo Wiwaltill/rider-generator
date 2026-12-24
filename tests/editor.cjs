@@ -421,11 +421,37 @@ const assert=require('node:assert/strict')
  await applyRadio.click()
  await mhz.first().fill('505.25')
  await applyRadio.click()
+ const radioColumns=radioPanel.locator('[data-radio-columns]')
+ assert.equal(await radioColumns.inputValue(),'1')
+ await radioColumns.selectOption('3')
  await saved()
  await p.reload()
  await p.click('[data-tab="4"]')
  await p.click('[data-frequencies]')
  assert.equal(await radioPanel.count(),1)
+ assert.equal(await radioColumns.inputValue(),'3')
+ await p.evaluate(async()=>{
+   const sample=structuredClone(active())
+   sample[0]=['Test','','','','','','compact','','']
+   sample[5]=standardLayout()
+   sample[4]=sample[4].filter(row=>row[4]?.channels)
+   const radio=sample[4][0][4]
+   for(const edition of ['compact','long']){
+     sample[0][6]=edition
+     for(const columns of [1,2,3,4]){
+       radio.columns=columns
+       const doc=await riderDocument(sample)
+       const positions=doc.internal.pages.flat().filter(cmd=>cmd?.includes(' MHz) Tj')).map(cmd=>cmd.match(/([\d.]+) ([\d.]+) Td/))
+       if(positions.length!==4 || new Set(positions.map(pos=>pos[1])).size!==columns ||
+          new Set(positions.map(pos=>pos[2])).size!==Math.ceil(4/columns))throw Error('Incorrect frequency columns '+edition+' '+columns)
+     }
+   }
+   radio.showNames=true
+   radio.channels=Array.from({length:160},(_,i)=>({selected:true,kind:'channel',name:'Lange Kanalbezeichnung '+i,mhz:(500+i)+',000'}))
+   const doc=await riderDocument(sample)
+   const values=doc.internal.pages.flat().filter(cmd=>cmd?.includes(' MHz) Tj'))
+   if(doc.getNumberOfPages()<4 || values.length!==160 || !values.every((cmd,i)=>cmd.includes((500+i)+',000 MHz')))throw Error('Incorrect paginated frequencies')
+ })
  assert.equal(await radioField.inputValue(),'Funk nach Absprache')
  await radioPanel.locator('[data-radio-edit]').click()
  assert.equal(await channels.count(),5)

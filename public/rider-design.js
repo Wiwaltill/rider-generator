@@ -454,18 +454,31 @@ function sectionText([,,text,,radio]){
   const notes=blockText(text)
   if(!radio)return notes
   // Imported labels are plain data, never rich text instructions.
-  const lines=radioLines(radio).replaceAll('[','［').replaceAll('*','∗').replaceAll('++','＋＋')
+  const lines=plainRadioLines(radio)
   return [notes,lines].filter(value=>value.trim()).join('\n\n')
+}
+function plainRadioLines(radio){
+  return radioLines(radio).replaceAll('[','［').replaceAll('*','∗').replaceAll('++','＋＋')
 }
 function sectionGroups(project){
   const visible=project[4].filter(visibleBlock)
-    .map(row=>[row[0],row[1],sectionText(row),row[3]])
+    .map(row=>{
+      const result=[row[0],row[1],sectionText(row),row[3]]
+      const radio=row[4]
+      if(radio?.columns>1 && radio.channels.some(c=>c.selected)){
+        result.push({columns:radio.columns,notes:blockText(row[2]),lines:plainRadioLines(radio).split('\n')})
+      }
+      return result
+    })
     .filter(([kind,,text])=>kind==='text'?text.trim():project[Number(kind)].length)
   if(longEdition(project)){
     const ordered=visible.filter(row=>row[0]==='text').concat(visible.filter(row=>row[0]==='1'))
-    return ordered.map(([kind,label,text,page],i)=>[[kind,label,text,i===0 || kind==='1'?'1':page]])
+    return ordered.map((row,i)=>{
+      if(i===0 || row[0]==='1')row[3]='1'
+      return [row]
+    })
   }
-  const short=([kind,label,text])=>kind==='text' && label.length<=34 && text.length<=440 && text.split('\n').length<=10 && !text.includes('___')
+  const short=([kind,label,text,,grid])=>!grid && kind==='text' && label.length<=34 && text.length<=440 && text.split('\n').length<=10 && !text.includes('___')
   const groups=[]
   for(let i=0;i<visible.length;i++){
     const row=visible[i],next=visible[i+1]

@@ -116,13 +116,29 @@ function frequencyImport(){
     <input class="form-control" type="file" accept=".shw,.csv,text/csv" aria-label="Showdatei oder CSV-Inventarbericht">
     <div class="small mt-2 text-danger" role="status"></div>
     <div class="frequency-list overflow-auto small mb-2" data-radio-summary></div>
-    <button type="button" class="btn btn-sm btn-outline-primary" data-radio-edit></button>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-radio-edit></button>
+      <label class="d-flex align-items-center gap-2 small">PDF-Spalten
+        <select class="form-select form-select-sm w-auto" data-radio-columns>
+          <option value="1">1 Spalte</option>
+          ${[2,3,4].map(n=>`<option value="${n}">${n} Spalten</option>`).join('')}
+        </select>
+      </label>
+    </div>
   </div>`
 }
 function bindFrequencyImport(panel){
   const file=panel.querySelector('[type=file]'),status=panel.querySelector('[role=status]')
   const section=active()[4][panel.closest('[data-section]').querySelector('[data-parts]').dataset.parts]
   const edit=panel.querySelector('[data-radio-edit]')
+  const columns=panel.querySelector('[data-radio-columns]')
+  columns.value=section[4]?.columns??1
+  columns.onchange=()=>{
+    section[4]??={channels:[],showNames:true}
+    section[4].columns=Number(columns.value)
+    preview()
+    save()
+  }
   function update(){
     panel.querySelector('[data-radio-summary]').textContent=radioLines(section[4])
     edit.textContent=section[4]?.channels.length?'Funkstrecken bearbeiten':'Funkstrecke anlegen'
@@ -513,7 +529,7 @@ function bindFrequencyImport(panel){
       sync()
       if(submit.disabled)return
       const channels=activeEntries().map(channelData).sort(byMHz)
-      section[4]={channels,showNames:names.checked}
+      section[4]={channels,showNames:names.checked,columns:Number(columns.value)}
       dialog.close()
       update()
       preview()
