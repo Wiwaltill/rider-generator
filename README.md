@@ -100,13 +100,17 @@ Im Rider verschiebst du eine ganze Kategorie einschließlich ihrer Texte und des
 
 ## Funkfrequenzen
 
-Unter **Bausteine → Funkfrequenzen** öffnest du das Freitextfeld für Funkstrecken, In-Ear-Monitoring und Reserven. Es ist ein regulärer Rider-Abschnitt und lässt sich verschieben, bearbeiten oder entfernen.
+Unter **Bausteine → Funkfrequenzen** öffnest du die Funkstrecken mit einem separaten Freitextfeld für Hinweise. Es ist ein regulärer Rider-Abschnitt und lässt sich verschieben, bearbeiten oder entfernen.
 
-Unter **Shure Wireless Workbench · Show oder CSV importieren** kannst du eine XML-basierte **.shw**-Showdatei direkt auswählen (bis 20 MB, getestet mit Wireless Workbench 7.1). Die Vorschau enthält die Kanalnamen und Frequenzen aus dem Geräteinventar in MHz. Mehrfach belegte Frequenzen bleiben sichtbar. Weitere Frequenzen aus der Koordination kannst du separat hinzufügen. Prüfe deren Verwendung vor der Übernahme. Scanwerte, Sperrbereiche, Kontaktdaten und Show-Pakete werden nicht importiert.
+Unter **Shure Wireless Workbench** kannst du eine XML-basierte **.shw**-Showdatei direkt auswählen (bis 20 MB, getestet mit Wireless Workbench 7.1). Die Vorschau enthält die Kanalnamen und Frequenzen aus dem Geräteinventar in MHz. Mehrfach belegte Frequenzen bleiben sichtbar. Weitere Frequenzen aus der Koordination kannst du separat hinzufügen. Prüfe deren Verwendung vor der Übernahme. Scanwerte, Sperrbereiche, Kontaktdaten und Show-Pakete werden nicht importiert.
 
 Alternativ in [Shure Wireless Workbench 7](https://content-files.shure.com/Pubs/wireless-workbench-7/en-US/en-US/reports.html) unter **Reports → Inventory report → Export** eine CSV-Datei erstellen. Im Abschnitt **Funkfrequenzen** den Import öffnen und den Bericht auswählen. Die Datei (bis 2 MB) wird lokal im Browser gelesen. Unterstützt werden Komma, Semikolon und Tabulator als Spaltentrenner. Die Tabelle braucht eine Spalte „Frequency“ oder „Frequenz“. Kanalnamen sind optional. Ohne angegebene Einheit gilt MHz.
 
-Die Vorschau sortiert jede Gruppe aufsteigend nach Frequenz. Beim Anhängen wird die gesamte Auswahl nach MHz sortiert, einschließlich bearbeiteter Frequenzen. Vorhandener Freitext bleibt unverändert. In der Vorschau kannst du jede Funkstrecke einzeln an- oder abwählen und ihren Text bearbeiten. Inventar- und CSV-Einträge sind vorausgewählt, zusätzliche Koordinationswerte aus Showdateien zunächst abgewählt. „Alle auswählen“ gilt jeweils für die zugehörige Gruppe. Bitte Frequenzen, Einheiten, Reserven und Kanalnamen prüfen. **Auswahl an Freitext anhängen** ergänzt den bestehenden Text nur um die markierten Einträge. Nur der übernommene Text wird im Rider gespeichert und in beiden PDF-Fassungen ausgegeben. Der Import führt keine Frequenzkoordination durch.
+Nach der Dateiauswahl öffnet sich ein Dialog. Inventar und CSV sind vorausgewählt, zusätzliche Koordinationswerte zunächst abgewählt. Prüfe Namen und MHz-Werte und wähle die gewünschten Zeilen einzeln oder gruppenweise aus. **Kanalnamen im Rider anzeigen** steuert die Ausgabe für den gesamten Abschnitt.
+
+**Übernehmen** speichert die Liste samt Auswahl und Namen im Rider. Weitere Importe ergänzen bestehende Einträge. Auch abgewählte Zeilen bleiben für Personen mit Zugriff auf das Projekt verfügbar. Entferne unerwünschte Daten vor dem Speichern über den Papierkorb. Die Quelldatei bleibt lokal. Über **Funkstrecken bearbeiten** kannst du die Liste später ändern und manuell ergänzen. Pro Abschnitt sind bis zu 1.000 Einträge möglich.
+
+Vorschau und PDF zeigen nur die markierten Einträge aufsteigend nach MHz. Vorhandener Freitext bleibt unverändert. Der Import führt keine Frequenzkoordination durch.
 
 ## Produktionsportal
 

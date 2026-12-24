@@ -440,9 +440,25 @@ function visibleBlock([kind]){
 function blockText(value){
   return Array.isArray(value)?value.join('\n\n'):value
 }
+function byMHz(a,b){
+  return Number(a.mhz.replace(',','.'))-Number(b.mhz.replace(',','.'))
+}
+function radioLines(radio){
+  if(!radio)return ''
+  return radio.channels.filter(channel=>channel.selected).sort(byMHz).map(({name,mhz,kind})=>
+    [kind==='reserve'?'Reserve':kind==='coordination'?'Koordination':'',radio.showNames?name:'',mhz+' MHz']
+      .filter(Boolean).join(' · ')).join('\n')
+}
+function sectionText([,,text,,radio]){
+  const notes=blockText(text)
+  if(!radio)return notes
+  // Imported labels are plain data, never rich text instructions.
+  const lines=radioLines(radio).replaceAll('[','［').replaceAll('*','∗').replaceAll('++','＋＋')
+  return [notes,lines].filter(value=>value.trim()).join('\n\n')
+}
 function sectionGroups(project){
   const visible=project[4].filter(visibleBlock)
-    .map(([kind,label,text,page])=>[kind,label,blockText(text),page])
+    .map(row=>[row[0],row[1],sectionText(row),row[3]])
     .filter(([kind,,text])=>kind==='text'?text.trim():project[Number(kind)].length)
   if(longEdition(project)){
     const ordered=visible.filter(row=>row[0]==='text').concat(visible.filter(row=>row[0]==='1'))

@@ -1,16 +1,10 @@
 'use strict'
 const frequencyFactors={hz:1e-6,khz:1e-3,mhz:1,ghz:1e3}
-function sortedFrequencies(lines){
-  // Read the last explicit frequency, ignoring numbers in the channel name.
-  // Stable sorting keeps equal frequencies and unparseable edits in their order.
-  return lines.map(line=>{
-    const values=line.matchAll(/\b(\d+(?:[.,]\d+)?)\s*([kmg]?hz)\b/gi)
-    let mhz=Infinity
-    for(const [,value,unit] of values)mhz=Number(value.replace(',','.'))*frequencyFactors[unit.toLowerCase()]
-    return {line,mhz}
-  }).sort((a,b)=>a.mhz-b.mhz).map(entry=>entry.line)
+function radioMHz(value,unit){
+  const n=Number(value.replace(',','.'))*frequencyFactors[unit.toLowerCase()]
+  if(!Number.isFinite(n) || n<.000001 || n>=1e10)return null
+  return n.toLocaleString('de-DE',{minimumFractionDigits:3,maximumFractionDigits:6,useGrouping:false})
 }
-
 // Read only named frequency columns. A report can contain several RF zones,
 // each with its own headers and separate primary and backup tables.
 function frequencyReport(text){
@@ -54,12 +48,11 @@ function frequencyReport(text){
       if(index<0 || !row[index])continue
       const match=row[index].match(/^(\d{1,10}(?:[.,]\d{1,9})?)\s*([kmg]?hz)?$/i)
       if(!match){if(fields.length>1 || /\d.*hz/i.test(row[index]))skipped++;continue}
-      const units={hz:'Hz',khz:'kHz',mhz:'MHz',ghz:'GHz'}
-      const label=(row[name]||'').replace(/\s+/g,' ')
-      const value=match[1].replace('.',',')+' '+units[(match[2]||unit).toLowerCase()]
-      lines.push((backup?'Reserve · ':'')+(label?label+' · ':'')+value)
+      const mhz=radioMHz(match[1],match[2]||unit)
+      if(!mhz){skipped++;continue}
+      lines.push({name:(row[name]||'').replace(/\s+/g,' '),mhz,kind:backup?'reserve':'channel',selected:true})
     }
-    if(lines.length)return {lines:sortedFrequencies(lines),skipped}
+    if(lines.length)return {lines:lines.sort(byMHz),skipped}
   }
   throw Error('Keine Frequenzspalte mit Werten gefunden. Bitte den Inventarbericht als CSV exportieren.')
 }
@@ -75,11 +68,7 @@ function frequencyShow(text){
   function mhz(node){
     const value=node.textContent.trim()
     if(!/^\d{1,10}(?:[.,]\d+)?$/.test(value))return null
-    const unit=(node.getAttribute('units')||node.getAttribute('unit')||'kHz').toLowerCase()
-    const factor=frequencyFactors[unit]
-    const frequency=Number(value.replace(',','.'))*factor
-    if(!Number.isFinite(frequency) || frequency<.000001)return null
-    return frequency.toLocaleString('de-DE',{minimumFractionDigits:3,maximumFractionDigits:6,useGrouping:false})+' MHz'
+    return radioMHz(value,node.getAttribute('units')||node.getAttribute('unit')||node.closest('mic_channels')?.getAttribute('units')||'kHz')
   }
   const lines=[],seen=new Set(),extra=[]
   let skipped=0,duplicates=0
@@ -89,102 +78,148 @@ function frequencyShow(text){
     const name=node.parentElement.querySelector(':scope > channel_name')?.textContent.trim().replace(/\s+/g,' ')
     if(seen.has(value))duplicates++
     seen.add(value)
-    lines.push((name||'Kanal '+(lines.length+1))+' · '+value)
+    lines.push({name:name||'Kanal '+(lines.length+1),mhz:value,kind:'channel',selected:true})
   }
   for(const node of xml.querySelectorAll('show > coordinated_data_root > mic_channels > freq_entry > value')){
     const value=mhz(node)
     if(!value){skipped++;continue}
     if(seen.has(value))continue
     seen.add(value)
-    extra.push('Koordination · '+value)
+    const name=node.parentElement.querySelector(':scope > source_name')?.textContent.trim().replace(/\s+/g,' ')||''
+    extra.push({name,mhz:value,kind:'coordination',selected:false})
   }
   if(!lines.length && !extra.length)throw Error('Keine unterstützten Funkfrequenzen in der Show gefunden.')
-  return {lines:sortedFrequencies(lines),skipped,extra:sortedFrequencies(extra),duplicates}
+  return {lines:lines.sort(byMHz),skipped,extra:extra.sort(byMHz),duplicates}
 }
 
 function frequencyImport(){
-  return `<details class="mt-2" data-frequency-import>
-    <summary class="small fw-semibold">Shure Wireless Workbench · Show oder CSV importieren</summary>
-    <p class="form-text">Showdatei (.shw, bis 20 MB) oder Inventarbericht (.csv, bis 2 MB) auswählen. Die Datei wird nur im Browser gelesen. CSV ohne Einheit wird als MHz gelesen.</p>
+  return `<div class="mt-2" data-frequency-import>
+    <strong>Shure Wireless Workbench</strong>
+    <div class="form-text mb-2">Show (.shw bis 20 MB) oder Inventarbericht (.csv bis 2 MB). Die Datei wird lokal gelesen.</div>
     <input class="form-control" type="file" accept=".shw,.csv,text/csv" aria-label="Showdatei oder CSV-Inventarbericht">
-    <div class="small mt-2" role="status"></div>
-    <div data-radio-selection hidden>
-      <div data-radio-groups></div>
-      <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
-        <button type="button" class="btn btn-sm btn-outline-primary" data-append-report disabled>Auswahl an Freitext anhängen</button>
-        <output class="small text-body-secondary"></output>
-      </div>
-    </div>
-  </details>`
+    <div class="small mt-2 text-danger" role="status"></div>
+    <div class="frequency-list overflow-auto small mb-2" data-radio-summary></div>
+    <button type="button" class="btn btn-sm btn-outline-primary" data-radio-edit></button>
+  </div>`
 }
-
 function bindFrequencyImport(panel){
   const file=panel.querySelector('[type=file]'),status=panel.querySelector('[role=status]')
-  const selection=panel.querySelector('[data-radio-selection]'),groups=panel.querySelector('[data-radio-groups]')
-  const apply=panel.querySelector('[data-append-report]'),count=panel.querySelector('output')
-  const rows=[]
-  function selectedLines(){
-    return rows.filter(row=>row.check.checked).map(row=>row.input.value.trim()).filter(Boolean)
-  }
+  const section=active()[4][panel.closest('[data-section]').querySelector('[data-parts]').dataset.parts]
+  const edit=panel.querySelector('[data-radio-edit]')
   function update(){
-    const total=selectedLines().length
-    count.textContent=total+' von '+rows.length+' ausgewählt'
-    apply.disabled=!total
+    panel.querySelector('[data-radio-summary]').textContent=radioLines(section[4])
+    edit.textContent=section[4]?.channels.length?'Funkstrecken bearbeiten':'Funkstrecke anlegen'
   }
-  function addGroup(title,lines,checked){
-    if(!lines.length)return
-    const group=document.createElement('fieldset')
-    group.className='mt-3'
-    group.innerHTML=`<legend class="fs-6 fw-semibold mb-1"></legend>
-      <label class="form-check small"><input type="checkbox" class="form-check-input" data-select-all> Alle auswählen</label>
-      <div class="frequency-list overflow-auto border rounded"></div>`
-    group.querySelector('legend').textContent=title
-    const all=group.querySelector('[data-select-all]'),list=group.querySelector('.frequency-list')
-    const members=lines.map((line,i)=>{
-      const row=document.createElement('div')
-      row.className='d-flex align-items-center gap-2 p-2'
-      row.innerHTML=`<input type="checkbox" class="form-check-input mt-0 flex-shrink-0" data-radio-channel>
-        <input type="text" class="form-control form-control-sm">`
-      const check=row.querySelector('[type=checkbox]'),input=row.querySelector('[type=text]')
-      input.value=line
-      input.setAttribute('aria-label',title+' · Eintrag '+(i+1))
-      check.checked=checked
-      check.setAttribute('aria-label',line)
-      input.oninput=()=>{
-        check.setAttribute('aria-label',input.value.trim()||'Leerer Eintrag')
-        check.disabled=!input.value.trim()
-        if(check.disabled)check.checked=false
-        sync()
-      }
-      list.append(row)
-      return {check,input}
-    })
-    rows.push(...members)
+  update()
+  edit.onclick=()=>open()
+  function open(lines=[],extra=[],message=''){
+    const saved=section[4]?.channels||[]
+    if(lines.length+extra.length+saved.length>1000)throw Error('Pro Abschnitt sind bis zu 1.000 Funkstrecken möglich.')
+    const dialog=document.createElement('dialog')
+    dialog.className='frequency-dialog border-0 rounded-3 bg-body text-body shadow p-3'
+    dialog.setAttribute('aria-labelledby','radio-title')
+    dialog.innerHTML=`<form>
+      <div class="d-flex align-items-center justify-content-between gap-2">
+        <h2 class="h5 mb-0" id="radio-title">Funkfrequenzen</h2>
+        <button type="button" class="btn-close" aria-label="Schließen" data-cancel></button>
+      </div>
+      <div class="small text-body-secondary mt-2" data-message></div>
+      <div class="overflow-auto my-2" data-groups></div>
+      <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+        <label><input class="form-check-input" type="checkbox" data-names> Kanalnamen im Rider anzeigen</label>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-add>+ Funkstrecke</button>
+      </div>
+      <p class="form-text">Abgewählte Einträge bleiben zur Bearbeitung gespeichert. Nur markierte erscheinen im PDF.</p>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <output class="small me-auto"></output>
+        <button type="button" class="btn btn-outline-secondary" data-cancel>Abbrechen</button>
+        <button class="btn btn-primary" type="submit">Übernehmen</button>
+      </div></form>`
+    const find=selector=>dialog.querySelector(selector)
+    const groups=find('[data-groups]'),names=find('[data-names]'),add=find('[data-add]')
+    find('[data-message]').textContent=message
+    names.checked=section[4]?.showNames??true
+    const entries=new Set()
     function sync(){
-      const available=members.filter(row=>!row.check.disabled)
-      const n=available.filter(row=>row.check.checked).length
-      all.disabled=!available.length
-      all.checked=n>0 && n===available.length
-      all.indeterminate=n>0 && n<available.length
-      update()
+      let total=0
+      for(const group of groups.children){
+        const all=group.querySelector('[data-select-all]')
+        const count=group.querySelectorAll('[data-radio-channel]').length
+        const n=group.querySelectorAll('[data-radio-channel]:checked').length
+        all.checked=count>0 && n===count
+        all.indeterminate=n>0 && n<count
+        group.hidden=!count
+        total+=n
+      }
+      add.disabled=entries.size>=1000
+      find('output').textContent=total+' von '+entries.size+' ausgewählt'
     }
-    all.onchange=()=>{
-      for(const {check} of members)check.checked=!check.disabled && all.checked
+    function group(title,channels){
+      const field=document.createElement('fieldset')
+      field.innerHTML=`<legend class="fs-6 fw-semibold my-2">${title}</legend>
+        <label class="small"><input type="checkbox" class="form-check-input" data-select-all> Alle auswählen</label>`
+      field.querySelector('input').onchange=e=>{
+        for(const box of field.querySelectorAll('[data-radio-channel]'))box.checked=e.target.checked
+      }
+      groups.append(field)
+      function append(channel){
+        const row=document.createElement('div')
+        row.className='d-flex align-items-center gap-2 py-2 border-bottom'
+        row.innerHTML=`<input type="checkbox" class="form-check-input mt-0 flex-shrink-0" data-radio-channel>
+          <input class="form-control form-control-sm" placeholder="Kanalname" maxlength="256" aria-label="Kanalname">
+          <input class="form-control form-control-sm" inputmode="decimal" placeholder="MHz" required aria-label="Frequenz in MHz">
+          <span class="small">MHz</span>
+          <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Funkstrecke löschen"><i class="bi bi-trash"></i></button>`
+        const [box,name,value]=row.querySelectorAll('input')
+        box.checked=channel.selected
+        box.setAttribute('aria-label',(channel.name+' '+channel.mhz+' MHz').trim())
+        name.value=channel.name
+        value.value=channel.mhz
+        const entry={box,name,value,kind:channel.kind}
+        entries.add(entry)
+        const validate=()=>value.setCustomValidity(/^\d{1,10}([.,]\d{1,6})?$/.test(value.value.trim()) && radioMHz(value.value.trim(),'MHz')?'':'Positive MHz-Zahl mit bis zu sechs Nachkommastellen eingeben.')
+        value.oninput=validate
+        validate()
+        row.querySelector('button').onclick=()=>{entries.delete(entry);row.remove();sync()}
+        field.append(row)
+        return name
+      }
+      channels.forEach(append)
+      return append
+    }
+    group('Geräteinventar',lines.filter(c=>c.kind==='channel'))
+    group('Reserve',lines.filter(c=>c.kind==='reserve'))
+    group('Frequenzkoordination',extra)
+    for(const [kind,title] of [['channel','Funkstrecken'],['reserve','Reserve'],['coordination','Koordination']]){
+      group('Gespeichert · '+title,saved.filter(c=>c.kind===kind))
+    }
+    const manual=group('Neue Funkstrecken',[])
+    add.onclick=()=>{
+      const name=manual({selected:true,name:'',mhz:'',kind:'channel'})
       sync()
+      name.focus()
     }
-    list.onchange=sync
-    groups.append(group)
+    groups.onchange=sync
     sync()
-  }
-  function reset(){
-    selection.hidden=true
-    groups.replaceChildren()
-    rows.length=0
-    update()
+    dialog.querySelectorAll('[data-cancel]').forEach(button=>button.onclick=()=>dialog.close())
+    dialog.onclose=()=>dialog.remove()
+    find('form').onsubmit=e=>{
+      e.preventDefault()
+      const channels=Array.from(entries,({box,name,value,kind})=>({
+        selected:box.checked,name:name.value.trim(),mhz:radioMHz(value.value.trim(),'MHz'),kind
+      })).sort(byMHz)
+      section[4]={channels,showNames:names.checked}
+      dialog.close()
+      update()
+      preview()
+      save()
+    }
+    document.body.append(dialog)
+    dialog.showModal()
+    if(!entries.size)add.click()
   }
   file.onchange=async()=>{
     const source=file.files[0]
-    reset()
     status.textContent=''
     if(!source)return
     try{
@@ -197,27 +232,11 @@ function bindFrequencyImport(panel){
       const encoding=bytes[0]===255 && bytes[1]===254?'utf-16le':bytes[0]===254 && bytes[1]===255?'utf-16be':'utf-8'
       const text=new TextDecoder(encoding).decode(bytes)
       const {lines,skipped,extra=[],duplicates=0}=show?frequencyShow(text):frequencyReport(text)
-      addGroup('Funkstrecken',lines,true)
-      addGroup('Zusätzliche Koordinationswerte',extra,false)
-      status.textContent=(lines.length+extra.length)+' erkannt · '+skipped+' übersprungen. '+
+      open(lines,extra,(lines.length+extra.length)+' erkannt · '+skipped+' übersprungen. '+
         (duplicates?'Mehrere Kanäle haben dieselbe Frequenz. ':'')+
         (extra.length?'Koordinationswerte sind nicht unbedingt in Betrieb. ':'')+
-        'Bitte Frequenzen und Einheiten vor der Übernahme prüfen.'
-      selection.hidden=false
+        'Bitte Frequenzen und Einheiten prüfen.')
     }catch(error){status.textContent=error.message}
-  }
-  apply.onclick=()=>{
-    const chosen=sortedFrequencies(selectedLines())
-    if(!chosen.length)return
-    const input=panel.closest('[data-section]').querySelector('[data-part] textarea')
-    if(!input){status.textContent='Bitte zuerst einen Textbaustein hinzufügen.';return}
-    if(input.rich.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').click()
-    input.value+=(input.value && !input.value.endsWith('\n')?'\n':'')+chosen.join('\n')
-    input.dispatchEvent(new Event('input',{bubbles:true}))
-    input.rich.reload()
-    input.rich.focus()
-    file.value=''
-    reset()
-    status.textContent='Frequenzen übernommen.'
+    finally{if(source===file.files[0])file.value=''}
   }
 }

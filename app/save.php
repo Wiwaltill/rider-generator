@@ -81,11 +81,26 @@ function validStage(mixed $items): bool {
     }
     return true;
 }
+function validRadioList(mixed $radio): bool {
+    if(!is_array($radio) || count($radio)!==2 || !is_bool($radio['showNames']??null)
+        || !is_array($radio['channels']??null) || !array_is_list($radio['channels']) || count($radio['channels'])>1000) return false;
+    foreach($radio['channels'] as $channel){
+        if(!is_array($channel) || count($channel)!==4 || !is_bool($channel['selected']??null)
+            || !in_array($channel['kind']??null,['channel','reserve','coordination'],true)
+            || !is_string($channel['name']??null) || strlen($channel['name'])>1024 || preg_match('/[\r\n]/',$channel['name'])
+            || !is_string($channel['mhz']??null) || !preg_match('/^\d{1,10},\d{3,6}$/D',$channel['mhz'])
+            || (float)str_replace(',','.',$channel['mhz'])<=0) return false;
+    }
+    return true;
+}
 function validBlocks(mixed $rows): bool {
     if(validFields($rows,5)) return true;
     if(!is_array($rows) || !array_is_list($rows)) return false;
     $required=['1','2','3'];
     foreach($rows as $block){
+        if(is_array($block) && array_is_list($block) && count($block)===5 && $block[0]==='text'){
+            if(!validRadioList(array_pop($block))) return false;
+        }
         if(($block[0]??null)==='text' && is_array($block[2]??null)){
             $parts=$block[2];
             if(!$parts || !validFields($parts,count($parts))) return false;

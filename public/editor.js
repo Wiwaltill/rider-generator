@@ -126,7 +126,7 @@ function blockEditor(rows){
   const copies=[]
   projects.forEach((project,n)=>{
     blocks(project).forEach(([kind,label,text],i)=>{
-      if(kind==='text' && blockText(text).trim())copies.push(`<option value="${n}:${i}">${escapeText(title(n)+' · '+label)}</option>`)
+      if(kind==='text' && (blockText(text).trim() || project[4][i][4]))copies.push(`<option value="${n}:${i}">${escapeText(title(n)+' · '+label)}</option>`)
     })
   })
   return `<div class="bg-body-tertiary rounded p-3 mb-3">
@@ -167,7 +167,7 @@ function sectionCards(rows){
       ${kind==='text'?`<button class="btn btn-sm btn-outline-danger" data-delete="${i}" title="Ganzen Abschnitt entfernen" aria-label="Ganzen Abschnitt entfernen"><i class="bi bi-trash-fill"></i></button>`:`<button class="btn btn-sm btn-outline-primary" data-edit="${kind}" aria-label="Bearbeiten"><i class="bi bi-pencil-fill"></i></button>`}
       </div>
       ${kind==='text'?partEditor(text,i):''}
-      ${kind==='text' && label==='Funkfrequenzen'?frequencyImport():''}
+      ${kind==='text' && (label==='Funkfrequenzen' || rows[i][4])?frequencyImport():''}
       <label class="small mt-2"><input class="form-check-input" type="checkbox" data-index="3" data-row="${i}" ${page?'checked':''}> Auf neuer Seite beginnen</label>
     </div>`}).join('')
 }
@@ -228,7 +228,7 @@ function bindChoices(){
   }
   category.onchange=search.oninput=filter
   if($('#copyText')){
-    $('#copyText').onchange=()=>{$('#snippet').textContent=blockText(copiedBlock()[2])}
+    $('#copyText').onchange=()=>{$('#snippet').textContent=sectionText(copiedBlock())}
     $('#copyText').onchange()
   }
   filter()
@@ -360,8 +360,8 @@ $('#editor').onclick = ({target})=>{
   const data = active()[tab], d = button.dataset
   if('edit' in d){tab=Number(d.edit);render();return}
   if('frequencies' in d){
-    const index=data.findIndex(([kind,label])=>kind==='text' && label==='Funkfrequenzen')
-    const row=index<0?data.push(['text','Funkfrequenzen',[''],''])-1:index
+    const index=data.findIndex(row=>row[0]==='text' && (row[1]==='Funkfrequenzen' || row[4]))
+    const row=index<0?data.push(['text','Funkfrequenzen',[''],'',{channels:[],showNames:true}])-1:index
     if(index<0 || !document.querySelector('[data-parts="'+row+'"]').closest('[data-section]').querySelector('[data-frequency-import]'))refresh()
     const input=$('[data-parts="'+row+'"] textarea')
     if(input.rich.hidden)input.closest('[data-part]').querySelector('[data-edit-part]').click()
@@ -397,10 +397,11 @@ $('#editor').onclick = ({target})=>{
     const index=Number(button.closest('[data-parts]').dataset.parts)
     const parts=textParts(data[index][2])
     const piece=Number(d.removePart)
-    const message=parts.length===1?'Der letzte Baustein und die Überschrift werden aus diesem Rider entfernt.':parts[piece].slice(0,200)
+    const message=parts.length===1 && !data[index][4]?'Der letzte Baustein und die Überschrift werden aus diesem Rider entfernt.':parts[piece].slice(0,200)
     return confirmDelete(message,()=>{
       parts.splice(piece,1)
       if(parts.length)data[index][2]=parts
+      else if(data[index][4])data[index][2]=['']
       else data.splice(index,1)
       refresh()
     },'Baustein entfernen?','Entfernen')
