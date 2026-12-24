@@ -121,9 +121,10 @@ function passageSpan({text,mode,color,size,font}){
 }
 // One listener for all fields, including dynamically added and reordered blocks.
 document.addEventListener('selectionchange',()=>{
+  document.activeElement?.rememberCaret?.()
   document.activeElement?.updateFormatTools?.()
 })
-function toolbarState(tools,box,styles){
+function toolbarState(tools,box,styles,caretStyle){
   const buttons=[...tools.querySelectorAll('button')]
   const [bold,italic,underline,ink,size,font]=['bold','italic','underline','ink','inline-size','inline-font'].map(key=>tools.querySelector('[data-'+key+']'))
   const titles=new Map(buttons.map(button=>[button,button.title]))
@@ -149,9 +150,7 @@ function toolbarState(tools,box,styles){
     const range=sel.getRangeAt(0)
     let selected=[]
     if(range.collapsed){
-      let node=range.startContainer
-      if(node===box)node=box.childNodes[Math.max(0,range.startOffset-1)]
-      selected=[styles.get(node?.parentNode===box?node:node?.parentNode)||{}]
+      selected=[caretStyle(range)]
     }else{
       const walker=document.createTreeWalker(box,NodeFilter.SHOW_TEXT)
       let node
@@ -224,12 +223,19 @@ function richField(input){
   input.after(box)
   const tools=(input.closest('label')||input).previousElementSibling
   const styles=new WeakMap()
-  toolbarState(tools,box,styles)
-  let selection=[0,0]
+  let selection=[0,0],pending=null,caret={mode:0},compositionStart=null
+  // A pending style lives only at this caret. No placeholder enters the text.
+  function caretStyle(range){
+    let node=range.startContainer
+    if(node===box)node=box.childNodes[Math.max(0,range.startOffset-1)]
+    caret=styles.get(node?.parentNode===box?node:node?.parentNode)||{mode:0}
+    return pending||caret
+  }
+  toolbarState(tools,box,styles,caretStyle)
   const undo=[],redo=[]
-  function render(){
+  function render(runs=textRuns(input.value)){
     box.replaceChildren()
-    for(const {text,mode,color,size,font} of textRuns(input.value)){
+    for(const {text,mode,color,size,font} of runs){
       const span=passageSpan({text,mode,color,size,font})
       styles.set(span,{mode,color,size,font})
       box.append(span)
@@ -248,13 +254,15 @@ function richField(input){
     walk(box,{mode:0})
     return runs
   }
-  function remember(){
+  function remember(typing=false){
     const sel=getSelection()
     if(!sel.rangeCount || !box.contains(sel.anchorNode) || !box.contains(sel.focusNode))return
     const range=sel.getRangeAt(0),prefix=document.createRange()
     prefix.selectNodeContents(box)
     prefix.setEnd(range.startContainer,range.startOffset)
     const start=prefix.toString().length
+    if(!typing && compositionStart===null && (!range.collapsed || start!==selection[0]))pending=null
+    if(range.collapsed)caretStyle(range)
     selection=[start,start+range.toString().length]
   }
   function select([start,end]){
@@ -276,7 +284,7 @@ function richField(input){
     selection=[start,end]
     box.updateFormatTools()
   }
-  function snapshot(){return {value:input.value,selection}}
+  function snapshot(){return {value:input.value,selection,pending}}
   function commit(value,range,redraw=true){
     if(input.maxLength>=0 && value.length>input.maxLength){
       render()
@@ -298,17 +306,10 @@ function richField(input){
     if(!source.length)return
     target.push(snapshot())
     const state=source.pop()
+    pending=state.pending
     commit(state.value,state.selection)
   }
-  function format(key,bit){
-    remember()
-    const runs=read()
-    const value=runs.map(run=>run.text).join('')
-    let [start,end]=selection
-    const text=value.slice(start,end)
-    if(!text.trim())return PortalToast('Bitte zuerst eine Textpassage markieren.','info')
-    start+=text.length-text.trimStart().length
-    end-=text.length-text.trimEnd().length
+  function partition(runs,start,end){
     const before=[],inside=[],after=[]
     let pos=0
     for(const run of runs){
@@ -319,6 +320,28 @@ function richField(input){
       split(after,run.text.slice(b))
       pos+=run.text.length
     }
+    return {before,inside,after}
+  }
+  function format(key,bit){
+    remember()
+    const runs=read()
+    const value=runs.map(run=>run.text).join('')
+    let [start,end]=selection
+    if(start===end){
+      const current=pending||caret
+      function prepare(setting){
+        pending=bit?{...current,mode:current.mode^bit}:{...current,[key]:setting||undefined}
+        select([start,start])
+      }
+      if(bit)prepare()
+      else chooseStyle(input,key,current,'Beispieltext',prepare,()=>select([start,start]))
+      return
+    }
+    const text=value.slice(start,end)
+    if(!text.trim())return PortalToast('Bitte zuerst eine Textpassage markieren.','info')
+    start+=text.length-text.trimStart().length
+    end-=text.length-text.trimEnd().length
+    const {before,inside,after}=partition(runs,start,end)
     function apply(setting){
       const clear=bit && inside.every(run=>!run.text.trim() || run.mode&bit)
       for(const run of inside){
@@ -331,7 +354,8 @@ function richField(input){
     if(bit)apply()
     else chooseStyle(input,key,inside[0],value.slice(start,end),apply,()=>select([start,end]))
   }
-  box.onblur=remember
+  box.onblur=()=>remember()
+  box.rememberCaret=remember
   tools.onmousedown=e=>{remember();e.preventDefault()}
   tools.onclick=e=>{
     const button=e.target.closest('button')
@@ -354,7 +378,18 @@ function richField(input){
       historyStep(e.inputType==='historyUndo')
     }else{remember();checkpoint()}
   }
-  box.oninput=()=>{
+  // Let the browser finish composing accented characters before styling them.
+  box.oncompositionstart=()=>{
+    remember()
+    compositionStart=selection[0]
+  }
+  box.oncompositionend=()=>{
+    const start=compositionStart
+    compositionStart=null
+    if(start!==null && pending)syncInput(start,true)
+  }
+  box.oninput=e=>{
+    const start=selection[0]
     // Browsers may insert block elements for pasted lines and empty paragraphs.
     if(box.querySelector('div,p,br')){
       for(const block of box.querySelectorAll('div,p')){
@@ -364,9 +399,23 @@ function richField(input){
       for(const br of box.querySelectorAll('br'))br.replaceWith(br.nextSibling?'\n':'')
       select([box.textContent.length,box.textContent.length])
     }
-    commit(encodeRuns(read()),null,false)
+    syncInput(start,e.inputType?.startsWith('insert') && !e.isComposing && compositionStart===null)
+  }
+  function syncInput(start,insertedText){
+    remember(true)
+    let runs=read()
+    const end=selection[0]
+    if(pending && insertedText && end>start){
+      const {before,inside,after}=partition(runs,start,end)
+      if(inside.some(run=>['mode','color','size','font'].some(key=>run[key]!==pending[key]))){
+        const inserted={...pending,text:inside.map(run=>run.text).join('')}
+        render([...before,inserted,...after])
+        select([end,end])
+        runs=read()
+      }
+    }
+    commit(encodeRuns(runs),null,false)
     box.updateFormatTools()
-    remember()
   }
   box.ondrop=e=>e.preventDefault()
   box.onpaste=e=>{
@@ -424,9 +473,7 @@ function chooseStyle(input,key,current,text,applyStyle,cancel){
     for(const tone of palette.querySelectorAll('[data-tone]'))tone.setAttribute('aria-pressed',String(tone.dataset.tone===picker.value))
     message.textContent=project && luminance(color)>.18?'Geringer Kontrast auf Weiß.':''
   }
-  let applied=false
   function apply(setting){
-    applied=true
     dialog.close()
     applyStyle(setting)
   }
@@ -493,8 +540,14 @@ function chooseStyle(input,key,current,text,applyStyle,cancel){
   }
   dialog.querySelector('form').onsubmit=event=>{event.preventDefault();apply(family?family.dataset.token:sizing?size.valueAsNumber:picker.value)}
   dialog.querySelector('[data-clear-ink]').onclick=()=>apply(null)
-  dialog.querySelector('.btn-close').onclick=()=>dialog.close()
-  dialog.onclose=()=>{dialog.remove();if(!applied)cancel()}
+  // Restore the caret synchronously, before the next keystroke can arrive.
+  function dismiss(){
+    dialog.close()
+    cancel()
+  }
+  dialog.querySelector('.btn-close').onclick=dismiss
+  dialog.oncancel=event=>{event.preventDefault();dismiss()}
+  dialog.onclose=()=>dialog.remove()
   document.body.append(dialog)
   dialog.showModal()
   if(size){size.focus();size.select()}
