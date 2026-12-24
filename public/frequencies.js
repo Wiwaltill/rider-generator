@@ -155,6 +155,10 @@ function bindFrequencyImport(panel){
             <button type="button" class="btn btn-sm btn-outline-primary" data-coordination>Alle Koordinationsfrequenzen</button>
           </div>
         </div>
+        <div data-changes hidden class="mt-3">
+          <h3 class="fs-6 fw-semibold">Geänderte Frequenzen</h3>
+          <div class="small text-body-secondary">Nur angehakte Änderungen werden übernommen. Die bisherige Kanalauswahl bleibt erhalten.</div>
+        </div>
         <div data-groups></div>
       </div>
       <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
@@ -177,8 +181,16 @@ function bindFrequencyImport(panel){
     const entries=new Set()
     const activeEntries=()=>Array.from(entries).filter(entry=>!entry.box.disabled && (!replace.checked || !entry.previous))
     function chooseSource(coordination){
-      for(const {box,value,tunings,kind,previous,manual} of entries){
+      for(const {box,value,tunings,kind,previous,manual,change} of entries){
         if(manual || (importing && previous))continue
+        if(change && !change.card.hidden){
+          const choice=change.card.querySelector('select')
+          if(choice){
+            choice.value=tunings[coordination?1:0]
+            choice.onchange()
+          }
+          continue
+        }
         box.checked=coordination?kind==='coordination' || !!tunings:kind==='channel'
         if(tunings){
           value.value=tunings[coordination?1:0]
@@ -190,28 +202,88 @@ function bindFrequencyImport(panel){
     find('[data-inventory]').onclick=()=>chooseSource(false)
     find('[data-coordination]').onclick=()=>chooseSource(true)
     function matchSaved(){
-      const known=new Set()
-      function keys(entry){
-        const name=entry.name.value.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()
-        const mhz=radioMHz(entry.value.value.trim(),'MHz')
-        return [mhz,...(entry.tunings||[])].filter(Boolean).map(value=>JSON.stringify([name,value]))
+      const changes=find('[data-changes]')
+      const savedByName=new Map(),incoming=new Map()
+      const key=entry=>entry.name.value.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()
+      const cache=new Map()
+      function frequencies(entry){
+        if(!cache.has(entry))cache.set(entry,[radioMHz(entry.value.value.trim(),'MHz'),...(entry.tunings||[])].filter(Boolean))
+        return cache.get(entry)
       }
-      // Compare only against saved rows. Distinct channels in one show may share MHz.
-      if(!replace.checked){
-        for(const entry of entries)if(entry.previous)for(const key of keys(entry))known.add(key)
+      for(const entry of entries){
+        if(entry.manual)continue
+        const name=key(entry)
+        if(entry.previous){
+          entry.update=null
+          if(!savedByName.has(name))savedByName.set(name,[])
+          savedByName.get(name).push(entry)
+        }else incoming.set(name,(incoming.get(name)||0)+1)
       }
-      let skipped=0
+      let skipped=0,proposals=0
       for(const entry of entries){
         if(entry.previous || entry.manual)continue
-        const duplicate=known.size>0 && keys(entry).some(key=>known.has(key))
-        entry.row.hidden=duplicate
-        for(const input of entry.row.querySelectorAll('input'))input.disabled=duplicate
-        if(entry.picker)entry.picker.hidden=entry.picker.disabled=duplicate
+        const name=key(entry)
+        const matches=replace.checked?[]:savedByName.get(name)||[]
+        const values=matches.length?frequencies(entry):[]
+        const duplicate=matches.some(old=>{
+          const known=frequencies(old)
+          return values.length && values.every(value=>known.includes(value))
+        })
+        // A name alone can identify an update only when unique on both sides.
+        const old=!duplicate && name && matches.length===1 && incoming.get(name)===1 && entry.value.validity.valid?matches[0]:null
+        if(old){
+          proposals++
+          const current=old.value.value.trim()
+          const proposed=values.find(value=>!frequencies(old).includes(value))||values[0]
+          if(!entry.change){
+            const card=document.createElement('div')
+            card.className='border rounded p-2 mt-2'
+            card.innerHTML=`<label class="d-block"><input type="checkbox" class="form-check-input" data-update-frequency>
+              <strong></strong> aktualisieren</label><div class="small mt-1"></div>`
+            const check=card.querySelector('input')
+            check.onchange=sync
+            changes.append(card)
+            entry.change={card,check}
+          }
+          const change=entry.change
+          const signature=JSON.stringify([name,current,values])
+          if(change.old!==old || change.signature!==signature){
+            change.old=old
+            change.signature=signature
+            change.check.checked=false
+            change.mhz=proposed
+            change.card.querySelector('strong').textContent=old.name.value
+            const details=change.card.querySelector('div')
+            details.textContent=current+' MHz → '+proposed+' MHz'
+            if(entry.tunings && new Set(entry.tunings).size>1){
+              const choice=entry.picker.cloneNode(true)
+              choice.hidden=choice.disabled=false
+              choice.remove(0)
+              choice.value=proposed
+              choice.onchange=()=>{
+                change.mhz=choice.value
+                details.textContent=current+' MHz → '+choice.value+' MHz'
+              }
+              change.card.querySelector('select')?.remove()
+              change.card.append(choice)
+            }
+          }
+          if(change.check.checked)old.update={mhz:change.mhz,tunings:entry.tunings}
+        }
+        if(entry.change){
+          entry.change.card.hidden=!old
+          if(!old)entry.change.check.checked=false
+        }
+        const hidden=duplicate || !!old
+        entry.row.hidden=hidden
+        for(const input of entry.row.querySelectorAll('input'))input.disabled=hidden
+        if(entry.picker)entry.picker.hidden=entry.picker.disabled=hidden
         if(duplicate)skipped++
       }
+      changes.hidden=!proposals
       const note=find('[data-skipped]')
       note.hidden=!skipped
-      note.textContent=skipped+' bereits vorhanden · Nur neue Funkstrecken werden ergänzt.'
+      note.textContent=skipped+' bereits vorhanden · unverändert'
     }
     function sync(){
       if(importing && saved.length)matchSaved()
@@ -228,7 +300,7 @@ function bindFrequencyImport(panel){
         total+=n
       }
       const current=activeEntries()
-      const source=current.filter(e=>!e.manual && (!importing || !e.previous))
+      const source=Array.from(entries).filter(e=>!e.manual && (!importing || !e.previous) && (!e.box.disabled || (e.change && !e.change.card.hidden)))
       find('[data-sources]').hidden=!source.some(e=>e.tunings || e.kind==='coordination')
       find('[data-inventory]').disabled=!source.some(e=>e.kind==='channel')
       add.disabled=current.length>=1000
@@ -315,9 +387,12 @@ function bindFrequencyImport(panel){
       e.preventDefault()
       sync()
       if(submit.disabled)return
-      const channels=activeEntries().map(({box,name,value,kind,tunings})=>({
-        selected:box.checked,name:name.value.trim(),mhz:radioMHz(value.value.trim(),'MHz'),kind,...(tunings?{tunings}:{})
-      })).sort(byMHz)
+      const channels=activeEntries().map(({box,name,value,kind,tunings,update})=>{
+        const alternatives=update?update.tunings:tunings
+        return {selected:box.checked,name:name.value.trim(),kind,
+          mhz:update?.mhz??radioMHz(value.value.trim(),'MHz'),
+          ...(kind==='channel' && alternatives?{tunings:alternatives}:{})}
+      }).sort(byMHz)
       section[4]={channels,showNames:names.checked}
       dialog.close()
       update()
