@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+header('X-Robots-Tag: noindex, nofollow');
+require_once dirname(__DIR__).'/app/saml/SamlSp.php';
+if(defined('PORTAL_CALLBACK'))PortalSuiteSaml\SamlSp::bridge();
 ini_set('display_errors','0');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -27,7 +30,7 @@ $page=$_GET['page']??'overview';
 if(!in_array($page,['overview','editor','system','updates','profile','team','shares','texts','design'],true)) stopRequest(404,'Seite nicht gefunden.');
 $systemPage=$page==='system';
 $updatesPage=$page==='updates';
-PortalSuiteUpdater\maintenance($dir.'/.portal-updater',$updatesPage || isset($_GET['local']) || ($_GET['action']??'')==='login','?page=updates');
+PortalSuiteUpdater\maintenance($dir.'/.portal-updater',$updatesPage || defined('PORTAL_CALLBACK') || isset($_GET['portal_login']) || isset($_GET['local']) || ($_GET['action']??'')==='login','?page=updates');
 set_exception_handler(static function(Throwable $e){
     stopRequest(500,'Serverfehler. Bitte SQLite und Schreibrechte in storage prüfen.');
 });
@@ -81,6 +84,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
         exit;
     }
     if($action==='logout'){
+        if($enabled){$_SESSION=['error'=>'Du bist abgemeldet. Melde dich über das Produktionsportal erneut an.'];session_regenerate_id(true);header('Location: ./?portal_retry=1',true,303);exit;}
         $_SESSION=[];session_destroy();header('Location: ./?local=1',true,303);exit;
     }
     if($action==='design'){
@@ -130,6 +134,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
             insertExample($db,1);
         }
     }elseif(!$logged && $user && $action==='login'){
+        if($enabled)stopRequest(403,'Die lokale Anmeldung ist bei aktiver Portalverbindung gesperrt. Bitte über das SSO anmelden.');
         $login=strtolower(trim((string)($_POST['login']??'')));
         $account=sql($db,'SELECT id,password,auth_version FROM users WHERE active=1 AND email IS NOT NULL AND (email=? COLLATE NOCASE OR username=? COLLATE NOCASE)',[$login,$login])->fetch();
         $loginId=$account['id']??0;

@@ -1,5 +1,7 @@
 # Rider Generator
 
+Für SSO gelten der [zentrale SAML-Leitfaden](https://github.com/Wiwaltill/sso/blob/main/integrations/saml.md), die [Agentenvorgaben](https://github.com/Wiwaltill/sso/blob/main/integrations/AGENT-HANDOFF.md) und die [Rider-spezifische Umsetzung](SSO.md).
+
 Technical Rider mit frei platzierbaren Instrumenten und wiederverwendbaren Texten erstellen. Der Editor speichert automatisch in SQLite. Vor dem Schließen „Gespeichert“ abwarten.
 
 Unter **Projekt → Rider-Fassung** wählst du den Aufbau für den aktuellen Rider.
@@ -124,10 +126,10 @@ Vorschau und PDF zeigen nur die markierten Einträge aufsteigend nach MHz. Vorha
 
 ## Produktionsportal
 
-1. Für SSO zusätzlich PHP-cURL, dns_get_record und ausgehendes HTTPS zu einem öffentlichen Portal auf Port 443 bereitstellen. Auf Apache mod_rewrite aktivieren und public/.htaccess mit übertragen. Bei Nginx den Pfad /portal-login intern auf portal-login.php umschreiben und Queryparameter erhalten. Unterpfade entsprechend ergänzen. Callback-Parameter von Zugriffslogs ausschließen.
+1. Zuerst das Portal auf den SAML-Stand mit PHP 8.3+ aktualisieren. Für den Rider Generator zusätzlich OpenSSL, DOM, zlib, PHP-cURL, dns_get_record und ausgehendes HTTPS zu einem öffentlichen Portal auf Port 443 bereitstellen. Auf Apache mod_rewrite aktivieren und public/.htaccess mit übertragen. Bei Nginx den Pfad /portal-login intern auf portal-login.php umschreiben und HTTP-POST-Daten erhalten. Unterpfade entsprechend ergänzen. Callback-Parameter von Zugriffslogs ausschließen.
 2. Als lokaler Admin **System** öffnen. Startadresse im Produktionsportal unter **System → Dienste koppeln** eintragen und die angezeigte Rücksprungadresse exakt vergleichen. Unter **Team → Freigegebene Konten** die gewünschten Konten einzeln freigeben.
-3. Im Rider Generator Portal-Adresse inklusive ggf. index.php, Dienst-ID und Kopplungsschlüssel eintragen. „Verbindung prüfen und speichern“ wählen. Vorhandene Schlüssel lassen sich ersetzen. Die SQLite-Datei enthält den Schlüssel und muss privat bleiben.
-4. Zum Test in einem zweiten Browser die Dienstekachel öffnen. Zum lokalen Wartungszugang nach Abmeldung die Startadresse mit ?local=1 öffnen. Dort kann der lokale Admin die Kopplung deaktivieren. Die App-Abmeldung beendet die Portalsitzung nicht.
+3. Im Rider Generator Portal-Adresse inklusive ggf. index.php, Dienst-ID und Kopplungsschlüssel eintragen. „Verbindung prüfen und speichern“ wählen. Unter Team einem freigegebenen Portalkonto ausdrücklich die Rider-Rolle Admin geben, danach unter System die ausschließliche SAML-Anmeldung aktivieren. Ohne erreichbaren Rider-Admin bleibt die gespeicherte Kopplung deaktiviert. Vorhandene Schlüssel lassen sich ersetzen. Die SQLite-Datei enthält den Schlüssel und muss privat bleiben.
+4. Zum Test in einem zweiten Browser die Dienstekachel öffnen. Bei aktivem SSO sind lokale Passwortanmeldungen und ?local=1 gesperrt, auch bei Portalausfall. Die Kopplung kann ein berechtigter SSO-Admin deaktivieren; danach ist die lokale Anmeldung wieder möglich. Bestehende IDs, Konten, Rollen, Rider und Freigaben bleiben erhalten. Die App-Abmeldung beendet die Portalsitzung nicht.
 
 ## Profil, Team und Freigaben
 
@@ -151,7 +153,7 @@ Unter **System → Corporate Design** Firmenname, Logo (PNG, JPEG oder WebP bis 
 
 Als Admin unter **System → Updates** auf der eigenen Seite `?page=updates` die Prüfung manuell starten. Der Updater verwendet ausschließlich stabile Releases von Wiwaltill/rider-generator. Der Tag (z. B. v1.0.0) muss zur Version in portal-version.json passen. Ein Push allein löst keine Installation aus.
 
-PHP 8.2+, ZipArchive, ausgehendes HTTPS zu api.github.com und codeload.github.com sowie Schreibrechte auf die Programmdateien sind erforderlich. Vor der bestätigten Installation sichert der Updater den Programmcode unter storage/.portal-updater außerhalb des Webroots. Diese Sicherung enthält keine Kundendaten. Die SQLite-Datenbank separat sichern. Über den Updatebereich lässt sich die letzte Codeversion wiederherstellen. Datenbankänderungen bleiben bestehen. Bei unterbrochenen Installationen den lokalen Zugang über ?local=1 nutzen und ?page=updates öffnen.
+PHP 8.2+, ZipArchive, ausgehendes HTTPS zu api.github.com und codeload.github.com sowie Schreibrechte auf die Programmdateien sind erforderlich. Vor der bestätigten Installation sichert der Updater den Programmcode unter storage/.portal-updater außerhalb des Webroots. Diese Sicherung enthält keine Kundendaten. Die SQLite-Datenbank separat sichern. Über den Updatebereich lässt sich die letzte Codeversion wiederherstellen. Datenbankänderungen bleiben bestehen. Bei unterbrochenen Installationen ?page=updates öffnen. Bei aktiver Kopplung bleibt die SAML-Anmeldung für berechtigte SSO-Admins erreichbar; ?local=1 ist kein Umweg.
 
 ## Speicherung und Aktualisierung
 

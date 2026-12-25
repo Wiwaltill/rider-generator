@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/saml/SamlSp.php';
 
 /** Client for Produktionsportal API v1. One instance per request and connection. */
 final class Portal
@@ -72,7 +73,7 @@ final class Portal
             throw new RuntimeException('Die Logo-Adresse gehört nicht zum Produktionsportal.');
         }
         $registered = $fields && ($reply['notify_uri'] ?? null) === $fields['notify_uri'];
-        return ['registered' => $registered, 'brand' => [
+        return ['registered' => $registered, 'saml'=>$reply['saml']??null, 'brand' => [
             'company_name' => $brand['company_name'],
             'primary_color' => strtolower($brand['primary_color']),
             'header_color' => strtolower($brand['header_color']),
@@ -111,55 +112,28 @@ final class Portal
         return array_values($accounts);
     }
 
-    public function begin(string $destination = './'): string
+    public function verifySaml(string $callback): array
     {
-        $endpoint = $this->endpoint('authorization');
-        $state = bin2hex(random_bytes(32));
-        $verifier = bin2hex(random_bytes(32));
-        $now = time();
-        $pending = array_filter($_SESSION['portal_pending'] ?? [], static fn($login) => $login['expires'] > $now);
-        $pending[] = [
-            'state' => $state,
-            'verifier' => $verifier,
-            'connection' => $this->fingerprint,
-            'expires' => $now + 600,
-            'destination' => $destination,
-        ];
-        $_SESSION['portal_pending'] = array_slice($pending, -10);
-        return self::withQuery($endpoint, [
-            'client_id' => $this->clientId,
-            'state' => $state,
-            'challenge' => hash('sha256', $verifier),
-        ]);
+        $connection=$this->connection($callback);
+        \PortalSuiteSaml\SamlSp::settings($this->issuer,$callback,$connection['saml']??[]);
+        return $connection['brand'];
     }
 
-    public function exchange(#[SensitiveParameter] string $state, #[SensitiveParameter] string $code, ?string &$destination = null): array
+    public function begin(string $callback, string $destination = './'): string
     {
-        $grant = null;
-        foreach ($_SESSION['portal_pending'] ?? [] as $index => $login) {
-            if (hash_equals($login['state'], $state)) {
-                // Consume before any network call. An uncertain exchange cannot be retried.
-                unset($_SESSION['portal_pending'][$index]);
-                $grant = $login;
-                break;
-            }
-        }
-        if (!$grant || $grant['expires'] <= time() || !hash_equals($grant['connection'], $this->fingerprint)
-            || !preg_match(self::TOKEN, $code)) {
-            throw new RuntimeException('Die Portalanmeldung ist abgelaufen oder ungültig. Bitte neu starten.');
-        }
-        $destination = $grant['destination'] ?? './';
-        $reply = $this->api('exchange', ['code' => $code, 'verifier' => $grant['verifier']]);
-        $ticket = $reply['services_ticket'] ?? null;
-        $expires = $reply['services_expires'] ?? null;
-        if (!is_string($ticket) || !is_int($expires) || self::ticketExpiry($ticket) !== $expires) {
-            throw new RuntimeException(self::INVALID);
-        }
-        return self::account($reply) + [
-            'iss' => $this->issuer,
-            'services_ticket' => $ticket,
-            'services_expires' => min($expires, time() + 28800),
-        ];
+        $connection=$this->connection($callback);
+        return \PortalSuiteSaml\SamlSp::begin($this->issuer,$callback,$connection['saml']??[],
+            $this->fingerprint,\PortalSuiteSaml\SamlSp::returnTarget($destination,'./'));
+    }
+
+    public function exchange(?string &$destination = null): array
+    {
+        $claim=\PortalSuiteSaml\SamlSp::consume($this->fingerprint);
+        $destination=\PortalSuiteSaml\SamlSp::returnTarget($claim['return_to'],'./');
+        $reply=\PortalSuiteSaml\SamlSp::identity($claim,$this->api('saml-session',['code'=>$claim['code'],'sub'=>$claim['sub']]),$this->issuer);
+        $ticket=$reply['services_ticket']??null;$expires=$reply['services_expires']??null;
+        if(!is_string($ticket)||!is_int($expires)||self::ticketExpiry($ticket)!==$expires)throw new RuntimeException(self::INVALID);
+        return self::account($reply)+['iss'=>$this->issuer,'services_ticket'=>$ticket,'services_expires'=>min($expires,time()+28800)];
     }
 
     public function services(string $sub, #[SensitiveParameter] string $ticket): array
@@ -257,6 +231,7 @@ final class Portal
 
     private function endpoint(string $action): string
     {
+        if($action==='saml-session')return self::withQuery($this->issuer,['api'=>'v1/saml-session']);
         if (!$this->endpoints) {
             $url = self::withQuery($this->issuer, ['api' => 'v1']);
             $data = json_decode($this->request($url, null), true);
@@ -288,7 +263,7 @@ final class Portal
         if (!is_array($reply)) {
             throw new RuntimeException(self::INVALID);
         }
-        $matches = $action === 'exchange'
+        $matches = $action === 'saml-session'
             ? ($reply['iss'] ?? null) === $this->issuer
             : ($reply['issuer'] ?? null) === $this->issuer && ($reply['client_id'] ?? null) === $this->clientId;
         if (!$matches) {

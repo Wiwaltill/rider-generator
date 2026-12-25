@@ -129,6 +129,7 @@
     const form=event.target
     const action=new URL(form.action).searchParams.get('action')
     if(!['portal','design','add_user','update_user','profile','template','share'].includes(action))return
+    if(action==='portal' && event.submitter?.value!=='test' && (document.body.dataset.local!=='1' || form.elements.portal_enabled?.checked))return
     event.preventDefault()
     if(busy)return showMessage('Eine Änderung wird noch gespeichert. Bitte kurz warten.','warning')
     const data=new FormData(form,event.submitter||undefined)

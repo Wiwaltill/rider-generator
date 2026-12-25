@@ -1,6 +1,6 @@
 <?php
 $syncFailed=false;
-if($enabled){
+if($config){
     try{syncDirectory($db,$config);}
     catch(Throwable){$syncFailed=true;}
 }
@@ -46,7 +46,7 @@ $members=sql($db,"SELECT u.id,u.name,u.username,u.portal_name,u.email,u.role,u.a
         <?php foreach($members as $member):
             $self=$member['id']===$user['id'];
             $sso=$member['subject']!==null;
-            $granted=$enabled && !$syncFailed && $member['granted']!==null; ?>
+            $granted=$config && !$syncFailed && $member['granted']!==null; ?>
             <form method="post" action="?action=update_user" class="border-top py-3" data-member="<?= $member['id'] ?>">
                 <?php accountToken() ?>
                 <input type="hidden" name="id" value="<?= $member['id'] ?>">

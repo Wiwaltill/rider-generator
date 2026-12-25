@@ -1,0 +1,52 @@
+name: Rider authentication and application checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, dom, openssl, zlib, curl, mbstring, fileinfo, zip, gd
+          coverage: none
+      - name: PHP syntax
+        run: find app public tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Stable accounts, pairing activation and portal API
+        run: |
+          php tests/accounts.php
+          php tests/portal.php
+          php tests/portal-connection.php
+          php tests/updater.php
+      - name: Verify the complete application archive without publishing a release
+        run: |
+          git archive --format=zip --prefix=rider-generator/ --output="$RUNNER_TEMP/rider-program.zip" HEAD
+          php tests/release.php "$RUNNER_TEMP/rider-program.zip"
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, dom, openssl, zlib, curl, mbstring, fileinfo, zip, gd
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install isolated browser test dependency
+        run: npm install --prefix "$RUNNER_TEMP/rider-browser" playwright@1.58.2
+      - name: Editor, SAML POST, local login lock and existing project grants
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/rider-browser/node_modules"
+          export CHROME="$(command -v google-chrome)"
+          RIDER_BROWSER_TEST=tests/auth.cjs sh tests/run.sh
+          sh tests/run.sh

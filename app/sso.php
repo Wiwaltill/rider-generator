@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/Portal.php';
+require_once __DIR__.'/portal-connection.php';
 $db->exec('CREATE TABLE IF NOT EXISTS portal_config(id INTEGER PRIMARY KEY, issuer TEXT, client TEXT, secret TEXT, generation TEXT, enabled INTEGER, brand TEXT);
 CREATE TABLE IF NOT EXISTS identities(issuer TEXT, subject TEXT, uid INTEGER UNIQUE REFERENCES users(id), PRIMARY KEY(issuer,subject))');
 $config=$db->query('SELECT * FROM portal_config WHERE id=1')->fetch(PDO::FETCH_ASSOC);
@@ -49,12 +50,12 @@ function refreshPortalAvatar(array $config,bool $force): void {
     }
 }
 function portalFailure(string $error): never {
-    $_SESSION=['error'=>$error,'portal_pending'=>$_SESSION['portal_pending']??[], 'destination'=>$_SESSION['destination']??'./'];
-    header('Location: ./?local=1',true,303);
+    $_SESSION=['error'=>$error,'portal_saml'=>$_SESSION['portal_saml']??[], 'destination'=>$_SESSION['destination']??'./'];
+    header('Location: ./?portal_retry=1',true,303);
     exit;
 }
-function portalBrand(Portal $portal,string $callback): array {
-    $brand=$portal->verify($callback);
+function portalBrand(Portal $portal,string $callback,bool $saml=false): array {
+    $brand=$saml?$portal->verifySaml($callback):$portal->verify($callback);
     if($brand['logo_url']) $brand['logo']=logoData($portal->logo($brand['logo_url']));
     $brand['refresh_after']=time()+900;
     return $brand;
@@ -71,19 +72,25 @@ function configurePortal(PDO $db,array|false $config,string $callback): never {
             $secret=$config['secret'];
         try{
             $portal=new Portal($issuer,$client,$secret);
-            $brand=portalBrand($portal,$callback);
+            $brand=portalBrand($portal,$callback,true);
             if(($_POST['operation']??'')==='test'){
                 $_SESSION['notice']='Verbindung erfolgreich geprüft. Die Einstellungen bleiben unverändert.';
                 header('Location: ./?page=system',true,303);
                 exit;
             }
-            $db->prepare('INSERT OR REPLACE INTO portal_config VALUES(1,?,?,?,?,1,?)')
-               ->execute([$issuer,$client,$secret,bin2hex(random_bytes(16)),json_encode($brand)]);
-            $_SESSION['notice']='Verbindung geprüft. Portalanmeldung aktiv.';
-        }catch(InvalidArgumentException|RuntimeException $e){
+            $active=savePortalConnection($db,$issuer,$client,$secret,$brand,$portal->accounts(),isset($_POST['portal_enabled']));
+            $_SESSION['notice']=$active?'Verbindung geprüft. Portalanmeldung aktiv.':'Verbindung gespeichert. SSO ist deaktiviert. Unter Team einen freigegebenen Portalnutzer zum Rider-Admin machen, danach die Portalanmeldung aktivieren.';
+        }catch(DomainException|InvalidArgumentException|RuntimeException $e){
             $_SESSION['noticeError']=true;
             $_SESSION['notice']=$e instanceof PDOException?'Speichern fehlgeschlagen.':$e->getMessage();
         }
+    }
+    if(!empty($active)){
+        // End the form navigation before starting SAML: form-action self also covers redirects.
+        $next=empty($config['enabled'])?'./':'./?page=system';
+        $_SESSION['destination']=$next;
+        header('Content-Type: text/html; charset=utf-8');
+        exit('<!doctype html><html lang="de"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url='.h($next).'"><title>Anmeldung fortsetzen</title><body><a href="'.h($next).'">Mit Produktionsportal fortfahren</a></body></html>');
     }
     header('Location: ./?page=system',true,303);
     exit;
@@ -99,10 +106,12 @@ if($isGet && !defined('PORTAL_CALLBACK') && $destination==='./' && isset($_SESSI
     $destination=$_SESSION['destination'];
 }
 if(defined('PORTAL_CALLBACK')){
-    if(!$isGet || !$enabled || !$admin) stopRequest(403,'Portalanmeldung nicht verfügbar.');
+    if(!in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)){header('Allow: GET, POST');stopRequest(405,'Ungültige Anmeldemethode.');}
+    if(!$enabled || !$admin) stopRequest(403,'Portalanmeldung nicht verfügbar.');
     try{
         $portal=portalClient($config);
-        $id=$portal->exchange((string)($_GET['state']??''),(string)($_GET['code']??''),$destination);
+        if($isGet){header('Location: '.$portal->begin($callback,$_SESSION['destination']??'./'),true,303);exit;}
+        $id=$portal->exchange($destination);
         $services=$portal->services($id['sub'],$id['services_ticket']);
         $db->exec('BEGIN IMMEDIATE');
         $uid=provision($db,$id);
@@ -110,7 +119,7 @@ if(defined('PORTAL_CALLBACK')){
         $db->exec('COMMIT');
         if(!$account['active']) portalFailure('Dieses Konto wurde im Rider Generator deaktiviert.');
         session_regenerate_id(true);
-        $_SESSION=['portal_pending'=>$_SESSION['portal_pending']??[],'uid'=>$uid,'seen'=>time(),'checked'=>time(),'identity'=>$id,
+        $_SESSION=['portal_saml'=>$_SESSION['portal_saml']??[],'uid'=>$uid,'seen'=>time(),'checked'=>time(),'identity'=>$id,
             'generation'=>$config['generation'],'services'=>$services,'auth_version'=>$account['auth_version']];
         header('Location: '.$destination,true,303);
         exit;
@@ -119,14 +128,14 @@ if(defined('PORTAL_CALLBACK')){
     }
 }
 if($admin && ($_SESSION['seen']??0)>time()-7200){
-    if(!isset($_SESSION['identity'])){
+    if(!isset($_SESSION['identity']) && !$enabled){
         $account=sql($db,'SELECT * FROM users WHERE id=? AND email IS NOT NULL AND active=1 AND auth_version=?',
             [$_SESSION['uid']??0,$_SESSION['auth_version']??-1])->fetch(PDO::FETCH_ASSOC);
         if($account){
             $user=$account;
             $local=$logged=true;
         }
-    }else{
+    }elseif(isset($_SESSION['identity'])){
         $id=$_SESSION['identity'];
         if($enabled && $_SESSION['generation']===$config['generation'] && $id['services_expires']>time()){
             try{
@@ -157,15 +166,16 @@ if($isGet && ($_GET['action']??'')==='session'){
     echo json_encode(['account'=>$user['id'],'csrf'=>$_SESSION['csrf']]);
     exit;
 }
+if(!$logged && $enabled && !isset($_SESSION['identity']))unset($_SESSION['uid'],$_SESSION['seen'],$_SESSION['auth_version']);
 if($logged){
     if(!isset($_SERVER['HTTP_X_DIRECTORY_REFRESH'])) $_SESSION['seen']=time();
 }
 elseif($admin && $isGet){
     if(isset($_SERVER['HTTP_X_DIRECTORY_REFRESH'])) stopRequest(401,'Sitzung abgelaufen.');
     $_SESSION['destination']=$destination;
-    if(!$enabled || isset($_GET['local'])) return;
+    if(!$enabled || ($error!=='' && !isset($_GET['portal_login']))) return;
     try{
-        $url=portalClient($config)->begin($destination);
+        $url=portalClient($config)->begin($callback,$destination);
         header('Location: '.$url,true,303);
         exit;
     }catch(Throwable){

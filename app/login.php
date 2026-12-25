@@ -12,11 +12,12 @@
 <body class="bg-body-tertiary d-flex flex-column min-vh-100">
 <header class="bg-primary text-white py-3 shadow-sm"><div class="container-xxl fw-bold fs-5"><?php if($logo): ?><img src="<?= h($logo) ?>" class="brand-logo" alt="Firmenlogo"><?php else: ?><i class="bi bi-soundwave"></i><?php endif ?> Rider Generator</div></header>
 <main class="container py-5 login">
-<form class="card shadow-sm p-4" method="post" action="?action=<?= $install?'install':'login' ?>">
+<section class="card shadow-sm p-4">
 <h1 class="h4"><?= $install?'Rider Generator einrichten':h($user['company']) ?></h1>
-<input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
+
 <?php if($error): ?><div class="alert alert-danger" data-initial-toast data-type="danger"><?= h($error) ?></div><?php endif ?>
-<?php if($enabled): ?><a href="./" class="btn btn-primary">Mit Produktionsportal anmelden</a><h2 class="h6 mt-4">Lokaler Wartungszugang</h2><?php endif ?>
+<?php if($enabled): ?><p>Die Anmeldung erfolgt ausschließlich über das Produktionsportal.</p><a href="./?portal_login=1" class="btn btn-primary">Mit Produktionsportal anmelden</a><?php else: ?>
+<form method="post" action="?action=<?= $install?'install':'login' ?>"><input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
 <?php if($install): ?>
 <p class="text-success"><i class="bi bi-check-circle-fill"></i> PHP, SQLite und Speicherverzeichnis bereit</p>
 <p>Lege den lokalen Administrator an. Die Datenbank wurde bereits erstellt.</p>
@@ -28,7 +29,7 @@
 <?php endif ?>
 <label class="mb-3">Passwort<input class="form-control" name="password" type="password" required autocomplete="<?= $install?'new':'current' ?>" <?= $install?'minlength="12" maxlength="72"':'' ?>><?= $install?'<small>Mindestens 12 Zeichen, maximal 72 Bytes</small>':'' ?></label>
 <button class="btn btn-primary"><?= $install?'Einrichtung abschließen':'Anmelden' ?></button>
-</form></main>
+</form><?php endif ?></section></main>
 <?php require __DIR__.'/portal-updater/footer.php'; PortalSuiteUi\footer('Rider Generator','Wiwaltill/rider-generator',null); ?>
 <script src="toast.js?v=<?= filemtime(__DIR__.'/../public/toast.js') ?>"></script>
 <script src="theme.js?v=<?= filemtime(__DIR__.'/../public/theme.js') ?>"></script>

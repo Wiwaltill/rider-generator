@@ -108,7 +108,7 @@
                 <label>Portal-Adresse<input class="form-control" name="issuer" type="url" required value="<?= h($config['issuer']??'') ?>" placeholder="https://portal.example.org/index.php"></label>
                 <label>Dienst-ID<input class="form-control" name="client" autocomplete="off" spellcheck="false" required value="<?= h($config['client']??'') ?>"></label>
                 <label>Kopplungsschlüssel<input class="form-control" type="password" autocomplete="new-password" name="secret" <?= $config?'placeholder="Leer lassen, um den bisherigen Schlüssel zu behalten"':'required' ?>></label>
-                <p class="form-text m-0">Die <a href="./?local=1">lokale Anmeldung</a> bleibt als Notfallzugang erreichbar.</p>
+                <label class="form-check"><input class="form-check-input" type="checkbox" name="portal_enabled" <?= $enabled?'checked':'' ?>> Anmeldung ausschließlich über SAML aktivieren</label><p class="form-text m-0">Bei aktivem SSO sind lokale Passwortanmeldungen und local=1 gesperrt. Vorher unter Team mindestens einem freigegebenen Portalkonto die Rider-Rolle Admin zuweisen. Lokale Konten und Passwörter bleiben gespeichert.</p>
                 <div class="d-flex flex-wrap gap-2">
                     <button class="btn btn-primary"><i class="bi bi-link-45deg"></i> Verbindung prüfen und speichern</button>
                     <button class="btn btn-outline-secondary" name="operation" value="test">Nur prüfen</button>
