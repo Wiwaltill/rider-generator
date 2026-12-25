@@ -88,7 +88,8 @@ function configurePortal(PDO $db,array|false $config,string $callback): never {
     if(!empty($active)){
         // End the form navigation before starting SAML: form-action self also covers redirects.
         $next=empty($config['enabled'])?'./':'./?page=system';
-        $_SESSION['destination']=$next;
+        $_SESSION=['destination'=>$next];
+        session_regenerate_id(true);
         header('Content-Type: text/html; charset=utf-8');
         exit('<!doctype html><html lang="de"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url='.h($next).'"><title>Anmeldung fortsetzen</title><body><a href="'.h($next).'">Mit Produktionsportal fortfahren</a></body></html>');
     }
