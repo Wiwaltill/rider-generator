@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="de" data-default-theme="<?= h($brand['theme']??'system') ?>">
+<?php if(!$local&&$enabled): ?><meta name="portal-session-watch" content="1"><script src="session-watch.js?v=<?= filemtime(__DIR__.'/../public/session-watch.js') ?>" defer></script><?php endif ?>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= ['overview'=>'Meine Rider','editor'=>'Rider bearbeiten','system'=>'System','updates'=>'Updates','team'=>'Team','texts'=>'Textbausteine','design'=>'Design','profile'=>'Mein Profil','shares'=>'Freigaben'][$page].' · ' ?>Rider Generator · <?= h($user["company"]) ?></title>

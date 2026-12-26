@@ -6,6 +6,7 @@ $db->exec('CREATE TABLE IF NOT EXISTS portal_config(id INTEGER PRIMARY KEY, issu
 CREATE TABLE IF NOT EXISTS identities(issuer TEXT, subject TEXT, uid INTEGER UNIQUE REFERENCES users(id), PRIMARY KEY(issuer,subject))');
 $config=$db->query('SELECT * FROM portal_config WHERE id=1')->fetch(PDO::FETCH_ASSOC);
 $enabled=!empty($config['enabled']);
+if(($_SERVER['HTTP_X_PORTAL_SESSION_CHECK']??'')==='1')$_SESSION['checked']=0;
 $base='https://'.($_SERVER['HTTP_HOST']??'').rtrim(dirname($_SERVER['SCRIPT_NAME']),'/');
 $callback=$base.'/portal-login';
 // Rebuild the destination from the router's allowlist. Never accept a return URL.
@@ -157,9 +158,13 @@ if($admin && ($_SESSION['seen']??0)>time()-7200){
         if(!$logged){
             $_SESSION=['destination'=>$destination];
             if(!$isGet || isset($_SERVER['HTTP_X_DIRECTORY_REFRESH']) || isset($_SERVER['HTTP_X_RIDER_SESSION'])) stopRequest(401,'Portalzugang nicht bestätigt.');
-            portalFailure('Portalzugang nicht bestätigt. Bitte erneut anmelden.');
+            if(($_SERVER['HTTP_X_PORTAL_SESSION_CHECK']??'')!=='1')portalFailure('Portalzugang nicht bestätigt. Bitte erneut anmelden.');
         }
     }
+}
+if(($_SERVER['HTTP_X_PORTAL_SESSION_CHECK']??'')==='1'){
+    if(!$logged){unset($_SESSION['uid'],$_SESSION['identity'],$_SESSION['auth_version']);$_SESSION['signed_out']=true;}
+    header('Cache-Control: no-store');header('Content-Type: application/json');echo json_encode(['active'=>$logged,'sso'=>$logged&&!$local]);exit;
 }
 if($isGet && ($_GET['action']??'')==='session'){
     if(!$logged || !isset($_SERVER['HTTP_X_RIDER_SESSION'])) stopRequest(401,'Anmeldung erforderlich.');
