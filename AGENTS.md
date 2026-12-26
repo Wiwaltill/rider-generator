@@ -21,3 +21,7 @@ Bei aktivem SSO keine lokale Passwortanmeldung, keinen `local=1`-Umweg und keine
 ## Private Angaben
 
 Keine persönlichen Betreiber-Domains, produktiven Instanzadressen, privaten absoluten Rechner- oder Checkout-Pfade und Zugangsdaten veröffentlichen. Beispiele verwenden reservierte Domains wie `example.org`, `example.com`, `example.net` oder `example.test`, relative Pfade oder neutrale Platzhalter. Instanzwerte gehören in private, nicht versionierte Laufzeitkonfiguration. Vor jedem Commit betroffene Dateien und Diff gezielt prüfen. Öffentliche Projektlinks und beabsichtigte Urheberhinweise bleiben zulässig. Unveränderte Drittbibliotheken nicht für generische virtuelle Pfade funktional verändern.
+
+## Programmdateiverzeichnis
+
+Bei Änderungen an Programmdateien zuerst die zum Commit gehörenden neuen Dateien gezielt in den Git-Index aufnehmen, dann `php app/portal-updater/build-manifest.php` ausführen und das erzeugte `app/portal-updater/program-files.php` ebenfalls committen. Nach weiteren erfassten Änderungen erneut erzeugen. `--check` prüft die Aktualität. Das gilt auch bei Release-Vorbereitungen; es ist keine Release-Freigabe. Schutzpfade, unbekannte Dateien und private Statusdaten gemäß den [Regeln zur Hintergrundbereinigung](https://github.com/Wiwaltill/sso/blob/main/integrations/background-cleanup.md) behandeln.

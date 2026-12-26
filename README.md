@@ -164,3 +164,7 @@ Jeder Rider wird einzeln gespeichert (maximal 4 MB je Anfrage). Parallel geände
 ## Test
 
 Mit PHP, Node.js und lokal verfügbarem Playwright samt Chromium `sh tests/run.sh` ausführen. PHP und CHROME können als Umgebungsvariablen auf die jeweiligen Programme zeigen. Der Test verwendet eine temporäre Kopie, simulierte Portalantworten und Port 18946. Die Datenmigration und Rollen mit `php tests/accounts.php` prüfen. Den API-Client separat mit `php tests/portal.php` und die Update- und Wiederherstellungslogik mit `php tests/updater.php` prüfen.
+
+## Automatische Bereinigung nach Uploads
+
+Nach einem vollständig übertragenen und zweimal geprüften Programmstand läuft eine gedrosselte Hintergrundbereinigung. Nachweislich veralteter, unveränderter Programmcode wird außerhalb des Webroots gesichert; Nutzdaten und Konfiguration bleiben geschützt. Unbekannte Dateien werden nur privat protokolliert. Beim ersten Durchlauf entsteht zunächst die Ausgangsbasis. Das mitgelieferte `app/portal-updater/program-files.php` beim Upload mit übertragen. [Betrieb und Entwicklungsregeln](https://github.com/Wiwaltill/sso/blob/main/integrations/background-cleanup.md).

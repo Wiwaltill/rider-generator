@@ -31,6 +31,11 @@ if(!in_array($page,['overview','editor','system','updates','profile','team','sha
 $systemPage=$page==='system';
 $updatesPage=$page==='updates';
 PortalSuiteUpdater\maintenance($dir.'/.portal-updater',$updatesPage || defined('PORTAL_CALLBACK') || isset($_GET['portal_login']) || isset($_GET['local']) || ($_GET['action']??'')==='login','?page=updates');
+if(PHP_SAPI!=='cli' && is_file(dirname(__DIR__).'/app/portal-updater'.'/cleanup.php') && is_file(dirname(__DIR__).'/app/portal-updater'.'/program-files.php'))try{
+    require_once dirname(__DIR__).'/app/portal-updater'.'/cleanup.php';
+    \PortalSuiteMaintenance\Cleanup::register(['root'=>dirname(__DIR__),'webroot'=>__DIR__,'state'=>$dir.'/.portal-updater','protected_roots'=>[]]);
+}catch(\Throwable $ignored){}
+
 set_exception_handler(static function(Throwable $e){
     stopRequest(500,'Serverfehler. Bitte SQLite und Schreibrechte in storage prüfen.');
 });
