@@ -13,9 +13,8 @@
 <body data-account="<?= $user['id'] ?>" data-local="<?= (int)$local ?>" class="bg-body-tertiary min-vh-100 d-flex flex-column">
 <nav class="navbar navbar-expand-xl shadow-sm sticky-top d-print-none" aria-label="Hauptnavigation">
     <div class="container-xxl">
-        <a class="navbar-brand" href="./">
-            <?php if($logo): ?><img src="<?= h($logo) ?>" class="brand-logo" alt=""><?php else: ?><i class="bi bi-soundwave"></i><?php endif ?>
-            <span class="text-truncate"><?= h($user["company"]) ?> · Rider Generator</span>
+        <a class="navbar-brand suite-brand" href="./">
+            <?php require_once __DIR__.'/portal-updater/brand.php'; PortalSuiteUi\brand($user['company'],$logo??'','Rider Generator','icon.svg'); ?>
         </a>
         <button class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Navigation öffnen"><i class="bi bi-list"></i></button>
         <div class="collapse navbar-collapse" id="menu">

@@ -1,3 +1,4 @@
+<div class="suite-profile">
 <h1 class="h3 mb-4">Mein Profil</h1>
 <section class="card card-body">
     <div class="d-flex align-items-center gap-3 mb-3">
@@ -32,3 +33,5 @@
         </form>
     <?php endif ?>
 </section>
+
+</div>

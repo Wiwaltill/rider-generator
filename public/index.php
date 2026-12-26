@@ -91,7 +91,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
     }
     if($action==='logout'){
         if($enabled){$_SESSION=['signed_out'=>true];session_regenerate_id(true);header('Location: ./?portal_retry=1',true,303);exit;}
-        $_SESSION=[];session_destroy();header('Location: ./?local=1',true,303);exit;
+        $_SESSION=['signed_out'=>true];session_regenerate_id(true);header('Location: ./',true,303);exit;
     }
     if($action==='design'){
         if(!$isAdmin) stopRequest(403,'Nur für lokale Administratoren.');

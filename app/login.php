@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__.'/../public/style.css') ?>">
 <?php require __DIR__.'/brand.php'; ?>
 <body class="bg-body-tertiary d-flex flex-column min-vh-100">
-<header class="bg-primary text-white py-3 shadow-sm"><div class="container-xxl fw-bold fs-5"><?php if($logo): ?><img src="<?= h($logo) ?>" class="brand-logo" alt="Firmenlogo"><?php else: ?><i class="bi bi-soundwave"></i><?php endif ?> Rider Generator</div></header>
+<?php require_once __DIR__.'/saml/AuthUi.php'; if(isset($_GET['login']))unset($_SESSION['signed_out']); PortalSuiteUi\AuthUi::header($user['company']??'',$logo??'','Rider Generator','icon.svg'); ?>
 <main class="container py-5 login">
-<section class="card shadow-sm p-4">
-<?php require_once __DIR__.'/saml/AuthUi.php'; if($enabled && !empty($_SESSION['signed_out'])): PortalSuiteUi\AuthUi::logoutPanel('./?portal_login=1',$config['issuer']); else: ?>
-<h1 class="h4"><?= $install?'Rider Generator einrichten':h($user['company']) ?></h1>
+<section class="card shadow-sm p-4 suite-auth">
+<?php require_once __DIR__.'/saml/AuthUi.php'; if(!empty($_SESSION['signed_out'])): PortalSuiteUi\AuthUi::logoutPanel($enabled?'./?portal_login=1':'./?login=1',$enabled?$config['issuer']:null); else: ?>
+<?php PortalSuiteUi\AuthUi::heading($install?'Rider Generator einrichten':'Anmelden','Melde dich mit deinem persönlichen Zugang an.'); ?>
 
 <?php if($error): ?><div class="alert alert-danger" data-initial-toast data-type="danger"><?= h($error) ?></div><?php endif ?>
 <?php if($enabled): ?><p>Die Anmeldung erfolgt ausschließlich über das Produktionsportal.</p><a href="./?portal_login=1" class="btn btn-primary">Mit Produktionsportal anmelden</a><?php else: ?>
