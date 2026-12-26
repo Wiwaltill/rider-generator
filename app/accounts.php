@@ -110,11 +110,12 @@ function changeAccount(PDO $db,array $user,string $action): void {
     if(!$member || ($member['email']===null && $password!=='')) throw new DomainException('Konto oder Passwortänderung ungültig.');
     $active=(int)isset($_POST['active']);
     $hash=$password===''?null:localHash($password);
+    $mode=$db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='portal_config'")->fetchColumn()?$db->query('SELECT * FROM portal_config WHERE id=1')->fetch():null;
     $q=sql($db,"UPDATE users SET role=?,active=?,password=coalesce(?,password),auth_version=auth_version+1
         WHERE id=? AND ((?='admin' AND CAST(? AS INTEGER)=1) OR EXISTS
-        (SELECT 1 FROM users WHERE id<>? AND role='admin' AND active=1 AND email IS NOT NULL))",
-        [$role,$active,$hash,$uid,$role,$active,$uid]);
-    if(!$q->rowCount()) throw new DomainException('Mindestens ein aktiver lokaler Admin muss erhalten bleiben.');
+        (SELECT 1 FROM users WHERE id<>? AND role='admin' AND active=1 AND (CASE WHEN CAST(? AS INTEGER)=1 THEN EXISTS(SELECT 1 FROM identities WHERE uid=users.id AND issuer=?) ELSE email IS NOT NULL END)))",
+        [$role,$active,$hash,$uid,$role,$active,$uid,(int)!empty($mode['enabled']),$mode['issuer']??'']);
+    if(!$q->rowCount()) throw new DomainException('Mindestens ein erreichbarer aktiver Admin muss erhalten bleiben.');
 }
 function accountToken(): void {
     echo '<input type="hidden" name="csrf" value="'.h($_SESSION['csrf']).'">';

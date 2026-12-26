@@ -1,12 +1,12 @@
+<?php
+require_once __DIR__.'/AccountUi.php';
+if(!$local){
+    PortalSuiteUi\AccountUi::profile(['name'=>$accountName,'username'=>$user['portal_name']??'','email'=>$_SESSION['identity']['email']??'','avatar'=>$avatar??'','role'=>ROLES[$user['role']],'sso'=>true],$config['issuer']??null);return;
+}
+?>
 <div class="suite-profile">
-<h1 class="h3 mb-4">Mein Profil</h1>
-<section class="card card-body">
-    <div class="d-flex align-items-center gap-3 mb-3">
-        <?php if($avatar): ?><img class="avatar flex-shrink-0 profile-avatar" src="<?= h($avatar) ?>" alt=""><?php endif ?>
-        <div class="text-break"><h2 class="h5"><?= h($accountName) ?></h2>
-            <?= h($user['email']??$user['portal_name']) ?> · <?= ROLES[$user['role']] ?>
-        </div>
-    </div>
+<?php PortalSuiteUi\AccountUi::profileHeader(['name'=>$accountName,'username'=>$user['username']??'','email'=>$user['email']??'','avatar'=>$avatar??'','role'=>ROLES[$user['role']],'sso'=>false]); ?>
+<section class="card card-body suite-profile-card"><h2 class="h5">Kontoverwaltung</h2>
     <?php if(!$local): ?>
         <?php if(!empty($_SESSION['avatar_error'])): ?>
             <p class="alert alert-warning">Das Profilbild konnte nicht aktualisiert werden. Öffne dein Profil erneut, um den Abruf zu wiederholen.</p>

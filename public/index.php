@@ -105,6 +105,11 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
         if(!$logged || (!$isAdmin && !in_array($action,['profile','share'],true))) stopRequest(403,'Keine Berechtigung.');
         $target=$action==='profile'?'profile':($action==='share'?'shares&id='.rawurlencode((string)($_POST['rider']??'')):'team');
         try{
+            if($enabled && in_array($action,['profile','add_user','update_user'],true)){
+                if($action!=='update_user')throw new DomainException('Lokale Konten und Profildaten sind bei aktivem SSO gesperrt.');
+                $identity=sql($db,'SELECT 1 FROM identities WHERE uid=? AND issuer=?',[(int)($_POST['id']??0),$config['issuer']])->fetchColumn();
+                if(!$identity || (string)($_POST['password']??'')!=='')throw new DomainException('Dieses Konto wird im Produktionsportal verwaltet.');
+            }
             if($action==='share') changeShare($db,$user);
             else changeAccount($db,$user,$action);
             $_SESSION['feedback']=['success','Änderungen gespeichert.'];

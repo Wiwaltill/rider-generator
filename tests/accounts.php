@@ -52,4 +52,8 @@ $member=$db->query('SELECT * FROM users WHERE id=2')->fetch();
 check($member['role']==='user' && visibleRiders($db,$member)['rights']['legacy-0']==='edit');
 $_POST=['id'=>1,'role'=>'freelancer'];
 try {changeAccount($db,$admin,'update_user');check(false);} catch(DomainException){}
+$db->exec("CREATE TABLE portal_config(id INTEGER PRIMARY KEY,enabled INTEGER,issuer TEXT);INSERT INTO portal_config VALUES(1,1,'https://portal.example.org');UPDATE users SET role='admin',active=1 WHERE id=2");
+$_POST=['id'=>2,'role'=>'user'];
+try{changeAccount($db,$admin,'update_user');check(false);}catch(DomainException){}
+check($db->query('SELECT role FROM users WHERE id=2')->fetchColumn()==='admin');
 echo "Migration, account identity and role checks passed.\n";
