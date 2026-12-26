@@ -13,6 +13,7 @@
 <header class="bg-primary text-white py-3 shadow-sm"><div class="container-xxl fw-bold fs-5"><?php if($logo): ?><img src="<?= h($logo) ?>" class="brand-logo" alt="Firmenlogo"><?php else: ?><i class="bi bi-soundwave"></i><?php endif ?> Rider Generator</div></header>
 <main class="container py-5 login">
 <section class="card shadow-sm p-4">
+<?php require_once __DIR__.'/saml/AuthUi.php'; if($enabled && !empty($_SESSION['signed_out'])): PortalSuiteUi\AuthUi::logoutPanel('./?portal_login=1',$config['issuer']); else: ?>
 <h1 class="h4"><?= $install?'Rider Generator einrichten':h($user['company']) ?></h1>
 
 <?php if($error): ?><div class="alert alert-danger" data-initial-toast data-type="danger"><?= h($error) ?></div><?php endif ?>
@@ -29,7 +30,7 @@
 <?php endif ?>
 <label class="mb-3">Passwort<input class="form-control" name="password" type="password" required autocomplete="<?= $install?'new':'current' ?>" <?= $install?'minlength="12" maxlength="72"':'' ?>><?= $install?'<small>Mindestens 12 Zeichen, maximal 72 Bytes</small>':'' ?></label>
 <button class="btn btn-primary"><?= $install?'Einrichtung abschließen':'Anmelden' ?></button>
-</form><?php endif ?></section></main>
+</form><?php endif ?><?php endif ?></section></main>
 <?php require __DIR__.'/portal-updater/footer.php'; PortalSuiteUi\footer('Rider Generator','Wiwaltill/rider-generator',null); ?>
 <script src="toast.js?v=<?= filemtime(__DIR__.'/../public/toast.js') ?>"></script>
 <script src="theme.js?v=<?= filemtime(__DIR__.'/../public/theme.js') ?>"></script>

@@ -2040,8 +2040,8 @@ const assert=require('node:assert/strict')
  async function portalLogin(){
    await p.goto(base+'?portal_login=1')
  }
- const firstLogin=await p.request.get(base+'?page=profile&return=https://example.net/',{maxRedirects:0})
- const secondLogin=await p.request.get(base+'?page=texts',{maxRedirects:0})
+ const firstLogin=await p.request.get(base+'?page=profile&portal_login=1&return=https://example.net/',{maxRedirects:0})
+ const secondLogin=await p.request.get(base+'?page=texts&portal_login=1',{maxRedirects:0})
  await p.goto(secondLogin.headers().location)
  assert.equal(p.url(),base+'?page=texts')
  await p.goto(firstLogin.headers().location)

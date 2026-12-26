@@ -174,7 +174,7 @@ if($logged){
 elseif($admin && $isGet){
     if(isset($_SERVER['HTTP_X_DIRECTORY_REFRESH'])) stopRequest(401,'Sitzung abgelaufen.');
     $_SESSION['destination']=$destination;
-    if(!$enabled || ($error!=='' && !isset($_GET['portal_login']))) return;
+    if(!$enabled || (($error!=='' || !empty($_SESSION['signed_out'])) && !isset($_GET['portal_login']))) return;
     try{
         $url=portalClient($config)->begin($callback,$destination);
         header('Location: '.$url,true,303);

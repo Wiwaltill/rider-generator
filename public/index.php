@@ -84,7 +84,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && !($updatesPage && $isAdmin)){
         exit;
     }
     if($action==='logout'){
-        if($enabled){$_SESSION=['error'=>'Du bist abgemeldet. Melde dich über das Produktionsportal erneut an.'];session_regenerate_id(true);header('Location: ./?portal_retry=1',true,303);exit;}
+        if($enabled){$_SESSION=['signed_out'=>true];session_regenerate_id(true);header('Location: ./?portal_retry=1',true,303);exit;}
         $_SESSION=[];session_destroy();header('Location: ./?local=1',true,303);exit;
     }
     if($action==='design'){
