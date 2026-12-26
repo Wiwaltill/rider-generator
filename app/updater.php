@@ -7,7 +7,7 @@ $updateState=PortalSuiteUpdater\run([
     'repository'=>'Wiwaltill/rider-generator','manifest'=>'portal-version.json',
     'allowed'=>['app/','public/','portal-version.json','LICENSE','README.md','SSO.md'],
     'protected'=>['storage/','private/','public/uploads/'],
-    'required'=>['app/portal-updater/cleanup.php','app/portal-updater/program-files.php','app/saml/AuthUi.php','app/portal-connection.php','app/saml/SamlSp.php','app/saml/vendor/autoload.php','app/saml/vendor/onelogin/php-saml/src/Saml2/Response.php',
+    'required'=>['app/portal-pairing/Http.php','app/portal-pairing/Wizard.php','app/portal-pairing-adapter.php','public/portal-pairing.js','public/portal-setup.php','app/portal-updater/cleanup.php','app/portal-updater/program-files.php','app/saml/AuthUi.php','app/portal-connection.php','app/saml/SamlSp.php','app/saml/vendor/autoload.php','app/saml/vendor/onelogin/php-saml/src/Saml2/Response.php',
         'portal-version.json','app/layout.php','app/accounts.php','app/riders.php','app/profile.php','app/team.php','app/shares.php','app/example.json','app/overview.php','public/editor.js','public/overview.js','app/editor.php','app/login.php','app/system.php',
         'public/preview.js','public/pdfjs/pdf.min.js','public/pdfjs/pdf.worker.min.js','public/pdfjs/LICENSE.txt',
         'public/fonts/NotoSerif-Italic.ttf',

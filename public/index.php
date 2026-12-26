@@ -56,6 +56,7 @@ $install=!$user;
 require dirname(__DIR__).'/app/sso.php';
 require dirname(__DIR__).'/app/design.php';
 $isAdmin=$logged && $user['role']==='admin';
+if($systemPage && $logged)require dirname(__DIR__).'/app/portal-pairing-adapter.php';
 if(($systemPage || $updatesPage || $page==='team') && $logged && !$isAdmin) stopRequest(403,'Nur für Administratoren.');
 if($logged && (in_array($page,['texts','editor'],true) || ($_GET['action']??'')==='template')){
     require dirname(__DIR__).'/app/templates.php';

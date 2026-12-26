@@ -5,7 +5,9 @@
         <a class="btn btn-sm btn-outline-secondary" href="#portal"><i class="bi bi-shield-lock me-1"></i>Single Sign-on</a>
         <a class="btn btn-sm btn-outline-secondary" href="?page=updates"><i class="bi bi-arrow-repeat me-1"></i>Updates</a>
     </nav>
-    <?php if(isset($_SESSION['notice'])): ?>
+    <?php
+require_once __DIR__.'/portal-pairing/Wizard.php';
+ if(isset($_SESSION['notice'])): ?>
         <div class="alert alert-<?= !empty($_SESSION['noticeError'])?'danger':'success' ?> alert-dismissible" role="status"><?= h($_SESSION['notice']) ?>
             <button class="btn-close" data-bs-dismiss="alert" aria-label="Schließen"></button>
         </div>
@@ -96,7 +98,8 @@
             <h2 class="h5 mb-3"><i class="bi bi-shield-lock"></i> Single Sign-on
                 <?php if($config): ?><span class="badge text-bg-<?= $enabled?'success':'secondary' ?>"><?= $enabled?'Aktiv':'Deaktiviert' ?></span><?php endif ?>
             </h2>
-            <p>Lege im Produktionsportal unter „System → Dienste koppeln“ einen Dienst an. Gib unter „Team“ die gewünschten Konten frei und übernimm anschließend die drei Kopplungswerte.</p>
+            <?php PortalSuitePairing\Wizard::render(); ?>
+            <p>Manuelle Einrichtung: Lege im Produktionsportal unter „System → Dienste koppeln“ einen Dienst an. Gib unter „Team“ die gewünschten Konten frei und übernimm anschließend die drei Kopplungswerte.</p>
             <div class="bg-body-tertiary rounded p-3 mb-3 text-break">
                 <div class="small text-body-secondary">Startadresse</div>
                 <div class="mb-2 user-select-all"><?= h($base.'/') ?></div>
