@@ -292,22 +292,34 @@ const assert=require('node:assert/strict')
  const lightId=await lights.locator('[data-template]').first().getAttribute('data-id')
  async function moveLibraryText(source,destination){
    await source.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
-   const from=await source.boundingBox(),to=await destination.boundingBox()
-   await p.mouse.move(from.x+9,from.y+9)
+   // Wait for the grip to settle after reload/scroll before pressing it.
+   await source.hover({position:{x:9,y:9}})
    await p.mouse.down()
-   await p.mouse.move(to.x+20,to.y+10,{steps:10})
-   await p.waitForSelector('.text-tile.insert-before')
-   const response=p.waitForResponse(r=>r.url().includes('action=template') && r.request().method()==='POST')
-   await p.mouse.up()
-   assert.equal((await response).status(),204)
-   await p.waitForSelector('.text-groups:not([inert])')
+   try{
+     // Resolve the destination after starting the drag, not before scrolling.
+     await destination.scrollIntoViewIfNeeded()
+     const to=await destination.boundingBox()
+     await p.mouse.move(to.x+20,to.y+10,{steps:10})
+     await destination.and(p.locator('.insert-before')).waitFor({state:'visible'})
+     const response=p.waitForResponse(r=>r.url().includes('action=template') && r.request().method()==='POST')
+     await p.mouse.up()
+     assert.equal((await response).status(),204)
+     await p.waitForSelector('.text-groups:not([inert])')
+   }finally{
+     await p.mouse.up()
+   }
  }
- await moveLibraryText(grips.first(),lights.locator('[data-template]').first())
- await p.reload()
- assert.equal(await lights.locator('[data-text]').first().textContent(),'Zwei Stellplätze reservieren.')
- assert.equal(await logistics.locator('[data-count]').textContent(),'1')
- await moveLibraryText(lights.locator('[data-grip]').first(),logistics.locator('[data-template]').first())
- assert.equal(await logistics.locator('[data-count]').textContent(),'2')
+ // Repeat both directions across reloads to exercise restored scroll positions.
+ for(let repeat=0;repeat<3;repeat++){
+   await moveLibraryText(grips.first(),lights.locator('[data-template]').first())
+   await p.reload()
+   assert.equal(await lights.locator('[data-text]').first().textContent(),'Zwei Stellplätze reservieren.')
+   assert.equal(await logistics.locator('[data-count]').textContent(),'1')
+   await moveLibraryText(lights.locator('[data-grip]').first(),logistics.locator('[data-template]').first())
+   await p.reload()
+   assert.equal(await logistics.locator('[data-count]').textContent(),'2')
+   assert.equal(await logistics.locator('[data-text]').first().textContent(),'Zwei Stellplätze reservieren.')
+ }
  const categoryOrder=()=>p.locator('[data-group] h2').allTextContents()
  const beforeCategories=await categoryOrder()
  const sourceGrip=logistics.locator('[data-category-grip]')
